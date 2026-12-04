@@ -44,14 +44,6 @@ if (-not $missingFiles -and (Get-Item -LiteralPath $pythonExe).VersionInfo.Produ
             Copy-Item -LiteralPath $file.FullName -Destination $DestinationPath -Recurse -Force
         }
 
-        $obsoleteFiles = Get-ChildItem -LiteralPath $DestinationPath -File | Where-Object {
-            $_.BaseName -match '^python3[0-9]+$' -and $_.BaseName -ne $runtimeName -and
-                $_.Extension -in '.dll', '.zip', '._pth'
-        }
-        foreach ($file in $obsoleteFiles) {
-            Remove-Item -LiteralPath $file.FullName -Force
-        }
-
         # The executable version is the installation check, so copy it last.
         Copy-Item -LiteralPath (Join-Path $extractPath "python.exe") -Destination $DestinationPath -Force
         Write-Host "[Python-Build] Extraction complete."
@@ -63,6 +55,14 @@ if (-not $missingFiles -and (Get-Item -LiteralPath $pythonExe).VersionInfo.Produ
             Remove-Item -LiteralPath $temporaryPath -Recurse -Force
         }
     }
+}
+
+$obsoleteFiles = Get-ChildItem -LiteralPath $DestinationPath -File | Where-Object {
+    $_.BaseName -match '^python3[0-9]+$' -and $_.BaseName -ne $runtimeName -and
+        $_.Extension -in '.dll', '.zip', '._pth'
+}
+foreach ($file in $obsoleteFiles) {
+    Remove-Item -LiteralPath $file.FullName -Force
 }
 
 Write-Host "[Python-Build] Enabling site-packages in $runtimeName._pth..."
