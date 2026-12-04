@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Python.Runtime;
 
 namespace RSBot.Python.Runtime
@@ -27,7 +28,7 @@ namespace RSBot.Python.Runtime
             string pythonHome = PythonPaths.RuntimeRoot;
             string pythonDll = Directory
                 .GetFiles(pythonHome, "python3*.dll", SearchOption.TopDirectoryOnly)
-                .Where(x => !Path.GetFileName(x).Equals("python3.dll", StringComparison.OrdinalIgnoreCase))
+                .Where(x => Regex.IsMatch(Path.GetFileName(x), @"^python3[0-9]+\.dll$", RegexOptions.IgnoreCase))
                 .OrderByDescending(x => x)
                 .FirstOrDefault();
 
@@ -39,10 +40,9 @@ namespace RSBot.Python.Runtime
                 return;
             }
 
-            string zipPath = Directory
-                .GetFiles(pythonHome, "python3*.zip", SearchOption.TopDirectoryOnly)
-                .OrderByDescending(x => x)
-                .FirstOrDefault();
+            string zipPath = Path.ChangeExtension(pythonDll, ".zip");
+            if (!File.Exists(zipPath))
+                zipPath = null;
             string lib = Path.Combine(pythonHome, "Lib");
             string sitePackages = Path.Combine(lib, "site-packages");
 

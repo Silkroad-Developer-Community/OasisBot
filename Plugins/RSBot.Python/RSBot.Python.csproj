@@ -11,7 +11,7 @@
     <PackageProjectUrl>https://github.com/Silkroad-Developer-Community/OasisBot</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Silkroad-Developer-Community/OasisBot</RepositoryUrl>
     <OutputType>Library</OutputType>
-    <PythonVersion>3.13.11</PythonVersion>
+    <PythonVersion>3.15.2</PythonVersion>
     <PythonRuntimeDir>$(OutputPath)\..\Python\PyRuntime\</PythonRuntimeDir>
   </PropertyGroup>
   <ItemGroup>
@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="pythonnet" Version="3.0.5" />
+    <PackageReference Include="pythonnet" Version="3.2.1" />
   </ItemGroup>
 
   <ItemGroup>
@@ -35,6 +35,7 @@
     <PropertyGroup>
       <!-- Path to the python runtime directory (trimmed to avoid shell escaping issues) -->
       <PythonRuntimeDirFull>$([System.IO.Path]::GetFullPath('$(PythonRuntimeDir)').TrimEnd('\'))</PythonRuntimeDirFull>
+      <PythonDownloadArguments>-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(MSBuildProjectDirectory)\..\..\scripts\download_python.ps1" -PythonVersion "$(PythonVersion)" -DestinationPath "$(PythonRuntimeDirFull)"</PythonDownloadArguments>
     </PropertyGroup>
 
     <Message
@@ -42,7 +43,9 @@
       Text="[Python-Build] Looking for PythonRuntime at: $(PythonRuntimeDirFull)"
     />
 
-    <Exec Command="powershell -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\download_python.ps1&quot; -PythonVersion &quot;$(PythonVersion)&quot; -DestinationPath &quot;$(PythonRuntimeDirFull)&quot;" />
+    <Exec
+      Command="where.exe /q pwsh.exe&#x0D;&#x0A;if errorlevel 1 (powershell.exe $(PythonDownloadArguments)) else (pwsh.exe $(PythonDownloadArguments))"
+    />
 
     <Message Importance="high" Text="[Python-Build] Python Check/Installation process finished." />
   </Target>
