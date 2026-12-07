@@ -28,7 +28,7 @@ internal class PartyCreateFromMatching : IPacketHandler
     /// <param name="packet">The packet.</param>
     public void Invoke(Packet packet)
     {
-        Game.Party = new Objects.Party.Party { Members = new List<PartyMember>() };
+        var party = new Objects.Party.Party { Members = new List<PartyMember>() };
 
         packet.ReadByte(); //FF
 
@@ -37,14 +37,15 @@ internal class PartyCreateFromMatching : IPacketHandler
 
         var leaderId = packet.ReadUInt();
 
-        Game.Party.Settings = PartySettings.FromType(packet.ReadByte());
+        party.Settings = PartySettings.FromType(packet.ReadByte());
 
         var memberAmount = packet.ReadByte();
         for (var iMember = 0; iMember < memberAmount; iMember++)
-            Game.Party.Members.Add(PartyMember.FromPacket(packet));
+            party.Members.Add(PartyMember.FromPacket(packet));
 
-        Game.Party.Leader = Game.Party.GetMemberById(leaderId);
+        party.Leader = party.GetMemberById(leaderId);
 
+        Game.Party = party;
         EventManager.FireEvent("OnPartyData");
     }
 }

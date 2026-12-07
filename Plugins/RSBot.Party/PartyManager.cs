@@ -17,82 +17,46 @@ namespace RSBot.Party
         private void SubscribeEvents()
         {
             EventManager.SubscribeEvent("OnEnterGame", OnEnterGame);
-            EventManager.SubscribeEvent("OnDeletePartyEntry", OnDeletePartyEntry);
-            EventManager.SubscribeEvent("OnPartyMemberLeave", new Action<PartyMember>(OnPartyMemberLeave));
-            EventManager.SubscribeEvent("OnPartyMemberBanned", new Action<PartyMember>(OnPartyMemberBanned));
-            EventManager.SubscribeEvent("OnPartyDismiss", OnPartyDismiss);
-            EventManager.SubscribeEvent("OnAgentServerDisconnected", OnPartyDismiss);
-            EventManager.SubscribeEvent("OnPartyLeaderChange", OnPartyData);
-            EventManager.SubscribeEvent("OnPartyData", OnPartyData);
+            EventManager.SubscribeEvent("OnDeletePartyEntry", new Action<uint, bool>(HandleMatchingEntryDeleted));
+            EventManager.SubscribeEvent("OnPartyMemberLeave", new Action<PartyMember>(HandlePartyMemberRemoved));
+            EventManager.SubscribeEvent("OnPartyMemberBanned", new Action<PartyMember>(HandlePartyMemberRemoved));
+            EventManager.SubscribeEvent("OnPartyDismiss", HandlePartyDismissed);
+            EventManager.SubscribeEvent("OnAgentServerDisconnected", HandleAgentDisconnected);
         }
 
         private async void OnEnterGame()
         {
             await Task.Delay(5000);
-
-            if (
-                Game.Ready
-                && Bundle.Container.PartyMatching.Config.AutoReform
-                && !Bundle.Container.PartyMatching.HasMatchingEntry
-            )
-                Bundle.Container.PartyMatching.Create();
+            TryAutoReform();
         }
 
-        private void OnPartyMemberLeave(PartyMember member)
+        private static void HandlePartyMemberRemoved(PartyMember member)
         {
-            if (Bundle.Container.PartyMatching.Config.AutoReform)
-                if (
-                    Game.Party != null
-                    && !Bundle.Container.PartyMatching.HasMatchingEntry
-                    && Game.Party.Members?.Count < Game.Party.Settings.MaxMember
-                )
-                    Bundle.Container.PartyMatching.Create();
+            var party = Game.Party;
+            var memberCount = party?.Members?.Count;
+            if (memberCount > 0 && memberCount < party.Settings.MaxMember)
+                TryAutoReform();
         }
 
-        private void OnPartyMemberBanned(PartyMember member)
+        private static void HandlePartyDismissed()
         {
-            if (member.Name != Game.Player.Name)
-            {
-                if (Bundle.Container.PartyMatching.Config.AutoReform)
-                    if (
-                        Game.Party != null
-                        && !Bundle.Container.PartyMatching.HasMatchingEntry
-                        && Game.Party.Members?.Count < Game.Party.Settings.MaxMember
-                    )
-                        Bundle.Container.PartyMatching.Create();
-            }
-            else
-                OnPartyDismiss();
+            Bundle.Container.PartyMatching?.ResetEntry(allowAutoReform: true);
         }
 
-        public static void OnPartyDismiss()
+        private static void HandleAgentDisconnected()
         {
-            if (!Game.Ready)
-                return;
-
-            Bundle.Container.PartyMatching.HasMatchingEntry = false;
-            OnDeletePartyEntry();
+            Bundle.Container.PartyMatching?.ResetEntry(allowAutoReform: false);
         }
 
-        private static void OnDeletePartyEntry()
+        private static void HandleMatchingEntryDeleted(uint _, bool allowAutoReform)
         {
-            Bundle.Container.PartyMatching.Id = 0;
-
-            if (Game.Ready && Bundle.Container.PartyMatching.Config.AutoReform)
-                Bundle.Container.PartyMatching.Create();
+            if (allowAutoReform)
+                TryAutoReform();
         }
 
-        public void OnPartyData()
+        private static void TryAutoReform()
         {
-            try
-            {
-                if (Game.Party.Members == null)
-                {
-                    OnPartyDismiss();
-                    return;
-                }
-            }
-            catch { }
+            Bundle.Container.PartyMatching?.TryAutoReform();
         }
 
         public static string[] GetBuffingGroups()

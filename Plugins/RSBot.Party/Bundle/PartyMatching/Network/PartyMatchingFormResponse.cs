@@ -1,5 +1,4 @@
-﻿using System.Threading;
-using RSBot.Core;
+﻿using RSBot.Core;
 using RSBot.Core.Event;
 using RSBot.Core.Extensions;
 using RSBot.Core.Network;
@@ -31,10 +30,7 @@ internal class PartyMatchingFormResponse : IPacketHandler
         if (packet.ReadByte() != 0x01)
             return;
 
-        if (Container.PartyMatching != null)
-            Container.PartyMatching.HasMatchingEntry = true;
-
-        Container.PartyMatching.Id = packet.ReadUInt();
+        var id = packet.ReadUInt();
         packet.ReadUInt();
 
         Game.Party.Settings = PartySettings.FromType(packet.ReadByte());
@@ -43,11 +39,7 @@ internal class PartyMatchingFormResponse : IPacketHandler
         Container.PartyMatching.Config.LevelTo = packet.ReadByte();
         Container.PartyMatching.Config.Title = packet.ReadConditonalString();
 
-        Container.PartyMatching.CancelScheduledDeletion();
-
-        Container.PartyMatching.DeletionCts = new CancellationTokenSource();
-        _ = Container.PartyMatching.ScheduleDeletion(Container.PartyMatching.DeletionCts.Token);
-
+        Container.PartyMatching.SetCreatedEntry(id);
         EventManager.FireEvent("OnCreatePartyEntry");
     }
 }

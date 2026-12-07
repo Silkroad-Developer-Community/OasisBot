@@ -26,7 +26,7 @@ internal class AutoPartyBundle
     /// <summary>
     ///     Party entiries cache
     /// </summary>
-    private List<PartyEntry> _partyEntriesCache;
+    private List<PartyEntry> _partyEntriesCache = new();
 
     /// <summary>
     ///     Initialize this instance
@@ -118,21 +118,24 @@ internal class AutoPartyBundle
         // every one minute
         if (elapsed >= 60000)
         {
-            _partyEntriesCache = new List<PartyEntry>(64);
+            var entries = new List<PartyEntry>(64);
 
             byte page = 0;
             while (true)
             {
                 var currentPage = Container.PartyMatching.RequestPartyList(page);
+                if (currentPage == null)
+                    return;
 
-                _partyEntriesCache.AddRange(currentPage.Parties);
+                entries.AddRange(currentPage.Parties);
 
-                if (currentPage.Page == currentPage.PageCount - 1)
+                if (currentPage.Page + 1 >= currentPage.PageCount)
                     break;
 
                 page++;
             }
 
+            _partyEntriesCache = entries;
             _lastPartyListingCacheTick = Kernel.TickCount;
         }
 

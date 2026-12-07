@@ -12,6 +12,7 @@ using RSBot.Core.Event;
 using RSBot.Core.Extensions;
 using RSBot.Core.Objects.Party;
 using RSBot.Core.Objects.Skill;
+using RSBot.Party.Bundle.PartyMatching.Objects;
 using SDUI;
 using SDUI.Controls;
 using Button = SDUI.Controls.Button;
@@ -26,6 +27,10 @@ public partial class Main : DoubleBufferedControl
     ///     <inheritdoc />
     /// </summary>
     private bool _applySettings = true;
+    private int _partyListRequestVersion;
+    private byte _partyListPage;
+    private byte _partyListPageCount;
+    private byte? _requestedPartyListPage;
 
     /// <summary>
     ///     The buffing party member list
@@ -70,7 +75,7 @@ public partial class Main : DoubleBufferedControl
         EventManager.SubscribeEvent("OnLoadCharacter", OnLoadCharacter);
         EventManager.SubscribeEvent("OnCreatePartyEntry", OnCreatePartyEntry);
         EventManager.SubscribeEvent("OnChangePartyEntry", OnChangePartyEntry);
-        EventManager.SubscribeEvent("OnDeletePartyEntry", OnDeletePartyEntry);
+        EventManager.SubscribeEvent("OnDeletePartyEntry", new Action<uint, bool>(OnDeletePartyEntry));
         EventManager.SubscribeEvent("OnPartyData", OnPartyData);
         EventManager.SubscribeEvent("OnPartyMemberJoin", new Action<PartyMember>(OnPartyMemberJoin));
         EventManager.SubscribeEvent("OnPartyMemberLeave", new Action<PartyMember>(OnPartyMemberLeave));
@@ -78,40 +83,38 @@ public partial class Main : DoubleBufferedControl
         EventManager.SubscribeEvent("OnPartyMemberUpdate", new Action<PartyMember>(OnPartyMemberUpdate));
         EventManager.SubscribeEvent("OnPartyDismiss", OnPartyDismiss);
         EventManager.SubscribeEvent("OnPartyLeaderChange", OnPartyData);
-        EventManager.SubscribeEvent("OnAgentServerDisconnected", OnPartyDismiss);
+        EventManager.SubscribeEvent("OnAgentServerDisconnected", OnAgentDisconnected);
     }
 
-    /// <summary>
-    ///     Add new party member
-    /// </summary>
-    /// <param name="member"></param>
-    public void AddNewPartyMember(PartyMember member)
+    private void RunOnUiThread(Action action)
     {
-        if (listParty.Items.ContainsKey(member?.Name))
+        if (IsDisposed || Disposing || !IsHandleCreated)
             return;
 
-        var viewItem = listParty.Items.Add(member.Name, member.Name, 0);
+        if (InvokeRequired)
+        {
+            try
+            {
+                BeginInvoke(action);
+            }
+            catch (InvalidOperationException) when (IsDisposed || Disposing || !IsHandleCreated) { }
+            return;
+        }
+
+        action();
+    }
+
+    public void AddNewPartyMember(PartyMember member)
+    {
+        var key = member.MemberId.ToString();
+        if (listParty.Items.ContainsKey(key))
+            return;
+
+        var viewItem = listParty.Items.Add(key, member.Name, 0);
         viewItem.UseItemStyleForSubItems = false;
         viewItem.Tag = member;
-
-        viewItem.SubItems.Add(member.Level.ToString());
-        if (string.IsNullOrWhiteSpace(member.Guild))
-            viewItem.SubItems.Add(_noGuildText).ForeColor = Color.DarkGray;
-        else
-            viewItem.SubItems.Add(member.Guild);
-
-        var mastery1 = Game.ReferenceManager.GetRefSkillMastery(member.MasteryId1);
-        var mastery2 = Game.ReferenceManager.GetRefSkillMastery(member.MasteryId2);
-        var location = Game.ReferenceManager.GetTranslation(member.Position.Region.ToString());
-
-        var masteryInfo = _none;
-        if (mastery1 != null)
-            masteryInfo = mastery1.Name;
-        if (mastery2 != null)
-            masteryInfo += $", {mastery2.Name}";
-
-        viewItem.SubItems.Add(masteryInfo);
-        viewItem.SubItems.Add(location);
+        viewItem.SubItems.AddRange(new[] { "", "", "", "" });
+        UpdatePartyMember(viewItem, member);
     }
 
     /// <summary>
@@ -209,61 +212,99 @@ public partial class Main : DoubleBufferedControl
     /// </summary>
     private void RequestPartyList(byte page = 0)
     {
-        Task.Run(() =>
+        RunOnUiThread(async () =>
         {
-            lvPartyMatching.BeginUpdate();
-            lvPartyMatching.Items.Clear();
+            if (!Game.Ready)
+                return;
 
-            var listViewItems = new List<ListViewItem>();
-            var currentPage = Bundle.Container.PartyMatching.RequestPartyList(page);
+            var version = ++_partyListRequestVersion;
+            _requestedPartyListPage = page;
+            btnPrev.Enabled = false;
+            btnNext.Enabled = false;
 
-            btnPrev.Enabled = currentPage.Page > 0;
-            btnNext.Enabled = currentPage.Page != currentPage.PageCount - 1;
-            btnPrev.Tag = currentPage.Page - 1;
-            btnNext.Tag = currentPage.Page + 1;
-
-            lbl_partyPageRange.Text = $"{currentPage.Page + 1} / {currentPage.PageCount}";
-
-            foreach (var party in currentPage.Parties)
+            PartyList currentPage = null;
+            try
             {
-                var existingEntry = listViewItems.Find(p => p.Name == party.Id.ToString());
-                //For a self created party!
-                if (existingEntry != null)
-                    continue;
-
-                var listItem = new ListViewItem { Text = party.Id.ToString(), Name = party.Id.ToString() };
-                listItem.SubItems.Add(party.Race.ToString());
-                listItem.SubItems.Add(party.Leader);
-                listItem.SubItems.Add(party.Title);
-                listItem.SubItems.Add(party.Purpose.ToString());
-                listItem.SubItems.Add(party.MemberCount.ToString("#/" + party.Settings.MaxMember));
-                listItem.SubItems.Add(party.MinLevel + "~" + party.MaxLevel);
-
-                listItem.ToolTipText = party.Settings.ToString();
-                if (
-                    party.Leader == Game.Player.Name
-                    || party.Leader == Game.Player.JobInformation.Name
-                    || Game.Party?.Leader?.Name == party.Leader
-                )
-                {
-                    listItem.Font = new Font(Font, FontStyle.Bold);
-
-                    listItem.BackColor = ControlPaint.Light(ColorScheme.BackColor, .15f);
-                    listItem.Font = new Font(Font, FontStyle.Bold);
-
-                    listViewItems.Insert(0, listItem);
-
-                    continue;
-                }
-
-                listViewItems.Add(listItem);
+                currentPage = await Task.Run(() => Bundle.Container.PartyMatching.RequestPartyList(page))
+                    .ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex);
             }
 
-            foreach (var item in listViewItems)
-                lvPartyMatching.Items.Add(item);
+            RunOnUiThread(() =>
+            {
+                if (version != _partyListRequestVersion)
+                    return;
 
-            lvPartyMatching.EndUpdate();
+                try
+                {
+                    if (Game.Ready && currentPage != null)
+                        ShowPartyList(currentPage);
+                }
+                finally
+                {
+                    _requestedPartyListPage = null;
+                    RefreshPartyListNavigation();
+                }
+            });
         });
+    }
+
+    private void ShowPartyList(PartyList currentPage)
+    {
+        _partyListPage = currentPage.Page;
+        _partyListPageCount = currentPage.PageCount;
+        lbl_partyPageRange.Text = _partyListPageCount == 0 ? "0 / 0" : $"{_partyListPage + 1} / {_partyListPageCount}";
+
+        var listViewItems = new List<ListViewItem>();
+        var player = Game.Player;
+        foreach (var party in currentPage.Parties)
+        {
+            var key = party.Id.ToString();
+            if (listViewItems.Exists(item => item.Name == key))
+                continue;
+
+            var listItem = new ListViewItem { Text = key, Name = key };
+            listItem.SubItems.Add(party.Race.ToString());
+            listItem.SubItems.Add(party.Leader);
+            listItem.SubItems.Add(party.Title);
+            listItem.SubItems.Add(party.Purpose.ToString());
+            listItem.SubItems.Add(party.MemberCount.ToString("#/" + party.Settings.MaxMember));
+            listItem.SubItems.Add(party.MinLevel + "~" + party.MaxLevel);
+            listItem.ToolTipText = party.Settings.ToString();
+
+            if (
+                party.Leader == player?.Name
+                || party.Leader == player?.JobInformation?.Name
+                || party.Leader == Game.Party?.Leader?.Name
+            )
+            {
+                listItem.Font = new Font(Font, FontStyle.Bold);
+                listItem.BackColor = ControlPaint.Light(ColorScheme.BackColor, .15f);
+                listViewItems.Insert(0, listItem);
+            }
+            else
+                listViewItems.Add(listItem);
+        }
+
+        lvPartyMatching.BeginUpdate();
+        try
+        {
+            lvPartyMatching.Items.Clear();
+            lvPartyMatching.Items.AddRange(listViewItems.ToArray());
+        }
+        finally
+        {
+            lvPartyMatching.EndUpdate();
+        }
+    }
+
+    private void RefreshPartyListNavigation()
+    {
+        btnPrev.Enabled = _partyListPage > 0;
+        btnNext.Enabled = _partyListPage + 1 < _partyListPageCount;
     }
 
     /// <summary>
@@ -430,181 +471,205 @@ public partial class Main : DoubleBufferedControl
         listPartyBuffSkills.EndUpdate();
     }
 
-    /// <summary>
-    ///     Displays the party members.
-    /// </summary>
     public void OnPartyData()
     {
+        RunOnUiThread(RefreshParty);
+    }
+
+    private void RefreshParty()
+    {
+        var party = Game.Party;
+        var members = party?.Members;
+        var player = Game.Player;
+        var leader = party?.Leader;
+        var hasParty = false;
+        var selection = listParty.SelectedItems.Cast<ListViewItem>().Select(item => item.Name).ToArray();
+
         listParty.BeginUpdate();
         try
         {
             listParty.Items.Clear();
-
-            if (Game.Party.Members == null)
+            if (members != null)
             {
-                listParty.EndUpdate();
-                OnPartyDismiss();
-                return;
+                PartyMember[] roster;
+                lock (members)
+                    roster = members.ToArray();
+
+                hasParty = roster.Length > 0;
+                foreach (var member in roster)
+                {
+                    if (member.Name != player?.Name && member.Name != player?.JobInformation?.Name)
+                        AddNewPartyMember(member);
+                }
             }
 
-            foreach (
-                var member in Game.Party.Members.FindAll(p =>
-                    p.Name != Game.Player.Name || p.Name != Game.Player.JobInformation.Name
-                )
-            )
-                AddNewPartyMember(member);
+            foreach (var key in selection)
+            {
+                var selected = listParty.Items[key];
+                if (selected != null)
+                    selected.Selected = true;
+            }
 
-            menuBanish.Enabled = Game.Party.IsLeader;
-
-            //Update other UI components
-            lblLeader.Text = Game.Party.Leader.Name;
-            btnJoinFormedParty.Enabled = false;
-            btnPartyMatchForm.Enabled = false;
-
-            _applySettings = false;
-            checkCurrentAllowInvitations.Checked = Game.Party.Settings.AllowInvitation;
-            checkCurrentAutoShareEXP.Checked = Game.Party.Settings.ExperienceAutoShare;
-            checkCurrentAutoShareItems.Checked = Game.Party.Settings.ItemAutoShare;
-            _applySettings = true;
-
-            btnLeaveParty.Enabled = true;
-            menuLeave.Enabled = true;
+            menuBanish.Enabled = hasParty && player != null && leader?.Name == player.Name;
+            lblLeader.Text = (hasParty ? leader?.Name : null) ?? LanguageManager.GetLang("NotInParty");
+            btnLeaveParty.Enabled = hasParty;
+            menuLeave.Enabled = hasParty;
+            RefreshMatchingControls();
         }
-        catch { }
+        finally
+        {
+            listParty.EndUpdate();
+        }
+    }
 
-        listParty.EndUpdate();
+    private void RefreshMatchingControls()
+    {
+        var hasEntry = Bundle.Container.PartyMatching?.HasMatchingEntry == true;
+        var party = Game.Party;
+        var hasParty = party?.IsInParty == true;
+
+        btnPartyMatchForm.Enabled = !hasEntry && !hasParty;
+        btnJoinFormedParty.Enabled = !hasEntry && !hasParty;
+        btnPartyMatchChangeEntry.Enabled = hasEntry;
+        btnPartyMatchDeleteEntry.Enabled = hasEntry;
+        grbAutoPartySettings.Enabled = !hasEntry;
+
+        var settings = hasParty || hasEntry ? party?.Settings : null;
+        var applySettings = _applySettings;
+        _applySettings = false;
+        try
+        {
+            checkCurrentAllowInvitations.Checked = settings?.AllowInvitation == true;
+            checkCurrentAutoShareEXP.Checked = settings?.ExperienceAutoShare == true;
+            checkCurrentAutoShareItems.Checked = settings?.ItemAutoShare == true;
+        }
+        finally
+        {
+            _applySettings = applySettings;
+        }
     }
 
     private void OnChangePartyEntry()
     {
         Log.NotifyLang("FormedPartyChanged", Bundle.Container.PartyMatching.Id);
-
-        if (tabMain.SelectedTab == tpPartyMatching)
-            RequestPartyList();
+        RunOnUiThread(() =>
+        {
+            RefreshMatchingControls();
+            if (tabMain.SelectedTab == tpPartyMatching)
+                RequestPartyList(_requestedPartyListPage ?? _partyListPage);
+        });
     }
 
-    private void OnDeletePartyEntry()
+    private void OnDeletePartyEntry(uint deletedId, bool _)
     {
-        if (
-            tabMain.SelectedTab == tpPartyMatching
-            && lvPartyMatching.Items.Count > 0
-            && lvPartyMatching.Items[0].Name == Bundle.Container.PartyMatching.Id.ToString()
-        )
-            lvPartyMatching.Items.Remove(lvPartyMatching.Items[0]);
+        RunOnUiThread(() =>
+        {
+            if (deletedId != 0)
+            {
+                var pageToRefresh = _requestedPartyListPage ?? _partyListPage;
+                ++_partyListRequestVersion;
+                _requestedPartyListPage = null;
+                if (deletedId != Bundle.Container.PartyMatching?.Id)
+                    lvPartyMatching.Items.RemoveByKey(deletedId.ToString());
 
-        btnPartyMatchForm.Enabled = true;
-        btnPartyMatchChangeEntry.Enabled = false;
-        btnPartyMatchDeleteEntry.Enabled = false;
-        btnJoinFormedParty.Enabled = true;
-        grbAutoPartySettings.Enabled = true;
+                RefreshPartyListNavigation();
+                if (tabMain.SelectedTab == tpPartyMatching)
+                    RequestPartyList(pageToRefresh);
+            }
+
+            RefreshMatchingControls();
+        });
     }
 
     private void OnCreatePartyEntry()
     {
         Log.NotifyLang("FormedPartyEntry", Bundle.Container.PartyMatching.Id);
-
-        btnPartyMatchChangeEntry.Enabled = true;
-        btnPartyMatchDeleteEntry.Enabled = true;
-        btnPartyMatchForm.Enabled = false;
-        btnJoinFormedParty.Enabled = false;
-        grbAutoPartySettings.Enabled = false;
-
-        _applySettings = false;
-        checkCurrentAllowInvitations.Checked = Game.Party.Settings.AllowInvitation;
-        checkCurrentAutoShareEXP.Checked = Game.Party.Settings.ExperienceAutoShare;
-        checkCurrentAutoShareItems.Checked = Game.Party.Settings.ItemAutoShare;
-        _applySettings = true;
-
-        if (tabMain.SelectedTab == tpPartyMatching)
-            RequestPartyList();
+        RunOnUiThread(() =>
+        {
+            RefreshMatchingControls();
+            if (tabMain.SelectedTab == tpPartyMatching)
+                RequestPartyList(_requestedPartyListPage ?? _partyListPage);
+        });
     }
 
     private void OnPartyMemberJoin(PartyMember member)
     {
         Log.NotifyLang("UserJoinedParty", member.Name);
-        AddNewPartyMember(member);
+        OnPartyData();
     }
 
     private void OnPartyMemberLeave(PartyMember member)
     {
         Log.NotifyLang("UserLeftParty", member.Name);
-
-        listParty.Items.RemoveByKey(member.Name);
-
-        if (Bundle.Container.PartyMatching.Config.AutoReform)
-            if (
-                Game.Party != null
-                && !Bundle.Container.PartyMatching.HasMatchingEntry
-                && Game.Party.Members?.Count < Game.Party.Settings.MaxMember
-            )
-                Bundle.Container.PartyMatching.Create();
+        OnPartyData();
     }
 
     private void OnPartyMemberBanned(PartyMember member)
     {
         Log.NotifyLang("UserBannedParty", member.Name);
-
-        if (member.Name != Game.Player.Name)
-        {
-            listParty.Items.RemoveByKey(member.Name);
-        }
-        else
-            OnPartyDismiss();
+        OnPartyData();
     }
 
-    /// <summary>
-    ///     Called when [party member update].
-    /// </summary>
-    /// <param name="member">The member.</param>
     private void OnPartyMemberUpdate(PartyMember member)
     {
-        if (!listParty.Items.ContainsKey(member.Name))
-            return;
+        RunOnUiThread(() =>
+        {
+            var item = listParty.Items[member.MemberId.ToString()];
+            if (item == null || item.Tag != member)
+                return;
 
-        var lvItem = listParty.Items[member.Name];
+            var player = Game.Player;
+            if (member.Name == player?.Name || member.Name == player?.JobInformation?.Name)
+                item.Remove();
+            else
+                UpdatePartyMember(item, member);
+        });
+    }
 
-        lvItem.Text = member.Name;
-        lvItem.SubItems[1].Text = member.Level.ToString();
+    private void UpdatePartyMember(ListViewItem item, PartyMember member)
+    {
+        item.Text = member.Name;
+        item.SubItems[1].Text = member.Level.ToString();
         if (string.IsNullOrWhiteSpace(member.Guild))
         {
-            lvItem.SubItems[2].Text = _noGuildText;
-            lvItem.SubItems[2].ForeColor = Color.DarkGray;
+            item.SubItems[2].Text = _noGuildText;
+            item.SubItems[2].ForeColor = Color.DarkGray;
         }
         else
         {
-            lvItem.SubItems[2].Text = member.Guild;
-            lvItem.SubItems[2].ResetStyle();
+            item.SubItems[2].Text = member.Guild;
+            item.SubItems[2].ResetStyle();
         }
 
         var mastery1 = Game.ReferenceManager.GetRefSkillMastery(member.MasteryId1);
         var mastery2 = Game.ReferenceManager.GetRefSkillMastery(member.MasteryId2);
-        var location = Game.ReferenceManager.GetTranslation(member.Position.Region.ToString());
-
-        var masteryInfo = _none;
-        if (mastery1 != null)
-            masteryInfo = mastery1.Name;
+        var masteryInfo = mastery1?.Name ?? _none;
         if (mastery2 != null)
             masteryInfo += $", {mastery2.Name}";
 
-        lvItem.SubItems[3].Text = masteryInfo;
-        lvItem.SubItems[4].Text = location;
+        item.SubItems[3].Text = masteryInfo;
+        item.SubItems[4].Text = Game.ReferenceManager.GetTranslation(member.Position.Region.ToString());
     }
 
-    /// <summary>
-    ///     Clear party
-    /// </summary>
     public void OnPartyDismiss()
     {
-        if (!Game.Ready)
-            return;
-
-        btnLeaveParty.Enabled = false;
-        menuLeave.Enabled = false;
-        lblLeader.Text = LanguageManager.GetLang("NotInParty");
-        listParty.Items.Clear();
-        Game.Party?.Clear();
         Log.NotifyLang("PartyDismissed");
-        OnDeletePartyEntry();
+        OnPartyData();
+    }
+
+    private void OnAgentDisconnected()
+    {
+        RunOnUiThread(() =>
+        {
+            ++_partyListRequestVersion;
+            _requestedPartyListPage = null;
+            _partyListPage = 0;
+            _partyListPageCount = 0;
+            lbl_partyPageRange.Text = "0 / 0";
+            RefreshPartyListNavigation();
+            lvPartyMatching.Items.Clear();
+            RefreshParty();
+        });
     }
 
     /// <summary>
@@ -767,10 +832,8 @@ public partial class Main : DoubleBufferedControl
 
     private void PageNatigateBtn_Click(object sender, EventArgs e)
     {
-        var btn = sender as Button;
-        btn.Enabled = false;
-
-        RequestPartyList(Convert.ToByte(btn.Tag));
+        var offset = sender == btnPrev ? -1 : 1;
+        RequestPartyList((byte)(_partyListPage + offset));
     }
 
     private void btnPartyMatchDeleteEntry_Click(object sender, EventArgs e)
@@ -780,7 +843,7 @@ public partial class Main : DoubleBufferedControl
 
     private void btnPartyRefresh_Click(object sender, EventArgs e)
     {
-        RequestPartyList(Convert.ToByte(lbl_partyPageRange.Tag));
+        RequestPartyList(_partyListPage);
     }
 
     private void btnPartySearch_Click(object sender, EventArgs e)
@@ -1162,5 +1225,6 @@ public partial class Main : DoubleBufferedControl
     private void Main_Load(object sender, EventArgs e)
     {
         LoadSettings();
+        RefreshParty();
     }
 }
