@@ -30,7 +30,8 @@ public partial class Main : DoubleBufferedControl
     private int _partyListRequestVersion;
     private byte _partyListPage;
     private byte _partyListPageCount;
-    private byte? _requestedPartyListPage;
+    private (byte Page, bool RetryRejectedPage)? _pendingPartyListRequest;
+    private bool _partyListRequestInProgress;
 
     /// <summary>
     ///     The buffing party member list
@@ -210,45 +211,67 @@ public partial class Main : DoubleBufferedControl
     /// <summary>
     ///     Requests the party list.
     /// </summary>
-    private void RequestPartyList(byte page = 0)
+    private void RequestPartyList(byte page = 0, bool forceRefresh = false, bool retryRejectedPage = false)
     {
-        RunOnUiThread(async () =>
+        RunOnUiThread(() =>
         {
-            if (!Game.Ready)
+            var pending = _pendingPartyListRequest;
+            var samePage = pending?.Page == page;
+            if (!Game.Ready || (!forceRefresh && samePage))
                 return;
 
+            var request = (
+                Page: page,
+                RetryRejectedPage: retryRejectedPage || (samePage && pending.Value.RetryRejectedPage)
+            );
             var version = ++_partyListRequestVersion;
-            _requestedPartyListPage = page;
+            _pendingPartyListRequest = request;
             btnPrev.Enabled = false;
             btnNext.Enabled = false;
 
-            PartyList currentPage = null;
+            if (!_partyListRequestInProgress)
+                _ = LoadPartyListAsync(request, version);
+        });
+    }
+
+    private async Task LoadPartyListAsync((byte Page, bool RetryRejectedPage) request, int version)
+    {
+        _partyListRequestInProgress = true;
+        PartyList currentPage = null;
+        try
+        {
+            currentPage = await Task.Run(() =>
+                Bundle.Container.PartyMatching.RequestPartyList(
+                    request.Page,
+                    allowFallback: true,
+                    retryRejectedPage: request.RetryRejectedPage
+                )
+            ).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex);
+        }
+
+        RunOnUiThread(() =>
+        {
+            _partyListRequestInProgress = false;
+            if (version != _partyListRequestVersion && Game.Ready && _pendingPartyListRequest is { } pending)
+            {
+                _ = LoadPartyListAsync(pending, _partyListRequestVersion);
+                return;
+            }
+
             try
             {
-                currentPage = await Task.Run(() => Bundle.Container.PartyMatching.RequestPartyList(page))
-                    .ConfigureAwait(false);
+                if (version == _partyListRequestVersion && Game.Ready && currentPage != null)
+                    ShowPartyList(currentPage);
             }
-            catch (Exception ex)
+            finally
             {
-                Log.Error(ex);
+                _pendingPartyListRequest = null;
+                RefreshPartyListNavigation();
             }
-
-            RunOnUiThread(() =>
-            {
-                if (version != _partyListRequestVersion)
-                    return;
-
-                try
-                {
-                    if (Game.Ready && currentPage != null)
-                        ShowPartyList(currentPage);
-                }
-                finally
-                {
-                    _requestedPartyListPage = null;
-                    RefreshPartyListNavigation();
-                }
-            });
         });
     }
 
@@ -497,10 +520,7 @@ public partial class Main : DoubleBufferedControl
 
                 hasParty = roster.Length > 0;
                 foreach (var member in roster)
-                {
-                    if (member.Name != player?.Name && member.Name != player?.JobInformation?.Name)
-                        AddNewPartyMember(member);
-                }
+                    AddNewPartyMember(member);
             }
 
             foreach (var key in selection)
@@ -556,7 +576,7 @@ public partial class Main : DoubleBufferedControl
         {
             RefreshMatchingControls();
             if (tabMain.SelectedTab == tpPartyMatching)
-                RequestPartyList(_requestedPartyListPage ?? _partyListPage);
+                RequestPartyList(_pendingPartyListRequest?.Page ?? _partyListPage, forceRefresh: true);
         });
     }
 
@@ -566,15 +586,15 @@ public partial class Main : DoubleBufferedControl
         {
             if (deletedId != 0)
             {
-                var pageToRefresh = _requestedPartyListPage ?? _partyListPage;
+                var pageToRefresh = _pendingPartyListRequest?.Page ?? _partyListPage;
                 ++_partyListRequestVersion;
-                _requestedPartyListPage = null;
+                _pendingPartyListRequest = null;
                 if (deletedId != Bundle.Container.PartyMatching?.Id)
                     lvPartyMatching.Items.RemoveByKey(deletedId.ToString());
 
                 RefreshPartyListNavigation();
                 if (tabMain.SelectedTab == tpPartyMatching)
-                    RequestPartyList(pageToRefresh);
+                    RequestPartyList(pageToRefresh, retryRejectedPage: true);
             }
 
             RefreshMatchingControls();
@@ -588,7 +608,7 @@ public partial class Main : DoubleBufferedControl
         {
             RefreshMatchingControls();
             if (tabMain.SelectedTab == tpPartyMatching)
-                RequestPartyList(_requestedPartyListPage ?? _partyListPage);
+                RequestPartyList(_pendingPartyListRequest?.Page ?? _partyListPage, forceRefresh: true);
         });
     }
 
@@ -618,11 +638,7 @@ public partial class Main : DoubleBufferedControl
             if (item == null || item.Tag != member)
                 return;
 
-            var player = Game.Player;
-            if (member.Name == player?.Name || member.Name == player?.JobInformation?.Name)
-                item.Remove();
-            else
-                UpdatePartyMember(item, member);
+            UpdatePartyMember(item, member);
         });
     }
 
@@ -662,7 +678,7 @@ public partial class Main : DoubleBufferedControl
         RunOnUiThread(() =>
         {
             ++_partyListRequestVersion;
-            _requestedPartyListPage = null;
+            _pendingPartyListRequest = null;
             _partyListPage = 0;
             _partyListPageCount = 0;
             lbl_partyPageRange.Text = "0 / 0";

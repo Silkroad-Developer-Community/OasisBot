@@ -48,7 +48,7 @@ internal class PartyMatchingBundle
         if (Game.Party.HasPendingRequest)
             Game.AcceptanceRequest?.Refuse();
 
-        var flag = Game.Party.Settings.GetPartyType();
+        var flag = GetEntrySettings(Game.Party).GetPartyType();
 
         var packet = new Packet(0x706A);
         packet.WriteUInt(id);
@@ -129,11 +129,16 @@ internal class PartyMatchingBundle
         }
     }
 
-    private Packet CreateEntryPacket(RSBot.Core.Objects.Party.Party party)
+    public PartySettings GetEntrySettings(RSBot.Core.Objects.Party.Party party)
     {
-        var settings = party.IsInParty
+        return party.IsInParty || HasMatchingEntry
             ? party.Settings
             : new PartySettings(Config.ExperienceAutoShare, Config.ItemAutoShare, Config.AllowInvitations);
+    }
+
+    private Packet CreateEntryPacket(RSBot.Core.Objects.Party.Party party)
+    {
+        var settings = GetEntrySettings(party);
         var packet = new Packet(0x7069);
         packet.WriteUInt(0); //Party Id
         packet.WriteUInt(0);
@@ -254,37 +259,81 @@ internal class PartyMatchingBundle
     ///     Requests the party list.
     /// </summary>
     /// <param name="page">The page.</param>
-    /// <returns></returns>
-    public PartyList RequestPartyList(byte page = 0)
+    /// <param name="allowFallback">Confirm a lower page if the requested page no longer exists.</param>
+    /// <param name="retryRejectedPage">Try the previous page once if the server refuses the request.</param>
+    public PartyList RequestPartyList(byte page = 0, bool allowFallback = false, bool retryRejectedPage = false)
     {
+        var proxy = Kernel.Proxy;
         lock (_partyListRequestLock)
         {
-            if (!Game.Ready)
-                return null;
+            var requestedPage = page;
+            var retryRequestedPage = true;
+            while (Game.Ready && ReferenceEquals(proxy, Kernel.Proxy))
+            {
+                var (result, rejected) = RequestPartyListPage(page, allowFallback);
+                if (!Game.Ready || !ReferenceEquals(proxy, Kernel.Proxy))
+                    return null;
 
-            var packet = new Packet(0x706C);
-            packet.WriteByte(page);
-
-            PartyList partyList = null;
-            var callback = new AwaitCallback(
-                response =>
+                if (result == null)
                 {
-                    var result = PartyList.FromPacket(response);
-                    if (result == null)
-                        return AwaitCallbackResult.Fail;
-                    if (result.Page != page)
-                        return AwaitCallbackResult.ConditionFailed;
+                    if (!rejected || !retryRejectedPage || page == 0)
+                        return null;
 
-                    partyList = result;
-                    return AwaitCallbackResult.Success;
-                },
-                0xB06C
-            );
+                    retryRejectedPage = false;
+                    page--;
+                    continue;
+                }
 
-            PacketManager.SendPacket(packet, PacketDestination.Server, callback);
-            callback.AwaitResponse();
+                var lastPage = result.PageCount == 0 ? 0 : result.PageCount - 1;
+                if (allowFallback && page > lastPage)
+                {
+                    // Confirm the server's last page with a request for that page.
+                    page = (byte)lastPage;
+                    continue;
+                }
 
-            return callback.IsCompleted ? partyList : null;
+                // A late reply may suggest a smaller list while the original target still exists.
+                if (page != requestedPage && requestedPage < result.PageCount && retryRequestedPage)
+                {
+                    retryRequestedPage = false;
+                    page = requestedPage;
+                    continue;
+                }
+
+                return result;
+            }
+
+            return null;
         }
+    }
+
+    private (PartyList Page, bool Rejected) RequestPartyListPage(byte page, bool allowFallback)
+    {
+        var packet = new Packet(0x706C);
+        packet.WriteByte(page);
+
+        PartyList partyList = null;
+        var callback = new AwaitCallback(
+            response =>
+            {
+                var result = PartyList.FromPacket(response);
+                if (result == null)
+                    return AwaitCallbackResult.Success; // The server replied and rejected the request.
+
+                var lastPage = result.PageCount == 0 ? 0 : result.PageCount - 1;
+                var clampedToLastPage = allowFallback && page > lastPage && result.Page == lastPage;
+                if (result.Page != page && !clampedToLastPage)
+                    return AwaitCallbackResult.ConditionFailed;
+
+                partyList = result;
+                return AwaitCallbackResult.Success;
+            },
+            0xB06C
+        );
+
+        PacketManager.SendPacket(packet, PacketDestination.Server, callback);
+        callback.AwaitResponse();
+
+        return callback.IsCompleted ? (partyList, partyList == null) : (null, false);
     }
 }
