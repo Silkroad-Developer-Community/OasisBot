@@ -5,6 +5,7 @@ using RSBot.Core.Event;
 using RSBot.Core.Extensions;
 using RSBot.Core.Objects;
 using RSBot.Core.Objects.Skill;
+using RSBot.Core.PlayerConfigProfile;
 using SDUI.Controls;
 using System;
 using System.ComponentModel;
@@ -194,10 +195,10 @@ public partial class Main : DoubleBufferedControl
             switch (num.Name)
             {
                 case "numResRadius":
-                    num.Value = (decimal)PlayerConfig.Profile.Skills.ResRadius;
+                    num.Value = PlayerConfig.Profile.Skills.ResRadius ?? SkillConfig.DefaultResRadius;
                     break;
                 case "numResDelay":
-                    num.Value = (decimal)PlayerConfig.Profile.Skills.ResDelaySeconds;
+                    num.Value = PlayerConfig.Profile.Skills.ResDelaySeconds ?? SkillConfig.DefaultResDelaySeconds;
                     break;
             }
         }
