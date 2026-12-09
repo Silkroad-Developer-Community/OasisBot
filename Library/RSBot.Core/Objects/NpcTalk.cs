@@ -87,7 +87,6 @@ public class NpcTalk
             || Game.ClientType == GameClientType.VTC_Game
             || Game.ClientType == GameClientType.Taiwan
             || Game.ClientType == GameClientType.Japanese
-            || Game.ClientType == GameClientType.RuSro
         )
         {
             if ((Flag & 1) != 0)
@@ -105,7 +104,11 @@ public class NpcTalk
             return;
         }
 
-        if (Game.ClientType == GameClientType.Global || Game.ClientType == GameClientType.Korean)
+        if (
+            Game.ClientType == GameClientType.Global
+            || Game.ClientType == GameClientType.Korean
+            || Game.ClientType == GameClientType.RuSro
+        )
         {
             if ((Flag & 1) != 0)
                 OptionFlags = packet.ReadULong();
