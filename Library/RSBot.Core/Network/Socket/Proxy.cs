@@ -138,6 +138,8 @@ public class Proxy
             {
                 Game.Ready = false;
                 Game.Started = false;
+                if (disconnectedFrom == ConnectionTarget.Agent)
+                    Game.Party?.Clear();
             }
             host = _probeHost;
             _probeHost = null;
@@ -618,6 +620,7 @@ public class Proxy
             {
                 Game.Ready = false;
                 Game.Started = false;
+                Game.Party?.Clear();
             }
             host = _probeHost;
             _probeHost = null;

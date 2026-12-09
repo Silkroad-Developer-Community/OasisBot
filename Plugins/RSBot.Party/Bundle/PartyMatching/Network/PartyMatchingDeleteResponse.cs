@@ -1,5 +1,4 @@
 ﻿using RSBot.Core;
-using RSBot.Core.Event;
 using RSBot.Core.Network;
 
 namespace RSBot.Party.Bundle.PartyMatching.Network;
@@ -29,12 +28,6 @@ public class PartyMatchingDeleteResponse : IPacketHandler
 
         Log.NotifyLang("PartyEntryRemoved");
 
-        if (Container.PartyMatching != null)
-        {
-            Container.PartyMatching.CancelScheduledDeletion();
-            Container.PartyMatching.HasMatchingEntry = false;
-        }
-
-        EventManager.FireEvent("OnDeletePartyEntry");
+        Container.PartyMatching?.ResetEntry(allowAutoReform: true);
     }
 }

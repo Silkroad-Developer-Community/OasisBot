@@ -29,7 +29,7 @@ internal class PartyMatchingChangeResponse : IPacketHandler
         if (packet.ReadByte() != 0x01)
             return;
 
-        Container.PartyMatching.Id = packet.ReadUInt();
+        var id = packet.ReadUInt();
         packet.ReadUInt();
 
         Game.Party.Settings = PartySettings.FromType(packet.ReadByte());
@@ -38,6 +38,7 @@ internal class PartyMatchingChangeResponse : IPacketHandler
         Container.PartyMatching.Config.LevelTo = packet.ReadByte();
         Container.PartyMatching.Config.Title = packet.ReadConditonalString();
 
+        Container.PartyMatching.SetChangedEntryId(id);
         EventManager.FireEvent("OnChangePartyEntry");
     }
 }

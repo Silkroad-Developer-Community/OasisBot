@@ -40,19 +40,16 @@ public partial class AutoFormParty : UIWindowBase
             rbtn_Hunting.Checked = true;
         }
 
-        var settingStr = Game
-            .Party.Settings.ToString()
+        var matching = Bundle.Container.PartyMatching;
+        var settings = matching.GetEntrySettings(Game.Party);
+        var settingStr = settings.ToString()
             .Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries);
         label_partytype.Text = settingStr[0];
         label_partytype2.Text = settingStr[1];
 
-        min_level.Value = Bundle.Container.PartyMatching.Config.LevelFrom;
-        max_level.Value = Bundle.Container.PartyMatching.Config.LevelTo;
-
-        if (!Game.Party.Settings.ExperienceAutoShare && !Game.Party.Settings.ItemAutoShare)
-            tb_Title.Text = "Auto LTP - OasisBot";
-        else
-            tb_Title.Text = Bundle.Container.PartyMatching.Config.Title;
+        min_level.Value = matching.Config.LevelFrom;
+        max_level.Value = matching.Config.LevelTo;
+        tb_Title.Text = matching.Config.Title;
     }
 
     private void btnAccept_Click(object sender, EventArgs e)
@@ -82,7 +79,8 @@ public partial class AutoFormParty : UIWindowBase
 
         Bundle.Container.PartyMatching.Config.Purpose = partyPurpose;
 
-        if (!Game.Party.Settings.ExperienceAutoShare && !Game.Party.Settings.ItemAutoShare)
+        var settings = Bundle.Container.PartyMatching.GetEntrySettings(Game.Party);
+        if (!settings.ExperienceAutoShare && !settings.ItemAutoShare)
         {
             tb_Title.Text = "Auto LTP - OasisBot";
         }

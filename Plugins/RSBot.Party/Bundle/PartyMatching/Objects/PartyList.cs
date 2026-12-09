@@ -44,8 +44,8 @@ internal class PartyList
     /// <returns></returns>
     public static PartyList FromPacket(Packet packet)
     {
-        if (packet == null || packet.ReadByte() != 1)
-            return new PartyList { Parties = new List<PartyEntry>() };
+        if (packet.ReadByte() != 1)
+            return null;
 
         var result = new PartyList
         {

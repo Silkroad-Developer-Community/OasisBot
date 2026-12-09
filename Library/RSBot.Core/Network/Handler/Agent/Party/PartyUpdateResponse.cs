@@ -35,42 +35,62 @@ internal class PartyUpdateResponse : IPacketHandler
     {
         var type = (PartyUpdateType)packet.ReadByte();
 
+        var party = Game.Party;
+        var members = party?.Members;
+
         switch (type)
         {
             case PartyUpdateType.Dismissed:
+                party?.Clear();
                 EventManager.FireEvent("OnPartyDismiss");
                 break;
 
             case PartyUpdateType.Joined:
+                if (members == null)
+                    break;
+
                 var memberJoined = PartyMember.FromPacket(packet);
-                Game.Party.Members?.Add(memberJoined);
+                lock (members)
+                    members.Add(memberJoined);
                 EventManager.FireEvent("OnPartyMemberJoin", memberJoined);
                 break;
 
             case PartyUpdateType.Leave:
-                var memberLeft = Game.Party.GetMemberById(packet.ReadUInt());
-                Game.Party.Members.Remove(memberLeft);
-                /*
-                    0x03 => ????
-                 */
-                if (packet.ReadByte() == 0x04)
+                var memberIdLeft = packet.ReadUInt();
+                var banned = packet.ReadByte() == 0x04;
+                var memberLeft = members?.Find(entry => entry.MemberId == memberIdLeft);
+                var player = Game.Player;
+                var isLocalPlayer =
+                    player != null
+                    && (
+                        memberIdLeft == player.JID
+                        || (
+                            memberLeft != null
+                            && (memberLeft.Name == player.Name || memberLeft.Name == player.JobInformation?.Name)
+                        )
+                    );
+                if (isLocalPlayer)
                 {
-                    EventManager.FireEvent("OnPartyMemberBanned", memberLeft);
-                }
-                else if (memberLeft.Name == Game.Player.Name)
-                {
+                    party?.Clear();
+                    if (banned && memberLeft != null)
+                        EventManager.FireEvent("OnPartyMemberBanned", memberLeft);
                     EventManager.FireEvent("OnPartyDismiss");
                 }
-                else
+                else if (memberLeft != null)
                 {
-                    EventManager.FireEvent("OnPartyMemberLeave", memberLeft);
+                    lock (members)
+                        members.Remove(memberLeft);
+                    EventManager.FireEvent(banned ? "OnPartyMemberBanned" : "OnPartyMemberLeave", memberLeft);
                 }
 
                 break;
 
             case PartyUpdateType.Member:
                 var memberId = packet.ReadUInt();
-                var member = Game.Party.GetMemberById(memberId);
+                var member = members?.Find(entry => entry.MemberId == memberId);
+                if (member == null)
+                    break;
+
                 var memberUpdateType = (PartyMemberUpdateType)packet.ReadByte();
 
                 switch (memberUpdateType)
@@ -108,12 +128,10 @@ internal class PartyUpdateResponse : IPacketHandler
                 break;
 
             case PartyUpdateType.Leader:
-                Game.Party.Leader = Game.Party.GetMemberById(packet.ReadUInt());
-                EventManager.FireEvent("OnPartyLeaderChange");
-                break;
-
             case PartyUpdateType.LeaderChange:
-                Game.Party.Leader = Game.Party.GetMemberById(packet.ReadUInt());
+                var leaderId = packet.ReadUInt();
+                if (party != null)
+                    party.Leader = members?.Find(entry => entry.MemberId == leaderId);
                 EventManager.FireEvent("OnPartyLeaderChange");
                 break;
 
