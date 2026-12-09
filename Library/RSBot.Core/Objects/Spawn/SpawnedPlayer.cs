@@ -284,7 +284,11 @@ public sealed class SpawnedPlayer : SpawnedBionic
                         Avatars.Add(itemObj, plus);
                 }
             }
-            else if (Game.ClientType == GameClientType.Korean || Game.ClientType == GameClientType.Rigid)
+            else if (
+                Game.ClientType == GameClientType.Korean
+                || Game.ClientType == GameClientType.Rigid
+                || Game.ClientType == GameClientType.RuSro
+            )
             {
                 for (var i = 0; i < itemCount; i++)
                 {
