@@ -4,6 +4,9 @@ namespace RSBot.Core.PlayerConfigProfile
 {
     public class SkillConfig
     {
+        public const ushort DefaultResDelaySeconds = 120;
+        public const ushort DefaultResRadius = 100;
+
         public uint ImbueSkillId { get; set; } = 0;
         public uint TeleportSkillId { get; set; } = 0;
         public uint ResurrectionSkillId { get; set; } = 0;
@@ -35,8 +38,8 @@ namespace RSBot.Core.PlayerConfigProfile
 
         public bool AcceptResurrection { get; set; } = true;
         public bool ResurrectPartyMembers { get; set; } = false;
-        public ushort ResDelaySeconds { get; set; } = 120;
-        public ushort ResRadius { get; set; } = 100;
+        public ushort? ResDelaySeconds { get; set; } = DefaultResDelaySeconds;
+        public ushort? ResRadius { get; set; } = DefaultResRadius;
 
         public bool AutoLearnMastery { get; set; } = false;
         public bool LearnMasteryWhenBotStopped { get; set; } = false;

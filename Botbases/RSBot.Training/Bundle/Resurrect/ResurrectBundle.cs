@@ -2,6 +2,7 @@
 using RSBot.Core;
 using RSBot.Core.Components;
 using RSBot.Core.Objects;
+using RSBot.Core.PlayerConfigProfile;
 
 namespace RSBot.Training.Bundle.Resurrect;
 
@@ -17,11 +18,12 @@ internal class ResurrectBundle : IBundle
         if (Game.Party == null || Game.Party.Members == null || Game.Player.HasActiveVehicle)
             return;
 
-        if (!PlayerConfig.Profile.Skills.ResurrectPartyMembers)
+        var skills = PlayerConfig.Profile.Skills;
+        if (!skills.ResurrectPartyMembers)
             return;
 
-        ushort resDelay = PlayerConfig.Profile.Skills.ResDelaySeconds;
-        ushort resRadius = PlayerConfig.Profile.Skills.ResRadius;
+        ushort resDelay = skills.ResDelaySeconds ?? SkillConfig.DefaultResDelaySeconds;
+        ushort resRadius = skills.ResRadius ?? SkillConfig.DefaultResRadius;
 
         foreach (var member in Game.Party.Members)
         {
