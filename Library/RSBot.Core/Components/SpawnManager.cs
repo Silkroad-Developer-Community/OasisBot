@@ -313,8 +313,10 @@ public static class SpawnManager
                 }
                 else if (obj.TypeID1 == 3)
                 {
-                    packet.ReadByte(); //DropSource
-                    packet.ReadUInt(); //DropUID
+                    var dropSource = packet.ReadByte();
+
+                    if (Game.ClientType != GameClientType.RuSro || dropSource is 5 or 6)
+                        packet.ReadUInt(); // DropUID
                 }
             }
         }
