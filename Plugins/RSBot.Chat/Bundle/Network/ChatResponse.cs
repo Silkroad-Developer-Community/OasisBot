@@ -90,32 +90,28 @@ internal class ChatResponse : IPacketHandler
     {
         const string pattern = "\u0002(.*?)\u0003";
 
-        return Regex.Replace(
-            message,
-            pattern,
-            match =>
+        return Regex.Replace(message, pattern, match =>
+        {
+            string rawValue = match.Groups[1].Value;
+
+            if (ulong.TryParse(rawValue, out ulong uid))
             {
-                string rawValue = match.Groups[1].Value;
-
-                if (ulong.TryParse(rawValue, out ulong uid))
+                if (Bundle.Chat.LinkedItems.TryGetValue(uid, out var data) && data.itemName != null)
                 {
-                    if (Bundle.Chat.LinkedItems.TryGetValue(uid, out var data) && data.itemName != null)
-                    {
-                        bool hasSpaceBefore = match.Index > 0 && char.IsWhiteSpace(message[match.Index - 1]);
+                    bool hasSpaceBefore = match.Index > 0 && char.IsWhiteSpace(message[match.Index - 1]);
 
-                        int endOfMatch = match.Index + match.Length;
-                        bool hasSpaceAfter = endOfMatch < message.Length && char.IsWhiteSpace(message[endOfMatch]);
+                    int endOfMatch = match.Index + match.Length;
+                    bool hasSpaceAfter = endOfMatch < message.Length && char.IsWhiteSpace(message[endOfMatch]);
 
-                        string leftPadding = hasSpaceBefore ? "" : " ";
-                        string rightPadding = hasSpaceAfter ? "" : " ";
+                    string leftPadding = hasSpaceBefore ? "" : " ";
+                    string rightPadding = hasSpaceAfter ? "" : " ";
 
-                        string displayName = data.amount > 1 ? $"{data.itemName} [{data.amount}]" : data.itemName;
+                    string displayName = data.amount > 1 ? $"{data.itemName} [{data.amount}]" : data.itemName;
 
-                        return $"{leftPadding}< {displayName} >{rightPadding}";
-                    }
+                    return $"{leftPadding}< {displayName} >{rightPadding}";
                 }
-                return match.Value;
             }
-        );
+            return match.Value;
+        });
     }
 }

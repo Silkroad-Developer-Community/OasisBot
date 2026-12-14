@@ -42,13 +42,17 @@ namespace RSBot.Skills
             ApplyBuffSkills();
 
             if (PlayerConfig.Profile.Skills.ResurrectionSkillId != 0)
-                SkillManager.ResurrectionSkill = Game.Player.Skills.GetSkillInfoById(PlayerConfig.Profile.Skills.ResurrectionSkillId);
+                SkillManager.ResurrectionSkill = Game.Player.Skills.GetSkillInfoById(
+                    PlayerConfig.Profile.Skills.ResurrectionSkillId
+                );
 
             if (PlayerConfig.Profile.Skills.ImbueSkillId != 0)
                 SkillManager.ImbueSkill = Game.Player.Skills.GetSkillInfoById(PlayerConfig.Profile.Skills.ImbueSkillId);
 
             if (PlayerConfig.Profile.Skills.TeleportSkillId != 0)
-                SkillManager.TeleportSkill = Game.Player.Skills.GetSkillInfoById(PlayerConfig.Profile.Skills.TeleportSkillId);
+                SkillManager.TeleportSkill = Game.Player.Skills.GetSkillInfoById(
+                    PlayerConfig.Profile.Skills.TeleportSkillId
+                );
         }
 
         private void OnSkillUpgraded(SkillInfo oldSkill, SkillInfo newSkill)

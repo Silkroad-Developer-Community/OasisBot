@@ -89,16 +89,12 @@ public class NavMeshObjGrid
     {
         var v0 = (line.Min.ToVector2() - this.Origin) / NavMeshObjGridTile.Size;
         var v1 = (line.Max.ToVector2() - this.Origin) / NavMeshObjGridTile.Size;
-        this.Raytrace(
-            v0,
-            v1,
-            (tileX, tileY) =>
-            {
-                var tile = this[tileX, tileY];
-                if (tile != null)
-                    callback(tile);
-            }
-        );
+        this.Raytrace(v0, v1, (tileX, tileY) =>
+        {
+            var tile = this[tileX, tileY];
+            if (tile != null)
+                callback(tile);
+        });
     }
 
     private void Raytrace(Vector2 v0, Vector2 v1, Action<int, int> callback)

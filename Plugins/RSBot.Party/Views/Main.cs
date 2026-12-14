@@ -241,12 +241,13 @@ public partial class Main : DoubleBufferedControl
         try
         {
             currentPage = await Task.Run(() =>
-                Bundle.Container.PartyMatching.RequestPartyList(
-                    request.Page,
-                    allowFallback: true,
-                    retryRejectedPage: request.RetryRejectedPage
+                    Bundle.Container.PartyMatching.RequestPartyList(
+                        request.Page,
+                        allowFallback: true,
+                        retryRejectedPage: request.RetryRejectedPage
+                    )
                 )
-            ).ConfigureAwait(false);
+                .ConfigureAwait(false);
         }
         catch (Exception ex)
         {

@@ -159,15 +159,17 @@ public partial class TrainingAreasDialog : UIWindowBase
             );
 
             var areas = PlayerConfig.Profile.Training.Areas;
-            areas.Add(new TrainingAreaConfig
-            {
-                Name = trainingArea.Name,
-                Region = trainingArea.Position.Region,
-                X = trainingArea.Position.XOffset,
-                Y = trainingArea.Position.YOffset,
-                Z = trainingArea.Position.ZOffset,
-                Radius = trainingArea.Radius
-            });
+            areas.Add(
+                new TrainingAreaConfig
+                {
+                    Name = trainingArea.Name,
+                    Region = trainingArea.Position.Region,
+                    X = trainingArea.Position.XOffset,
+                    Y = trainingArea.Position.YOffset,
+                    Z = trainingArea.Position.ZOffset,
+                    Radius = trainingArea.Radius,
+                }
+            );
             PlayerConfig.Save();
         }
     }

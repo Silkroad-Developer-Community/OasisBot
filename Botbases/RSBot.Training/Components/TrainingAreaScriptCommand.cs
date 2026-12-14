@@ -62,8 +62,8 @@ internal class TrainingAreaScriptCommand : IScriptCommand
 
             var currentArea = PlayerConfig.Profile.Training.Areas.Find(p => p.IsActive);
 
-            if(currentArea == null)            
-                currentArea = new TrainingAreaConfig();         
+            if (currentArea == null)
+                currentArea = new TrainingAreaConfig();
 
             currentArea.Region = region.Id;
             currentArea.X = xPos;

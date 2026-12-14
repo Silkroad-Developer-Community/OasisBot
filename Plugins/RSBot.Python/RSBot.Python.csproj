@@ -43,9 +43,7 @@
       Text="[Python-Build] Looking for PythonRuntime at: $(PythonRuntimeDirFull)"
     />
 
-    <Exec
-      Command="where.exe /q pwsh.exe&#x0D;&#x0A;if errorlevel 1 (powershell.exe $(PythonDownloadArguments)) else (pwsh.exe $(PythonDownloadArguments))"
-    />
+    <Exec Command="where.exe /q pwsh.exe&#x0D;&#x0A;if errorlevel 1 (powershell.exe $(PythonDownloadArguments)) else (pwsh.exe $(PythonDownloadArguments))" />
 
     <Message Importance="high" Text="[Python-Build] Python Check/Installation process finished." />
   </Target>

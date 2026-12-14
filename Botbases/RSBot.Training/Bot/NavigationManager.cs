@@ -206,12 +206,7 @@ internal static class NavigationManager
             return false;
         }
 
-        var targetPos = new Position(
-            currentArea.Region,
-            currentArea.X,
-            currentArea.Y,
-            currentArea.Z
-        );
+        var targetPos = new Position(currentArea.Region, currentArea.X, currentArea.Y, currentArea.Z);
 
         var playerPos = Game.Player.Movement.Source;
 

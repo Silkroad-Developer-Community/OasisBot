@@ -49,7 +49,7 @@ internal partial class EmoticonActionElement : DoubleBufferedControl
 
         SelectedActionName = actionItem.ActionName;
 
-        switch(Emoticon.Type)
+        switch (Emoticon.Type)
         {
             case EmoticonType.Yes:
                 PlayerConfig.Profile.Commands.EmoticonYes = actionItem.ActionName;

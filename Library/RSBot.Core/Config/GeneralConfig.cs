@@ -32,7 +32,7 @@ public static class GeneralConfig
         var cfg = new Config<GeneralConfigProfile>(path);
         cfg.Load();
         return cfg;
-    }     
+    }
 
     /// <summary>
     /// Saves the specified file.

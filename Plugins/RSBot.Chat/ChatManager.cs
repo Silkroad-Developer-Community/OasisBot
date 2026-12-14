@@ -24,7 +24,7 @@ namespace RSBot.Chat
             {
                 PlayerConfig.Profile.LastWhisper = receiver;
                 PlayerConfig.Save();
-            }                
+            }
         }
 
         private void SubscribeEvents()

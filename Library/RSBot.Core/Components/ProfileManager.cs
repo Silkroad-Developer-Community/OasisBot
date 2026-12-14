@@ -212,7 +212,8 @@ public class ProfileManager
             {
                 foreach (var line in File.ReadAllLines(oldPath))
                 {
-                    if (string.IsNullOrWhiteSpace(line) || !line.Contains('{')) continue;
+                    if (string.IsNullOrWhiteSpace(line) || !line.Contains('{'))
+                        continue;
                     var key = line.Split('{')[0].Trim();
                     var value = line.Split('{')[1].TrimEnd('}').Trim();
                     if (key == "RSBot.Profiles" && !string.IsNullOrEmpty(value))
@@ -230,6 +231,7 @@ public class ProfileManager
             }
         }
     }
+
     public class ProfileConfig
     {
         public List<string> Profiles { get; set; } = ["Default"];

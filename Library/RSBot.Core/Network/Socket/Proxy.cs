@@ -199,8 +199,7 @@ public class Proxy
                     Path.Combine(Kernel.BasePath, "XigncodeHost.exe"),
                     Path.Combine(directory, GlobalConfig.Profile.SilkroadExecutable),
                     Path.Combine(directory, "XIGNCODE"),
-                    Game.Clientless
-                        ? GlobalConfig.Profile.Bot.AutoLoginAccountUsername : string.Empty
+                    Game.Clientless ? GlobalConfig.Profile.Bot.AutoLoginAccountUsername : string.Empty
                 )
                 .ConfigureAwait(false);
             lock (_probeGate)

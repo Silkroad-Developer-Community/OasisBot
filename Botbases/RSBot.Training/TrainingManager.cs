@@ -34,7 +34,7 @@ namespace RSBot.Training
                     X = pos.XOffset,
                     Y = pos.YOffset,
                     Z = pos.ZOffset,
-                    IsActive = true
+                    IsActive = true,
                 };
 
                 PlayerConfig.Profile.Training.Areas.Add(currentArea);
@@ -44,7 +44,7 @@ namespace RSBot.Training
             currentArea.X = pos.XOffset;
             currentArea.Y = pos.YOffset;
             currentArea.Z = pos.ZOffset;
-            currentArea.IsActive = true;            
+            currentArea.IsActive = true;
 
             Log.Notify(
                 "[Training area] New training area coordinates set. "

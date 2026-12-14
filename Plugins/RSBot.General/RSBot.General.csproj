@@ -30,7 +30,10 @@
 
   <Target Name="RemoveUnusedWebView2WpfReference" BeforeTargets="ResolveAssemblyReferences">
     <ItemGroup>
-      <_WebView2WpfReference Include="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+      <_WebView2WpfReference
+        Include="@(Reference)"
+        Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'"
+      />
       <Reference Remove="@(_WebView2WpfReference)" />
     </ItemGroup>
   </Target>

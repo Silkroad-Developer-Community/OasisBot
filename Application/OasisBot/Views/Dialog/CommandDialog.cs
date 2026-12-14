@@ -103,9 +103,8 @@ public partial class CommandDialog : UIWindowBase
     {
         get
         {
-            return Arguments.Aggregate(
-                _command.Name,
-                (current, arg) => current + ScriptManager.ArgumentSeparator + arg.Value
+            return Arguments.Aggregate(_command.Name, (current, arg) =>
+                current + ScriptManager.ArgumentSeparator + arg.Value
             );
         }
     }
