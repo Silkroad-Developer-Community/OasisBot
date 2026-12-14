@@ -1,4 +1,6 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace RSBot.Core.Network.Hooks;
@@ -58,12 +60,33 @@ internal class GatewayLoginResponseHook : IPacketHook
             }
             else
             {
-                _ = Task.Run(async () =>
+                var proxy = Kernel.Proxy;
+                var handoff = new CancellationTokenSource();
+                if (!proxy.TryBeginAgentHandoff(agentIp, agentPort, handoff))
                 {
-                    for (var waited = 0; waited < 5000 && Kernel.Proxy.ClientConnected; waited += 50)
-                        await Task.Delay(50);
-                    Kernel.Proxy.SetAgentserverAddress(agentIp, agentPort);
-                });
+                    handoff.Dispose();
+                }
+                else
+                {
+                    _ = Task.Run(async () =>
+                    {
+                        try
+                        {
+                            for (var waited = 0; waited < 5000 && proxy.ClientConnected; waited += 50)
+                                await Task.Delay(50, handoff.Token);
+                            proxy.TryCompleteAgentHandoff(handoff);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            // Pending handoff cancelled by shutdown/superseded.
+                        }
+                        finally
+                        {
+                            proxy.EndAgentHandoff(handoff);
+                            handoff.Dispose();
+                        }
+                    });
+                }
             }
 
             if (Game.Clientless)
