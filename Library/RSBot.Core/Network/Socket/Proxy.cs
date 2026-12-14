@@ -540,7 +540,7 @@ public class Proxy
     {
         if (_shutdown || Game.Clientless)
             return;
-        if (IsConnectedToAgentserver && packet.Opcode == 0x6100)
+        if (IsConnectedToAgentserver && packet.Opcode == 0x7001)
             return;
 
         HandleReceivedPacket(packet, PacketDestination.Server);

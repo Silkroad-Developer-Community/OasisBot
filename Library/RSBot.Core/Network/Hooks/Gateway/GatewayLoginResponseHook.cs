@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace RSBot.Core.Network.Hooks;
 
@@ -31,6 +32,8 @@ internal class GatewayLoginResponseHook : IPacketHook
         if (result == 0x01)
         {
             Kernel.Proxy.Token = packet.ReadUInt();
+            string agentIp;
+            ushort agentPort;
             if (Game.ClientType == GameClientType.RuSro)
             {
                 Dictionary<string, string> localPublicIP = new()
@@ -40,10 +43,28 @@ internal class GatewayLoginResponseHook : IPacketHook
                     { "10.96.4.70", "109.105.146.12" },
                 };
 
-                Kernel.Proxy.SetAgentserverAddress(localPublicIP[packet.ReadString()], packet.ReadUShort());
+                agentIp = localPublicIP[packet.ReadString()];
+                agentPort = packet.ReadUShort();
             }
             else
-                Kernel.Proxy.SetAgentserverAddress(packet.ReadString(), packet.ReadUShort());
+            {
+                agentIp = packet.ReadString();
+                agentPort = packet.ReadUShort();
+            }
+
+            if (Game.Clientless)
+            {
+                Kernel.Proxy.SetAgentserverAddress(agentIp, agentPort);
+            }
+            else
+            {
+                _ = Task.Run(async () =>
+                {
+                    for (var waited = 0; waited < 5000 && Kernel.Proxy.ClientConnected; waited += 50)
+                        await Task.Delay(50);
+                    Kernel.Proxy.SetAgentserverAddress(agentIp, agentPort);
+                });
+            }
 
             if (Game.Clientless)
                 return null;
