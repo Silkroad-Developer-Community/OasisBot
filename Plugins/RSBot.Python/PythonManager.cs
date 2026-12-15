@@ -13,6 +13,7 @@ using RSBot.Python.API.Module;
 using RSBot.Python.Manager;
 using RSBot.Python.Models;
 using RSBot.Python.Runtime;
+using ChatType = RSBot.Core.Objects.ChatType;
 
 namespace RSBot.Python
 {
@@ -228,6 +229,13 @@ namespace RSBot.Python
             EventManager.SubscribeEvent(
                 "OnServerPacketReceive",
                 new Action<Packet>(packet => ForwardPacket("on_packet_from_server", packet))
+            );
+            EventManager.SubscribeEvent(
+                "OnMessageReceived",
+                new Action<string, string, ChatType>(
+                    (message, sender, type) =>
+                        PluginManager.CallEvent("on_message_received", message, sender, type.ToString())
+                )
             );
         }
 
