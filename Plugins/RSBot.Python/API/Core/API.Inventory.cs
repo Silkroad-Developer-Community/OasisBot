@@ -37,7 +37,7 @@ namespace RSBot.Python.API.Core
                             var option = Game.ReferenceManager.GetMagicOption(magicOption.Id);
 
                             if (option != null)
-                                pyOptions.Append(GetFusingTranslation(option, magicOption.Value));
+                                pyOptions.Add(GetFusingTranslation(option, magicOption.Value));
                         }
                     }
                     if (item.Attributes != 0)
@@ -50,7 +50,7 @@ namespace RSBot.Python.API.Core
                             {
                                 var slot = ItemAttributesInfo.GetAttributeSlotForItem(attribute, item.Record);
                                 var translation = attribute.GetTranslation();
-                                pyAttributes.Append($"{translation} +{item.Attributes.GetPercentage(slot)}%");
+                                pyAttributes.Add($"{translation} +{item.Attributes.GetPercentage(slot)}%");
                             }
                         }
                     }

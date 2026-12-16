@@ -61,7 +61,7 @@ namespace RSBot.Python.API.Core
                         foreach (var npcId in quest.Npcs)
                         {
                             var npc = Game.ReferenceManager.GetRefObjChar(npcId);
-                            npcs.Append(
+                            npcs.Add(
                                 PythonData.Dict(
                                     ("npc_name", npc.NameStrID),
                                     ("npc_id", npc.ID),
@@ -86,7 +86,7 @@ namespace RSBot.Python.API.Core
                     {
                         foreach (var rewardItem in quest.Quest.RewardItems)
                         {
-                            rewardItems.Append(
+                            rewardItems.Add(
                                 PythonData.Dict(
                                     ("reward_item", rewardItem.Item?.GetRealName()),
                                     ("reward_optional", rewardItem.OptionalItem?.GetRealName())
@@ -102,7 +102,7 @@ namespace RSBot.Python.API.Core
                             foreach (var task in objective.Tasks)
                             {
                                 var actualTitle = objectiveName.Replace("%d", task.ToString());
-                                objectives.Append(PythonData.Dict(("objective", actualTitle)));
+                                objectives.Add(PythonData.Dict(("objective", actualTitle)));
                             }
                         }
                     result.Append(
