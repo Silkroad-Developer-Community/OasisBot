@@ -78,6 +78,24 @@ namespace RSBot.Python.API.Core
             return true;
         }
 
+        public bool return_char()
+        {
+            if (Game.Player == null)
+                return false;
+
+            if(Game.Player.State.LifeState == LifeState.Dead)
+            {
+                var packet = new Packet(0x3053);
+                packet.WriteByte(1);
+                PacketManager.SendPacket(packet, PacketDestination.Server);
+                return true;
+            }
+
+            var success =Game.Player.UseReturnScroll();
+
+            return success;
+        }
+
         public void log(params object[] args)
         {
             if (args == null || args.Length == 0)
