@@ -1,11 +1,6 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
-using System.Threading;
-using System.Threading.Tasks;
-using Python.Runtime;
+﻿using Python.Runtime;
 using RSBot.Core;
+using RSBot.Core.Components;
 using RSBot.Core.Event;
 using RSBot.Core.Network;
 using RSBot.Python.API.Handler;
@@ -13,6 +8,12 @@ using RSBot.Python.API.Module;
 using RSBot.Python.Manager;
 using RSBot.Python.Models;
 using RSBot.Python.Runtime;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
 using ChatType = RSBot.Core.Objects.ChatType;
 
 namespace RSBot.Python
@@ -65,6 +66,7 @@ namespace RSBot.Python
                     .GetResult();
 
                 SubscribeEvents();
+                RegisterScriptCommand();
                 FindPlugins();
 
                 _eventLoopTimer.Change(TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(500));
@@ -101,6 +103,17 @@ namespace RSBot.Python
 
             FoundPlugins = discovered;
             PluginsChanged?.Invoke();
+        }
+
+        private void RegisterScriptCommand()
+        {
+            if (ScriptManager.CommandHandlers == null)
+                return;
+
+            if (ScriptManager.CommandHandlers.Any(h => h is PythonScriptCommand))
+                return;
+
+            ScriptManager.CommandHandlers.Add(new PythonScriptCommand());
         }
 
         public async Task RestoreSavedPluginsAsync()

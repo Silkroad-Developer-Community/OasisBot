@@ -178,5 +178,65 @@ namespace RSBot.Python.Manager
             using var callback = module.GetAttr(functionName);
             using var _ = callback.Invoke();
         }
+
+        public bool CallScriptFunction(string functionName, params object[] args)
+        {
+            if (string.IsNullOrWhiteSpace(functionName) || _loadedPlugins.IsEmpty)
+                return false;
+
+            var invoked = false;
+            var success = true;
+
+            using (Py.GIL())
+            {
+                foreach (var entry in _loadedPlugins.ToArray())
+                {
+                    try
+                    {
+                        if (!entry.Value.HasAttr(functionName))
+                            continue;
+
+                        using var callback = entry.Value.GetAttr(functionName);
+                        if (!callback.IsCallable())
+                            continue;
+
+                        invoked = true;
+
+                        var pyArgs =
+                            args?.Select(x => x == null ? string.Empty.ToPython() : x.ToPython()).ToArray()
+                            ?? [];
+                        try
+                        {
+                            using var result = callback.Invoke(pyArgs);
+                            if (result != null && !result.IsNone() && !result.IsTrue())
+                                success = false;
+                        }
+                        finally
+                        {
+                            foreach (var arg in pyArgs)
+                                arg.Dispose();
+                        }
+                    }
+                    catch (PythonException ex)
+                    {
+                        _log?.Invoke($"[{entry.Key}] {PythonErrorHandler.FormatException(ex)}");
+                        success = false;
+                    }
+                    catch (Exception ex)
+                    {
+                        _log?.Invoke($"[{entry.Key}] {functionName}: {ex.Message}");
+                        success = false;
+                    }
+                }
+            }
+
+            if (!invoked)
+            {
+                _log?.Invoke($"[Script] Python function '{functionName}' not found in any loaded plugin.");
+                return false;
+            }
+
+            return success;
+        }
     }
 }
