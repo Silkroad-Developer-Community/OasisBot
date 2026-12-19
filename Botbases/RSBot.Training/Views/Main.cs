@@ -66,7 +66,7 @@ public partial class Main : DoubleBufferedControl
                 case "checkBoxDontFollowMobs":
                     checkbox.Checked = PlayerConfig.Profile.Training.DontFollowMobs;
                     break;
-                case "checkAttackWeakerFirst":                    
+                case "checkAttackWeakerFirst":
                     checkbox.Checked = PlayerConfig.Profile.Training.AttackWeakerFirst;
                     break;
                 case "checkBoxDimensionPillar":
@@ -306,10 +306,8 @@ public partial class Main : DoubleBufferedControl
         foreach (var group in avoid.Union(prefer).Union(berserk))
         foreach (var item in group)
         {
-            var listViewItem = lvAvoidance
-                .Items.Cast<ListViewItem>()
-                .FirstOrDefault(p => (MonsterRarity)p.Tag == item);
-                if (listViewItem == null)
+            var listViewItem = lvAvoidance.Items.Cast<ListViewItem>().FirstOrDefault(p => (MonsterRarity)p.Tag == item);
+            if (listViewItem == null)
                 continue;
 
             listViewItem.Group = lvAvoidance.Groups[$"grp{group.Key}"];
