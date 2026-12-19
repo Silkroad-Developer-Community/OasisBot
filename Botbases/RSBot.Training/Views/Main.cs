@@ -138,10 +138,10 @@ public partial class Main : DoubleBufferedControl
             switch (checkbox.Name)
             {
                 case "checkBoxDontFollowMobs":
-                    PlayerConfig.Profile.Training.AttackWeakerFirst = checkbox.Checked;
+                    PlayerConfig.Profile.Training.DontFollowMobs = checkbox.Checked;
                     break;
                 case "checkAttackWeakerFirst":
-                    PlayerConfig.Profile.Training.DontFollowMobs = checkbox.Checked;
+                    PlayerConfig.Profile.Training.AttackWeakerFirst = checkbox.Checked;
                     break;
                 case "checkBoxDimensionPillar":
                     PlayerConfig.Profile.Training.IgnoreDimensionPillar = checkbox.Checked;
