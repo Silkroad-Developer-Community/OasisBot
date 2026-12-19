@@ -387,30 +387,27 @@ public class NavMeshTerrain : NavMesh
             if (!obj.Grid.Rectangle.Intersects(localLine))
                 continue;
 
-            obj.Grid.Raytrace(
-                localLine,
-                (tile) =>
+            obj.Grid.Raytrace(localLine, (tile) =>
+            {
+                foreach (var edge in tile.GlobalEdges)
                 {
-                    foreach (var edge in tile.GlobalEdges)
+                    // bridges are not considered blocked from outside.
+                    if (edge.IsRailing)
+                        continue;
+
+                    if (!edge.Intersects(localLine, out Vector3 point))
+                        continue;
+
+                    var distanceSqrt = (localLine.Min - point).LengthSquared();
+                    if (hitEdge == null || hitDistanceSqrt > distanceSqrt)
                     {
-                        // bridges are not considered blocked from outside.
-                        if (edge.IsRailing)
-                            continue;
-
-                        if (!edge.Intersects(localLine, out Vector3 point))
-                            continue;
-
-                        var distanceSqrt = (localLine.Min - point).LengthSquared();
-                        if (hitEdge == null || hitDistanceSqrt > distanceSqrt)
-                        {
-                            hitInstance = instance;
-                            hitEdge = edge;
-                            hitPoint = point;
-                            hitDistanceSqrt = distanceSqrt;
-                        }
+                        hitInstance = instance;
+                        hitEdge = edge;
+                        hitPoint = point;
+                        hitDistanceSqrt = distanceSqrt;
                     }
                 }
-            );
+            });
         }
 
         // Did we hit anything?

@@ -1,3 +1,7 @@
+using System;
+using System.ComponentModel;
+using System.Linq;
+using System.Windows.Forms;
 using RSBot.Core;
 using RSBot.Core.Client.ReferenceObjects;
 using RSBot.Core.Components;
@@ -7,10 +11,6 @@ using RSBot.Core.Objects;
 using RSBot.Core.Objects.Skill;
 using RSBot.Core.PlayerConfigProfile;
 using SDUI.Controls;
-using System;
-using System.ComponentModel;
-using System.Linq;
-using System.Windows.Forms;
 using static System.Windows.Forms.VisualStyles.VisualStyleElement.Button;
 using CheckBox = SDUI.Controls.CheckBox;
 using ListViewExtensions = RSBot.Core.Extensions.ListViewExtensions;
@@ -224,7 +224,7 @@ public partial class Main : DoubleBufferedControl
     ///     Saves the settings.
     /// </summary>
     private void ApplySettings()
-    {       
+    {
         foreach (var checkbox in panelPlayerSkills.Controls.OfType<CheckBox>())
         {
             switch (checkbox.Name)
@@ -256,7 +256,7 @@ public partial class Main : DoubleBufferedControl
 
         foreach (var checkbox in groupBoxAutomatedResurrection.Controls.OfType<CheckBox>())
         {
-            switch(checkbox.Name)
+            switch (checkbox.Name)
             {
                 case "checkAcceptResurrection":
                     PlayerConfig.Profile.Skills.AcceptResurrection = checkbox.Checked;
@@ -1014,35 +1014,31 @@ public partial class Main : DoubleBufferedControl
             if (member == null)
                 return;
 
-            useToPartyMemberToolStripMenuItem.DropDown.Items.Add(
-                member.Name,
-                null,
-                (menuItemSender, _2) =>
+            useToPartyMemberToolStripMenuItem.DropDown.Items.Add(member.Name, null, (menuItemSender, _2) =>
+            {
+                try
                 {
-                    try
-                    {
-                        if (listSkills.SelectedItems.Count <= 0)
-                            return;
+                    if (listSkills.SelectedItems.Count <= 0)
+                        return;
 
-                        if (listSkills.SelectedItems[0].Tag is not SkillInfo skillInfo)
-                            return;
+                    if (listSkills.SelectedItems[0].Tag is not SkillInfo skillInfo)
+                        return;
 
-                        if (skillInfo.IsAttack)
-                            return;
+                    if (skillInfo.IsAttack)
+                        return;
 
-                        var menuItem = menuItemSender as ToolStripMenuItem;
-                        if (menuItem == null)
-                            return;
+                    var menuItem = menuItemSender as ToolStripMenuItem;
+                    if (menuItem == null)
+                        return;
 
-                        var member = Game.Party.GetMemberByName(menuItem.Text);
-                        if (member == null)
-                            return;
+                    var member = Game.Party.GetMemberByName(menuItem.Text);
+                    if (member == null)
+                        return;
 
-                        skillInfo.Cast(member.Player.UniqueId, true);
-                    }
-                    catch { }
+                    skillInfo.Cast(member.Player.UniqueId, true);
                 }
-            );
+                catch { }
+            });
         }
     }
 

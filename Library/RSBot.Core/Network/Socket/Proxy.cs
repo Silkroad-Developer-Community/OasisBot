@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using RSBot.Core.Components;
 using RSBot.Core.Event;
@@ -20,6 +21,7 @@ public class Proxy
     private ConnectionTarget _connectionTarget;
     private readonly object _probeGate = new();
     private XigncodeHostSession _probeHost;
+    private CancellationTokenSource _agentHandoffCancellation;
     private volatile bool _shutdown;
 
     // Avoid log spam when the remote end drops quickly or connection attempts fail repeatedly.
@@ -129,6 +131,7 @@ public class Proxy
                 : IsConnectedToGatewayserver ? ConnectionTarget.Gateway
                 : _connectionTarget;
             _shutdown = true;
+            CancelAgentHandoffLocked();
             _connectionTarget = ConnectionTarget.None;
             IsConnectedToGatewayserver = false;
             IsConnectedToAgentserver = false;
@@ -199,8 +202,7 @@ public class Proxy
                     Path.Combine(Kernel.BasePath, "XigncodeHost.exe"),
                     Path.Combine(directory, GlobalConfig.Profile.SilkroadExecutable),
                     Path.Combine(directory, "XIGNCODE"),
-                    Game.Clientless
-                        ? GlobalConfig.Profile.Bot.AutoLoginAccountUsername : string.Empty
+                    Game.Clientless ? GlobalConfig.Profile.Bot.AutoLoginAccountUsername : string.Empty
                 )
                 .ConfigureAwait(false);
             lock (_probeGate)
@@ -540,8 +542,6 @@ public class Proxy
     {
         if (_shutdown || Game.Clientless)
             return;
-        if (IsConnectedToAgentserver && packet.Opcode == 0x6100)
-            return;
 
         HandleReceivedPacket(packet, PacketDestination.Server);
         if (!_shutdown && !Game.Clientless)
@@ -570,11 +570,57 @@ public class Proxy
     /// <param name="port">The port.</param>
     internal void SetAgentserverAddress(string ip, ushort port)
     {
-        _agentIp = ip;
-        _agentPort = port;
+        using var handoff = new CancellationTokenSource();
+        if (TryBeginAgentHandoff(ip, port, handoff))
+            TryCompleteAgentHandoff(handoff);
+    }
 
-        IsSwitchingToAgentserver = true;
-        ConnectToAgentserver();
+    internal bool TryBeginAgentHandoff(string ip, ushort port, CancellationTokenSource handoff)
+    {
+        lock (_probeGate)
+        {
+            if (_shutdown || !ReferenceEquals(Kernel.Proxy, this))
+                return false;
+            CancelAgentHandoffLocked();
+            _agentHandoffCancellation = handoff;
+            _agentIp = ip;
+            _agentPort = port;
+            IsSwitchingToAgentserver = true;
+            return true;
+        }
+    }
+
+    internal bool TryCompleteAgentHandoff(CancellationTokenSource handoff)
+    {
+        lock (_probeGate)
+        {
+            if (
+                _shutdown
+                || handoff.IsCancellationRequested
+                || !ReferenceEquals(_agentHandoffCancellation, handoff)
+                || !ReferenceEquals(Kernel.Proxy, this)
+            )
+                return false;
+            _agentHandoffCancellation = null;
+            ConnectToAgentserver();
+            return true;
+        }
+    }
+
+    internal void EndAgentHandoff(CancellationTokenSource handoff)
+    {
+        lock (_probeGate)
+        {
+            if (ReferenceEquals(_agentHandoffCancellation, handoff))
+                _agentHandoffCancellation = null;
+        }
+    }
+
+    private void CancelAgentHandoffLocked()
+    {
+        var handoff = _agentHandoffCancellation;
+        _agentHandoffCancellation = null;
+        handoff?.Cancel();
     }
 
     /// <summary>

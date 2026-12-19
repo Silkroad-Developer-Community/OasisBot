@@ -42,7 +42,8 @@ public partial class AutoFormParty : UIWindowBase
 
         var matching = Bundle.Container.PartyMatching;
         var settings = matching.GetEntrySettings(Game.Party);
-        var settingStr = settings.ToString()
+        var settingStr = settings
+            .ToString()
             .Split(new[] { Environment.NewLine }, StringSplitOptions.RemoveEmptyEntries);
         label_partytype.Text = settingStr[0];
         label_partytype2.Text = settingStr[1];

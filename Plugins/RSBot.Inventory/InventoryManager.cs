@@ -72,10 +72,8 @@ namespace RSBot.Inventory
             return isNowEnabled;
         }
 
-        public static List<string> GetItemsAtTrainplace() =>
-            PlayerConfig.Profile.Inventory.ItemsAtTrainplace;
+        public static List<string> GetItemsAtTrainplace() => PlayerConfig.Profile.Inventory.ItemsAtTrainplace;
 
-        public static List<string> GetItemsByPurpose() =>
-            PlayerConfig.Profile.Inventory.AutoUseAccordingToPurpose;
+        public static List<string> GetItemsByPurpose() => PlayerConfig.Profile.Inventory.AutoUseAccordingToPurpose;
     }
 }

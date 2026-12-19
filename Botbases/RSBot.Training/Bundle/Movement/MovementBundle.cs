@@ -41,11 +41,7 @@ internal class MovementBundle : IBundle
         if (Game.Player.Movement.Moving)
             return;
 
-        if (
-            PlayerConfig.Profile.Party.AlwaysFollowPartyMaster
-            && Game.Party.IsInParty
-            && !Game.Party.IsLeader
-        )
+        if (PlayerConfig.Profile.Party.AlwaysFollowPartyMaster && Game.Party.IsInParty && !Game.Party.IsLeader)
         {
             if (Game.Player.InAction)
                 return;

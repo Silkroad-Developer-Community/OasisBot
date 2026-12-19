@@ -236,10 +236,7 @@ internal static class AutoLogin
     /// </summary>
     public static void SendStaticCaptcha()
     {
-        if (
-            !GlobalConfig.Profile.Bot.EnableStaticCaptcha
-            || !GlobalConfig.Profile.Bot.EnableAutomatedLogin
-        )
+        if (!GlobalConfig.Profile.Bot.EnableStaticCaptcha || !GlobalConfig.Profile.Bot.EnableAutomatedLogin)
             return;
 
         var captcha = GlobalConfig.Profile.Bot.StaticCaptcha;

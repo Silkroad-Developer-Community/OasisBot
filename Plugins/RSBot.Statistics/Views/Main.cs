@@ -34,7 +34,7 @@ public partial class Main : DoubleBufferedControl
     {
         foreach (var check in panelLiveFilters.Controls.OfType<CheckBox>())
         {
-            switch(check.Name)
+            switch (check.Name)
             {
                 case "SPPerHour":
                     check.Checked = PlayerConfig.Profile.Statistics.SPPerHour;
@@ -56,7 +56,7 @@ public partial class Main : DoubleBufferedControl
 
         foreach (var check in panelStaticFilters.Controls.OfType<CheckBox>())
         {
-            switch(check.Name)
+            switch (check.Name)
             {
                 case "SPGained":
                     check.Checked = PlayerConfig.Profile.Statistics.SPGained;

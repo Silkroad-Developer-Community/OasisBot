@@ -135,9 +135,8 @@ internal static class Program
 
     private static void RunHeadless()
     {
-        EventManager.SubscribeEvent(
-            "OnAddLog",
-            (string message, LogLevel level) => Terminal.WriteLog($"[{level}] {message}")
+        EventManager.SubscribeEvent("OnAddLog", (string message, LogLevel level) =>
+            Terminal.WriteLog($"[{level}] {message}")
         );
         EventManager.SubscribeEvent("OnChangeStatusText", (string status) => Terminal.WriteLog($"[Status] {status}"));
 

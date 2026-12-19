@@ -721,8 +721,7 @@ internal static class RuSroAuthService
         {
             JObject json = JObject.Parse(content);
             JObject error = json["error"] as JObject;
-            string detail =
-                json.Value<string>("error_description")
+            string detail = json.Value<string>("error_description")
                 ?? error?.Value<string>("description")
                 ?? error?.Value<string>("code");
 

@@ -51,10 +51,7 @@ public class NoHealthPotionsHandler : AbstractTownHandler
             return;
 
         var typeIdFilter = new TypeIdFilter(3, 3, 1, 1);
-        if (
-            Game.Player.Inventory.GetSumAmount(typeIdFilter)
-            > PlayerConfig.Profile.Protection.MinHpPotionsLeft
-        )
+        if (Game.Player.Inventory.GetSumAmount(typeIdFilter) > PlayerConfig.Profile.Protection.MinHpPotionsLeft)
             return;
 
         Game.Player.UseReturnScroll();

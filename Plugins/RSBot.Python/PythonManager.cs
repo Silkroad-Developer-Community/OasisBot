@@ -239,8 +239,8 @@ namespace RSBot.Python
             try
             {
                 var type = packet.GetType();
-                var opcodeValue =
-                    type.GetProperty("Opcode", BindingFlags.Instance | BindingFlags.Public)?.GetValue(packet)
+                var opcodeValue = type.GetProperty("Opcode", BindingFlags.Instance | BindingFlags.Public)
+                    ?.GetValue(packet)
                     ?? type.GetProperty("OpCode", BindingFlags.Instance | BindingFlags.Public)?.GetValue(packet)
                     ?? 0;
                 var opcode = Convert.ToUInt16(opcodeValue);

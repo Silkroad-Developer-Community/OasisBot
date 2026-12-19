@@ -143,7 +143,6 @@ public partial class Updater : UIWindow
     /// <returns><c>true</c> if there is otherwise, <c>false</c>.</returns>
     public async Task<bool> Check()
     {
-
         if (!GeneralConfig.Profile.AutoUpdate)
             return false;
 
@@ -151,12 +150,8 @@ public partial class Updater : UIWindow
         var lastCheck = GeneralConfig.Profile.LastUpdateCheck;
         if (DateTime.Now < lastCheck.AddHours(12) && !GlobalConfig.Profile.DebugEnvironment)
             return false;
-        
 
-        if (
-            !File.Exists(Path.Combine(Kernel.BasePath, "unins000.exe"))
-            && !GlobalConfig.Profile.DebugEnvironment
-        )
+        if (!File.Exists(Path.Combine(Kernel.BasePath, "unins000.exe")) && !GlobalConfig.Profile.DebugEnvironment)
             return false;
 
         // Update the last check time immediately to prevent multiple instances from triggering simultaneously

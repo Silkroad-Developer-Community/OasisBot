@@ -1,5 +1,5 @@
-using RSBot.Core.Objects.Party;
 using System.Collections.Generic;
+using RSBot.Core.Objects.Party;
 
 namespace RSBot.Core.PlayerConfigProfile
 {
