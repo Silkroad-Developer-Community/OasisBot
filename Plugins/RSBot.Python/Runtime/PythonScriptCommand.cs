@@ -1,10 +1,10 @@
-﻿using RSBot.Core;
-using RSBot.Core.Components.Scripting;
-using RSBot.Python.Manager;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using RSBot.Core;
+using RSBot.Core.Components.Scripting;
+using RSBot.Python.Manager;
 
 namespace RSBot.Python.Runtime
 {
@@ -16,7 +16,12 @@ namespace RSBot.Python.Runtime
 
         public bool IsBusy { get; private set; }
 
-        public Dictionary<string, string> Arguments => new() { { "Function", "The Python function to execute" }, { "Args", "The arguments for the Python function" } };
+        public Dictionary<string, string> Arguments =>
+            new()
+            {
+                { "Function", "The Python function to execute" },
+                { "Args", "The arguments for the Python function" },
+            };
 
         private PythonPluginManager PluginManager => PythonPlugin.Instance?.Manager?.PluginManager;
 
@@ -40,7 +45,7 @@ namespace RSBot.Python.Runtime
                 return false;
             }
 
-            if(PluginManager == null)
+            if (PluginManager == null)
             {
                 Log.Warn("[Script] Python plugin manager is not initialized.");
                 return false;

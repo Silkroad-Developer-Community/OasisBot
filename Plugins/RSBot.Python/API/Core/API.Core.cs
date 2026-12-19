@@ -83,7 +83,7 @@ namespace RSBot.Python.API.Core
             if (Game.Player == null)
                 return false;
 
-            if(Game.Player.State.LifeState == LifeState.Dead)
+            if (Game.Player.State.LifeState == LifeState.Dead)
             {
                 var packet = new Packet(0x3053);
                 packet.WriteByte(1);
@@ -91,7 +91,7 @@ namespace RSBot.Python.API.Core
                 return true;
             }
 
-            var success =Game.Player.UseReturnScroll();
+            var success = Game.Player.UseReturnScroll();
 
             return success;
         }

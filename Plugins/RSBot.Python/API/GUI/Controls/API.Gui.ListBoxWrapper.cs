@@ -61,12 +61,13 @@ namespace RSBot.Python.API.GUI.Controls
                     _list.Items.RemoveAt(index);
             });
 
-        public void remove_selected_item() => Invoke(() =>
-        {
-            var index = _list.SelectedIndex;
-            if (index >= 0 && index < _list.Items.Count)
-                _list.Items.RemoveAt(index);
-        });
+        public void remove_selected_item() =>
+            Invoke(() =>
+            {
+                var index = _list.SelectedIndex;
+                if (index >= 0 && index < _list.Items.Count)
+                    _list.Items.RemoveAt(index);
+            });
 
         public void clear() => Invoke(() => _list.Items.Clear());
 
@@ -90,14 +91,14 @@ namespace RSBot.Python.API.GUI.Controls
 
         public string get_selected_item() => Invoke(() => _list.SelectedItem?.ToString() ?? string.Empty);
 
-        public List<string> get_items() => Invoke(() =>
-        {
-            var items = new List<string>();
-            foreach (var item in _list.Items)
-                items.Add(item?.ToString() ?? string.Empty);
-            return items;
-        });
-
+        public List<string> get_items() =>
+            Invoke(() =>
+            {
+                var items = new List<string>();
+                foreach (var item in _list.Items)
+                    items.Add(item?.ToString() ?? string.Empty);
+                return items;
+            });
 
         public override void Dispose()
         {

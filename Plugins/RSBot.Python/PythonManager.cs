@@ -1,4 +1,10 @@
-﻿using Python.Runtime;
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using Python.Runtime;
 using RSBot.Core;
 using RSBot.Core.Components;
 using RSBot.Core.Event;
@@ -8,12 +14,6 @@ using RSBot.Python.API.Module;
 using RSBot.Python.Manager;
 using RSBot.Python.Models;
 using RSBot.Python.Runtime;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection;
-using System.Threading;
-using System.Threading.Tasks;
 using ChatType = RSBot.Core.Objects.ChatType;
 
 namespace RSBot.Python

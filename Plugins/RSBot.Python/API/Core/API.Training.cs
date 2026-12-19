@@ -201,7 +201,6 @@ namespace RSBot.Python.API.Core
 
         private async void OnStartTraceTick(object state)
         {
-
             try
             {
                 var targetName = _tracePlayerName;
@@ -216,14 +215,12 @@ namespace RSBot.Python.API.Core
                         p => string.Equals(p.Name, targetName, StringComparison.OrdinalIgnoreCase),
                         out var player
                     )
-                )                
+                )
                     return;
-                
 
                 var distance = Game.Player.Position.DistanceTo(player.Position);
-                if (distance > 1.0 && distance <= 150.0)                
+                if (distance > 1.0 && distance <= 150.0)
                     Game.Player.MoveTo(player.Position, false);
-                
             }
             catch (Exception ex)
             {
