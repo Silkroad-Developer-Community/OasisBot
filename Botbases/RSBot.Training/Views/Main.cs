@@ -64,10 +64,10 @@ public partial class Main : DoubleBufferedControl
             switch (checkbox.Name)
             {
                 case "checkBoxDontFollowMobs":
-                    checkbox.Checked = PlayerConfig.Profile.Training.AttackWeakerFirst;
-                    break;
-                case "checkAttackWeakerFirst":
                     checkbox.Checked = PlayerConfig.Profile.Training.DontFollowMobs;
+                    break;
+                case "checkAttackWeakerFirst":                    
+                    checkbox.Checked = PlayerConfig.Profile.Training.AttackWeakerFirst;
                     break;
                 case "checkBoxDimensionPillar":
                     checkbox.Checked = PlayerConfig.Profile.Training.IgnoreDimensionPillar;
@@ -308,8 +308,8 @@ public partial class Main : DoubleBufferedControl
         {
             var listViewItem = lvAvoidance
                 .Items.Cast<ListViewItem>()
-                .FirstOrDefault(p => ((MonsterRarity)p.Tag & item) == item);
-            if (listViewItem == null)
+                .FirstOrDefault(p => (MonsterRarity)p.Tag == item);
+                if (listViewItem == null)
                 continue;
 
             listViewItem.Group = lvAvoidance.Groups[$"grp{group.Key}"];
