@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Python.Runtime;
 using RSBot.Core;
+using RSBot.Core.Components;
 using RSBot.Core.Event;
 using RSBot.Core.Network;
 using RSBot.Python.API.Handler;
@@ -13,6 +14,7 @@ using RSBot.Python.API.Module;
 using RSBot.Python.Manager;
 using RSBot.Python.Models;
 using RSBot.Python.Runtime;
+using ChatType = RSBot.Core.Objects.ChatType;
 
 namespace RSBot.Python
 {
@@ -64,6 +66,7 @@ namespace RSBot.Python
                     .GetResult();
 
                 SubscribeEvents();
+                RegisterScriptCommand();
                 FindPlugins();
 
                 _eventLoopTimer.Change(TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(500));
@@ -100,6 +103,17 @@ namespace RSBot.Python
 
             FoundPlugins = discovered;
             PluginsChanged?.Invoke();
+        }
+
+        private void RegisterScriptCommand()
+        {
+            if (ScriptManager.CommandHandlers == null)
+                return;
+
+            if (ScriptManager.CommandHandlers.Any(h => h is PythonScriptCommand))
+                return;
+
+            ScriptManager.CommandHandlers.Add(new PythonScriptCommand());
         }
 
         public async Task RestoreSavedPluginsAsync()
@@ -228,6 +242,13 @@ namespace RSBot.Python
             EventManager.SubscribeEvent(
                 "OnServerPacketReceive",
                 new Action<Packet>(packet => ForwardPacket("on_packet_from_server", packet))
+            );
+            EventManager.SubscribeEvent(
+                "OnMessageReceived",
+                new Action<string, string, ChatType>(
+                    (message, sender, type) =>
+                        PluginManager.CallEvent("on_message_received", message, sender, type.ToString())
+                )
             );
         }
 

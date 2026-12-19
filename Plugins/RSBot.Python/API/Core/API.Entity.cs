@@ -20,6 +20,55 @@ namespace RSBot.Python.API.Core
 
         public void Init(PythonContext context) { }
 
+        private static string GetCosType(byte typeId)
+        {
+            return typeId switch
+            {
+                1 => "Transport",
+                2 => "Job Transport",
+                3 => "Growth",
+                4 => "Ability",
+                9 => "Fellow",
+                _ => "Unknown",
+            };
+        }
+
+        public PyList get_pets()
+        {
+            using (Py.GIL())
+            {
+                var result = new PyList();
+                if (Game.Player == null)
+                    return result;
+                if (!SpawnManager.TryGetEntities<SpawnedCos>(out var pets))
+                    return result;
+
+                foreach (var cos in pets)
+                {
+                    if (cos == null)
+                        continue;
+                    var pyItem = PythonData.Dict(
+                        ("uid", cos.UniqueId),
+                        ("model", cos.Id),
+                        ("servername", cos.Record.CodeName),
+                        ("name", cos.Record.GetRealName()),
+                        ("type", GetCosType(cos.Record.TypeID4)),
+                        ("state", cos.State.LifeState.ToString()),
+                        ("owner", cos.OwnerName),
+                        ("owner_id", cos.OwnerUniqueId),
+                        ("x", cos.Position.X),
+                        ("y", cos.Position.Y),
+                        ("z", cos.Position.ZOffset),
+                        ("distance", cos.DistanceToPlayer),
+                        ("hp", cos.Health),
+                        ("max_hp", cos.Record.MaxHealth)
+                    );
+                    result.Append(pyItem);
+                }
+                return result;
+            }
+        }
+
         public PyList get_monsters()
         {
             using (Py.GIL())

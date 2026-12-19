@@ -69,6 +69,7 @@ internal class ChatResponse : IPacketHandler
                 message = ReadChatWithLinkedItems(message);
 
                 View.Instance.AppendMessage(message, "Notice", type);
+                EventManager.FireEvent("OnMessageReceived", message, "Notice", type);
                 break;
 
             case ChatType.Npc:
@@ -82,6 +83,7 @@ internal class ChatResponse : IPacketHandler
                 message = ReadChatWithLinkedItems(message);
 
                 View.Instance.AppendMessage(message, sender, type);
+                EventManager.FireEvent("OnMessageReceived", message, sender, type);
                 break;
         }
     }

@@ -1,11 +1,12 @@
 using System;
+using System.Threading;
 using Python.Runtime;
 using RSBot.Core;
+using RSBot.Core.Components;
 using RSBot.Core.Event;
 using RSBot.Core.Objects;
-using RSBot.Core.PlayerConfigProfile;
+using RSBot.Core.Objects.Spawn;
 using RSBot.Python.Runtime;
-using RSBot.Python.Views;
 
 namespace RSBot.Python.API.Core
 {
@@ -17,6 +18,11 @@ namespace RSBot.Python.API.Core
         public string ModuleName => "training";
 
         public void Init(PythonContext context) { }
+
+        private readonly object _traceLock = new();
+        private Timer _traceLoopTimer;
+        private string _tracePlayerName;
+        private int _isTracing = 0;
 
         public bool set_training_area(string name)
         {
@@ -146,7 +152,7 @@ namespace RSBot.Python.API.Core
             }
         }
 
-        public PyDict get_training_position()
+        public PyDict get_active_training_area()
         {
             using (Py.GIL())
             {
@@ -163,6 +169,62 @@ namespace RSBot.Python.API.Core
                     ("region", (int)area.Position.Region.Id),
                     ("region_name", regionName)
                 );
+            }
+        }
+
+        public bool start_trace(string name)
+        {
+            if (Game.Player == null || string.IsNullOrEmpty(name))
+                return false;
+
+            lock (_traceLock)
+            {
+                _tracePlayerName = name.ToLower().Trim();
+
+                _traceLoopTimer?.Dispose();
+                _traceLoopTimer = new Timer(OnStartTraceTick, null, TimeSpan.Zero, TimeSpan.FromMilliseconds(500));
+            }
+
+            return true;
+        }
+
+        public bool stop_trace()
+        {
+            lock (_traceLock)
+            {
+                _traceLoopTimer?.Dispose();
+                _traceLoopTimer = null;
+                _tracePlayerName = null;
+            }
+            return true;
+        }
+
+        private async void OnStartTraceTick(object state)
+        {
+            try
+            {
+                var targetName = _tracePlayerName;
+                if (Game.Player == null || string.IsNullOrEmpty(targetName))
+                {
+                    stop_trace();
+                    return;
+                }
+
+                if (
+                    !SpawnManager.TryGetEntity<SpawnedPlayer>(
+                        p => string.Equals(p.Name, targetName, StringComparison.OrdinalIgnoreCase),
+                        out var player
+                    )
+                )
+                    return;
+
+                var distance = Game.Player.Position.DistanceTo(player.Position);
+                if (distance > 1.0 && distance <= 150.0)
+                    Game.Player.MoveTo(player.Position, false);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Trace failed: {ex.Message}");
             }
         }
 

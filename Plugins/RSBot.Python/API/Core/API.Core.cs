@@ -1,10 +1,11 @@
 ﻿using System;
 using System.Linq;
 using Python.Runtime;
+using RSBot.Chat;
 using RSBot.Core;
 using RSBot.Core.Network;
+using RSBot.Core.Objects;
 using RSBot.Python.Runtime;
-using SkiaSharp;
 
 namespace RSBot.Python.API.Core
 {
@@ -63,6 +64,36 @@ namespace RSBot.Python.API.Core
             packet.WriteBytes(data);
             PacketManager.SendPacket(packet, PacketDestination.Client);
             return true;
+        }
+
+        public bool send_chat(string type, string message, string receiver = null)
+        {
+            if (Game.Player == null)
+                return false;
+
+            if (!Enum.TryParse<ChatType>(type, true, out var chatType))
+                return false;
+
+            ChatManager.Send(chatType, message, receiver);
+            return true;
+        }
+
+        public bool return_char()
+        {
+            if (Game.Player == null)
+                return false;
+
+            if (Game.Player.State.LifeState == LifeState.Dead)
+            {
+                var packet = new Packet(0x3053);
+                packet.WriteByte(1);
+                PacketManager.SendPacket(packet, PacketDestination.Server);
+                return true;
+            }
+
+            var success = Game.Player.UseReturnScroll();
+
+            return success;
         }
 
         public void log(params object[] args)
