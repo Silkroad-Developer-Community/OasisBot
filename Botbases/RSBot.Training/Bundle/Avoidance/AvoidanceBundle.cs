@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Transactions;
 using RSBot.Core;
 using RSBot.Core.Objects;
 
@@ -49,27 +50,35 @@ internal class AvoidanceBundle : IBundle
         //Nothing to do
     }
 
+    private static bool IsSameRarity(MonsterRarity r1, MonsterRarity r2)
+    {
+        if (r1 == r2)
+            return true;
+
+        if (r1 == (MonsterRarity.Unique | MonsterRarity.Unique2))
+            return r2 == MonsterRarity.Unique || r2 == MonsterRarity.Unique2;
+
+        return false;
+    }
+
     /// <summary>
     ///     Avoids the monster.
     /// </summary>
     /// <param name="rarity">The rarity.</param>
     /// <returns></returns>
-    public bool AvoidMonster(MonsterRarity rarity) =>
-        AvoidanceList.Any(r => r == rarity || (rarity != 0 && (r & rarity) == rarity));
+    public bool AvoidMonster(MonsterRarity rarity) => AvoidanceList.Any(r => IsSameRarity(r, rarity));
 
     /// <summary>
     ///     Prefers the monster.
     /// </summary>
     /// <param name="rarity">The rarity.</param>
     /// <returns></returns>
-    public bool PreferMonster(MonsterRarity rarity) =>
-        PreferanceList.Any(r => r == rarity || (rarity != 0 && (r & rarity) == rarity));
+    public bool PreferMonster(MonsterRarity rarity) => PreferanceList.Any(r => IsSameRarity(r, rarity));
 
     /// <summary>
     ///     Use Berserk on monster.
     /// </summary>
     /// <param name="rarity">The rarity.</param>
     /// <returns></returns>
-    public bool UseBerserkOnMonster(MonsterRarity rarity) =>
-        BerserkerList.Any(r => r == rarity || (rarity != 0 && (r & rarity) == rarity));
+    public bool UseBerserkOnMonster(MonsterRarity rarity) => BerserkerList.Any(r => IsSameRarity(r, rarity));
 }

@@ -199,7 +199,7 @@ public partial class Main : DoubleBufferedControl
         foreach (ListViewGroup grp in listShoppingList.Groups)
         {
             var values = GetShoppingGroup(grp.Name);
-
+            values.Clear();
             foreach (ListViewItem item in grp.Items)
             {
                 if (!(item.Tag is RefShopGood packageItem))
@@ -749,7 +749,7 @@ public partial class Main : DoubleBufferedControl
         ShoppingManager.Enabled = checkEnable.Checked;
         PlayerConfig.Profile.Shopping.Enabled = checkEnable.Checked;
 
-        PlayerConfig.Profile.Shopping.StorePetItems = checkSellItemsFromPet.Checked;
+        PlayerConfig.Profile.Shopping.StorePetItems = checkStoreItemsFromPet.Checked;
         ShoppingManager.StorePetItems = checkStoreItemsFromPet.Checked;
 
         PlayerConfig.Profile.Shopping.SellPetItems = checkSellItemsFromPet.Checked;
