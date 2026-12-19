@@ -50,9 +50,8 @@ public class DeadHandler : AbstractTownHandler
             return;
 
         var itemsToUse = PlayerConfig.Profile.Inventory.AutoUseAccordingToPurpose;
-        var inventoryItem = Game.Player.Inventory.GetItem(
-            new TypeIdFilter(3, 3, 13, 6),
-            p => itemsToUse.Contains(p.Record.CodeName)
+        var inventoryItem = Game.Player.Inventory.GetItem(new TypeIdFilter(3, 3, 13, 6), p =>
+            itemsToUse.Contains(p.Record.CodeName)
         );
         if (inventoryItem != null)
         {

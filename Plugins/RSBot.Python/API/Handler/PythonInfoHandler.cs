@@ -54,7 +54,7 @@ namespace RSBot.Python.API.Handler
                 Name = name,
                 Description = description,
                 Author = author,
-                Version = version
+                Version = version,
             };
         }
 

@@ -141,8 +141,7 @@ namespace RSBot.Python.Manager
                             continue;
 
                         using var callback = entry.Value.GetAttr(eventName);
-                        var pyArgs =
-                            args?.Select(x => x == null ? string.Empty.ToPython() : x.ToPython()).ToArray()
+                        var pyArgs = args?.Select(x => x == null ? string.Empty.ToPython() : x.ToPython()).ToArray()
                             ?? Array.Empty<PyObject>();
                         try
                         {

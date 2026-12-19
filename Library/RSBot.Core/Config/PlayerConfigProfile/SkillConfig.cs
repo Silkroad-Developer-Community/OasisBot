@@ -11,19 +11,20 @@ namespace RSBot.Core.PlayerConfigProfile
         public uint TeleportSkillId { get; set; } = 0;
         public uint ResurrectionSkillId { get; set; } = 0;
 
-        public Dictionary<int, List<uint>> AttackSkillsByRarity { get; set; } = new()
-        {
-            [0] = new(),
-            [1] = new(),
-            [2] = new(),
-            [3] = new(),
-            [4] = new(),
-            [5] = new(),
-            [6] = new(),
-            [7] = new(),
-            [8] = new(),
-            [9] = new()
-        };
+        public Dictionary<int, List<uint>> AttackSkillsByRarity { get; set; } =
+            new()
+            {
+                [0] = new(),
+                [1] = new(),
+                [2] = new(),
+                [3] = new(),
+                [4] = new(),
+                [5] = new(),
+                [6] = new(),
+                [7] = new(),
+                [8] = new(),
+                [9] = new(),
+            };
 
         public List<uint> BuffSkills { get; set; } = new();
 

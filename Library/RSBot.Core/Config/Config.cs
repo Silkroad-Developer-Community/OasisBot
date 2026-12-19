@@ -8,7 +8,8 @@ using Newtonsoft.Json.Converters;
 
 namespace RSBot.Core;
 
-public class Config<T> where T : class, new()
+public class Config<T>
+    where T : class, new()
 {
     /// <summary>
     ///     The object that stores the configuration
@@ -29,10 +30,9 @@ public class Config<T> where T : class, new()
     {
         Formatting = Formatting.Indented,
         ObjectCreationHandling = ObjectCreationHandling.Replace,
-        Converters = { new StringEnumConverter() }
+        Converters = { new StringEnumConverter() },
     };
 
-    
     public Config(string file)
     {
         _path = file;
@@ -99,5 +99,4 @@ public class Config<T> where T : class, new()
         if (!File.Exists(_path))
             File.Create(_path).Dispose();
     }
-
 }

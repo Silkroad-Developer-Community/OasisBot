@@ -1,8 +1,8 @@
-﻿using RSBot.Core.Components;
+﻿using System.IO;
+using RSBot.Core.Components;
 using RSBot.Core.Config.PlayerConfigProfile;
 using RSBot.Core.Event;
 using RSBot.Core.PlayerConfigProfile;
-using System.IO;
 
 namespace RSBot.Core;
 
@@ -13,7 +13,7 @@ public static class PlayerConfig
     /// </summary>
     private static Config<PlayerConfigProfile> _config;
 
-    public static PlayerConfigProfile   Profile => _config?.Data ?? new();
+    public static PlayerConfigProfile Profile => _config?.Data ?? new();
 
     /// <summary>
     ///     Gets the configuration file path for the character on the joined server.

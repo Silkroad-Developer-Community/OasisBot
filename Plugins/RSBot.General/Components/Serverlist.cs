@@ -1,7 +1,7 @@
-﻿using RSBot.Core;
-using RSBot.General.Models;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using System.Linq;
+using RSBot.Core;
+using RSBot.General.Models;
 
 namespace RSBot.General.Components;
 

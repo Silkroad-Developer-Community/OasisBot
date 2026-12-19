@@ -32,16 +32,13 @@ public partial class Main : DoubleBufferedControl
             true
         );
 
-        EventManager.SubscribeEvent(
-            "OnLoadCharacter",
-            () =>
-            {
-                if (IsDisposed || Disposing)
-                    return;
+        EventManager.SubscribeEvent("OnLoadCharacter", () =>
+        {
+            if (IsDisposed || Disposing)
+                return;
 
-                ReloadItemList();
-            }
-        );
+            ReloadItemList();
+        });
 
         EventManager.SubscribeEvent("OnAlchemy", new Action<AlchemyType>(OnAlchemy));
 

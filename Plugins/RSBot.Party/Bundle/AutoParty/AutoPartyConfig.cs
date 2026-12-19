@@ -1,5 +1,5 @@
-﻿using RSBot.Core.Objects;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using RSBot.Core.Objects;
 
 namespace RSBot.Party.Bundle.AutoParty;
 

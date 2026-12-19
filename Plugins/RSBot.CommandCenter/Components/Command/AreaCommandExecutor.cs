@@ -18,7 +18,7 @@ internal class AreaCommandExecutor : ICommandExecutor
             );
 
         var activeArea = PlayerConfig.Profile.Training.Areas.Find(a => a.IsActive);
-        if (activeArea == null)        
+        if (activeArea == null)
             return false;
 
         activeArea.X = Game.Player.Position.XOffset;
@@ -26,7 +26,7 @@ internal class AreaCommandExecutor : ICommandExecutor
         activeArea.Z = Game.Player.Position.ZOffset;
         activeArea.Region = Game.Player.Position.Region.Id;
         activeArea.Radius = 50;
-        
+
         PlayerConfig.Save();
 
         EventManager.FireEvent("OnSetTrainingArea");

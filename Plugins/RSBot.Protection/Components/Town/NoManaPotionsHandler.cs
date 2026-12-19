@@ -51,10 +51,7 @@ public class NoManaPotionsHandler : AbstractTownHandler
             return;
 
         var typeIdFilter = new TypeIdFilter(3, 3, 1, 2);
-        if (
-            Game.Player.Inventory.GetSumAmount(typeIdFilter)
-            > PlayerConfig.Profile.Protection.MinMpPotionsLeft
-        )
+        if (Game.Player.Inventory.GetSumAmount(typeIdFilter) > PlayerConfig.Profile.Protection.MinMpPotionsLeft)
             return;
 
         Game.Player.UseReturnScroll();

@@ -594,21 +594,16 @@ public partial class Main : UIWindow
 
             var currentArea = PlayerConfig.Profile.Training.Areas.Find(a => a.IsActive);
 
-            if(currentArea == null)
+            if (currentArea == null)
             {
-                currentArea = new TrainingAreaConfig
-                {
-                    IsActive = true
-                };
+                currentArea = new TrainingAreaConfig { IsActive = true };
                 PlayerConfig.Profile.Training.Areas.Add(currentArea);
             }
-
 
             currentArea.Region = pos.Region.Id;
             currentArea.X = pos.XOffset;
             currentArea.Y = pos.YOffset;
             currentArea.Z = pos.ZOffset;
-            
 
             PlayerConfig.Save();
 
@@ -822,7 +817,9 @@ public partial class Main : UIWindow
         var oldSroPath = GlobalConfig.Profile.SilkroadDirectory;
 
         //We need this to check if the sro directories are different
-        var tempNewSroPath = GlobalConfig.GetSilkroadDirectoryFromProfile(ProfileManager.GetProfileFile(dialog.SelectedProfile));
+        var tempNewSroPath = GlobalConfig.GetSilkroadDirectoryFromProfile(
+            ProfileManager.GetProfileFile(dialog.SelectedProfile)
+        );
 
         if (oldSroPath != tempNewSroPath)
             if (
