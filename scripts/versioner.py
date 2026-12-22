@@ -55,14 +55,20 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     csproj = os.path.join("Application", "OasisBot", "OasisBot.csproj")
+    project_files = [
+        csproj,
+        os.path.join("Application", "Manager", "Manager.csproj"),
+        os.path.join("Application", "OasisBot-CLI", "OasisBot-CLI.csproj"),
+    ]
     iss = os.path.join("scripts", "OasisBot.iss")
 
     if args.version:
         version = args.version
         print(f"Setting version to: {version}")
-        update_csproj_version(csproj, version)
+        for project_file in project_files:
+            update_csproj_version(project_file, version)
         update_iss_version(iss, version)
-        print("Updated OasisBot.csproj and OasisBot.iss")
+        print("Updated project files and OasisBot.iss")
     elif args.nightly:
         base_version = get_version_from_csproj(csproj)
         if base_version:

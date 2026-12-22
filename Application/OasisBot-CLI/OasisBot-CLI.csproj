@@ -4,6 +4,8 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <Copyright>Copyright © 2026 Silkroad Developer Community</Copyright>
+    <InformationalVersion>2.10.1</InformationalVersion>
+    <AssemblyVersion>2.10.1</AssemblyVersion>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <OutputPath>..\..\Build</OutputPath>
     <AssemblyName>OasisBot-CLI</AssemblyName>

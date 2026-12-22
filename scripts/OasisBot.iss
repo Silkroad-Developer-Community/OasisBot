@@ -3,7 +3,7 @@
 #define AppVersion "2.10.1"
 #define AppPublisher "Silkroad Developer Community"
 #define AppURL "https://github.com/Silkroad-Developer-Community/OasisBot"
-#define AppExeName "OasisBot.exe"
+#define AppExeName "OasisBot-Manager.exe"
 
 AppName={#AppName}
 AppVersion={#AppVersion}
@@ -22,7 +22,7 @@ OutputBaseFilename=OasisBot-Setup-{#AppVersion}
 Compression=lzma
 SolidCompression=yes
 WizardStyle=modern dark includetitlebar
-AppMutex=OasisBotMutex
+AppMutex=Local\OasisBot-Manager
 CloseApplications=yes
 
 [Dirs]

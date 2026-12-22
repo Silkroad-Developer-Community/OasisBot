@@ -66,7 +66,7 @@ jobs:
         if: github.event.inputs.version != ''
         with:
           commit_message: "Version ${{ github.event.inputs.version }}"
-          file_pattern: "Application/OasisBot/OasisBot.csproj scripts/OasisBot.iss"
+          file_pattern: "Application/OasisBot/OasisBot.csproj Application/Manager/Manager.csproj Application/OasisBot-CLI/OasisBot-CLI.csproj scripts/OasisBot.iss"
 
       - name: Create changelog
         if: steps.check_commits.outputs.has_new_commits == 'true'
@@ -97,6 +97,16 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           msbuild /p:Configuration=Release /p:Platform=Win32 Library/RSBot.XigncodeHost/XigncodeHost.vcxproj
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $dashboardSource = Join-Path $PWD "Application\Manager\wwwroot"
+          $dashboardDirectory = Join-Path $PWD "Build\wwwroot"
+          New-Item -ItemType Directory -Path $dashboardDirectory -Force | Out-Null
+          Copy-Item -Path (Join-Path $dashboardSource "*") -Destination $dashboardDirectory -Recurse -Force -ErrorAction Stop
+          $lucidePath = Join-Path $dashboardDirectory "assets\lucide.min.js"
+          if (!(Test-Path $lucidePath)) {
+            Invoke-WebRequest -Uri "https://unpkg.com/lucide@1.94.0/dist/umd/lucide.min.js" -OutFile $lucidePath -UseBasicParsing -TimeoutSec 30 -ErrorAction Stop
+          }
+
           cd Build
           7z a -tzip -mm=lzma -mx=9 "../OasisBot-Portable-${{ steps.versioning.outputs.version }}.zip" ./*
           cd ..
