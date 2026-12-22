@@ -56,6 +56,6 @@ public class NoManaPotionsHandler : AbstractTownHandler
 
         Game.Player.UseReturnScroll();
 
-        Log.WarnLang("ReturnToTownNoMana");
+        Log.Warn("Returning to town: No mana potions in player inventory.");
     }
 }

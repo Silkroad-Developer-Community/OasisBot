@@ -29,7 +29,7 @@ public abstract class RefObjCommon : IReference<uint>
 
         //OrgObjCodeName = data[4];
         parser.TryParse(5, out NameStrID);
-        //DescStrID = data[6];
+        parser.TryParse(6, out DescStrID);
 
         parser.TryParse(7, out CashItem);
         parser.TryParse(8, out Bionic);
@@ -112,6 +112,7 @@ public abstract class RefObjCommon : IReference<uint>
 
     //public string OrgObjCodeName; //reference codeName to original object used by clones
     public string NameStrID; //reference for ObjName localization (SN_CODENAME)
+    public string DescStrID; //reference for Description localization (SN_CODENAME_TT_DESC)
 
     //public string DescStrID; //references for Description localization (CODENAME_TT_DESC)
     public byte CashItem; //bool -> Indicates whether object belongs to Item Mall or not

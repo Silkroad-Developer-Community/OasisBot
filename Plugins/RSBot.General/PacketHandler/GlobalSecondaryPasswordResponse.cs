@@ -18,7 +18,7 @@ public class GlobalSecondaryPasswordResponse : IPacketHandler
         var result = packet.ReadByte();
         if (result == 1)
         {
-            Log.NotifyLang("SecondaryPwSuccess");
+            Log.Notify("Secondary password was successfully entered!");
             return;
         }
 
@@ -26,7 +26,7 @@ public class GlobalSecondaryPasswordResponse : IPacketHandler
         switch (errorCode)
         {
             case 1:
-                Log.NotifyLang("SecondaryPwWrong");
+                Log.Notify("The secondary password is incorrect!");
                 break;
         }
     }

@@ -1,0 +1,91 @@
+#view-items { max-width: none; }
+#items-section { display: grid; gap: 16px; }
+#items-section[hidden] { display: none; }
+#items-section > p { margin: 0; }
+.items-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.items-grid-single { grid-template-columns: 1fr; }
+.items-settings { margin: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow); }
+.items-settings > label, .items-settings > .check-row { margin-top: 7px; }
+.items-filter-section { margin: 0; padding: 16px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.items-filter-query { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; align-items: end; margin-bottom: 12px; }
+.items-filter-query > label:first-child { grid-column: span 2; }
+.items-filter-rare { align-self: end; padding-bottom: 8px; white-space: nowrap; }
+.items-filter-categories { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); margin-bottom: 12px; }
+.items-filter-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.items-table-wrap { max-height: 520px; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.items-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.items-table th, .items-table td { padding: 7px 9px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+.items-table th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); color: var(--muted); font-weight: 600; white-space: nowrap; }
+.items-table tbody tr:hover { background: var(--surface-2); }
+.items-table td:nth-child(n + 3) { white-space: nowrap; color: var(--muted); }
+.items-result-item { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.items-result-icon, .items-result-icon-fallback { width: 28px; height: 28px; flex: 0 0 auto; border-radius: 5px; background: var(--surface-3); object-fit: contain; }
+.items-result-icon-fallback { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); font-size: 10px; font-weight: 600; }
+.items-result-text { display: grid; gap: 1px; min-width: 0; }
+.items-result-name { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+.items-result-code { color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+.items-shopping-groups { display: grid; gap: 12px; margin-top: 12px; }
+.items-shopping-group { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.items-shopping-group-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.items-shopping-group-header button { padding: 4px 8px; font-size: 12px; }
+.items-shopping-entry { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; gap: 6px; align-items: center; }
+.items-shopping-amounts { display: flex; gap: 4px; }
+.items-shopping-amount { display: grid; gap: 2px; font-size: 10px; color: var(--muted); }
+.items-shopping-amount input[type='number'] { width: 62px; padding: 6px; text-align: right; }
+.items-shopping-entry button { width: 28px; height: 28px; padding: 0; border-color: var(--border); background: transparent; color: var(--muted); }
+.items-shopping-entry button:hover:not(:disabled) { color: var(--danger); }
+@media (max-width: 1000px) {
+  .items-grid { grid-template-columns: 1fr; }
+  .items-filter-query { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .items-filter-query { grid-template-columns: 1fr; }
+  .items-filter-query > label:first-child { grid-column: auto; }
+}
+
+/* Parsed NPC shop catalog */
+.items-shop-layout { display: grid; grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.65fr); gap: 18px; align-items: start; }
+.items-shop-layout > .items-shop-catalog-section { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; height: 0; min-height: 100%; overflow: hidden; }
+.items-shop-layout > .items-settings { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; margin: 0; }
+.items-shop-catalog-section { margin: 0; padding: 16px; border-radius: var(--radius-lg); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow); }
+.items-shop-toolbar { display: grid; grid-template-columns: minmax(220px, 1.6fr) minmax(160px, 1.2fr) minmax(160px, 1fr); gap: 10px; align-items: end; margin-bottom: 10px; }
+.items-shop-goods { flex: 1; min-height: 0; overflow: auto; padding-right: 2px; }
+.items-shop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: start; }
+.items-shop-card { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); min-width: 0; }
+.items-shop-card:hover { border-color: var(--border-strong); }
+.items-shop-icon-wrap { position: relative; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
+.items-shop-icon { width: 100%; height: 100%; object-fit: contain; }
+.items-shop-icon-fallback { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--muted); font-size: 11px; font-weight: 600; }
+.items-shop-info { display: grid; gap: 2px; min-width: 0; }
+.items-shop-name { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
+.items-shop-code { color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+.items-shop-qty-controls { display: grid; gap: 4px; }
+.items-shop-qty { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin: 0; font-size: 10px; }
+.items-shop-qty input { width: 58px; padding: 4px 5px; text-align: right; color: var(--text); }
+.items-shop-qty input:disabled { opacity: 0.45; }
+.items-shopping-icon-wrap { position: relative; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 5px; background: var(--surface-3); overflow: hidden; }
+.items-shopping-icon { width: 100%; height: 100%; object-fit: contain; }
+.items-shopping-icon-fallback { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--muted); font-size: 9px; font-weight: 600; }
+.items-shopping-name { font-size: 12px; overflow-wrap: anywhere; }
+@media (max-width: 1000px) {
+  .items-shop-layout { grid-template-columns: 1fr; }
+  .items-shop-layout > .items-shop-catalog-section,
+  .items-shop-layout > .items-settings { grid-column: 1; grid-row: auto; }
+  .items-shop-layout > .items-shop-catalog-section { height: auto; min-height: 0; max-height: 460px; }
+  .items-shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .items-shop-toolbar { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .items-shop-grid { grid-template-columns: 1fr; }
+}
+
+.items-filter-details { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.4fr) minmax(0, 1.1fr); gap: 10px; margin-bottom: 12px; }
+.items-filter-group { margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); min-width: 0; }
+.items-filter-group legend { font-size: 12px; font-weight: 600; padding: 0 6px; }
+.items-filter-checks { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.items-filter-details .check-row { font-size: 12px; gap: 5px; }
+.items-filter-subrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; }
+.items-filter-subrow > span { color: var(--muted); font-size: 11px; min-width: 58px; }
+@media (max-width: 1000px) {
+  .items-filter-details { grid-template-columns: 1fr; }
+}

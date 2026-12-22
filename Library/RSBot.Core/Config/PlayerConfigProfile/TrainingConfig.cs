@@ -25,8 +25,9 @@ namespace RSBot.Core.PlayerConfigProfile
 
         public bool CastBuffs { get; set; } = true;
         public bool UseMount { get; set; } = true;
-        public bool UseSpeedDrug { get; set; } = false;
         public bool UseReverseScroll { get; set; } = false;
+        public byte ReverseScrollMode { get; set; } = 3;
+        public int ReverseScrollTeleportId { get; set; } = 0;
         public string WalkbackFile { get; set; } = string.Empty;
 
         public bool BerserkWhenFull { get; set; } = false;

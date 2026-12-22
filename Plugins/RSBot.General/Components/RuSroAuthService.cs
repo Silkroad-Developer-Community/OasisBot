@@ -330,21 +330,9 @@ internal static class RuSroAuthService
 
     private static string PromptForEmailCode(string email)
     {
-        string dialogFormTitle = LanguageManager.GetLangBySpecificKey(
-            "RSBot.General",
-            "RuSroConfirmationCodeFormTitle",
-            "Confirmation code"
-        );
-        string dialogTitle = LanguageManager.GetLangBySpecificKey(
-            "RSBot.General",
-            "RuSroConfirmationCodeTitle",
-            "You have got an email with PIN"
-        );
-        string dialogContent = LanguageManager.GetLangBySpecificKey(
-            "RSBot.General",
-            "RuSroConfirmationCodeContent",
-            "Enter it and press OK"
-        );
+        const string dialogFormTitle = "Confirmation code";
+        const string dialogTitle = "You have got an email with PIN";
+        const string dialogContent = "Enter it and press OK";
 
         Console.WriteLine($"{dialogTitle}\n{dialogContent}\n{email}");
         Console.Write($"{dialogFormTitle}: ");

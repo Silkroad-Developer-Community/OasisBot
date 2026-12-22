@@ -57,7 +57,6 @@ public static class GeneralConfig
         public bool AutoTheme { get; set; } = true;
         public bool AutoUpdate { get; set; } = true;
         public bool ShowExitDialog { get; set; } = true;
-        public string Language { get; set; } = "en_US";
         public DateTime LastUpdateCheck { get; set; } = DateTime.Now;
     }
 }

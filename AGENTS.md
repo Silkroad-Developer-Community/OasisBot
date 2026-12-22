@@ -19,6 +19,9 @@ The project is built using `MSBuild`.
 
 ## Instructions
 
+- **Don't add migrations. This branch is experimental**
+- Check `.vscode` for intent files.
+- Always launch the manager, do not pass `-DoNotStart`
 - Never edit `.sln`, `.csproj`, `.Designer.cs` and other auto-generated files without explicit confirmation from the user.
 - Never use `dotnet` for builds. Only for package management purposes via `dotnet restore`, `dotnet add` etc.
 
@@ -52,6 +55,7 @@ Project has a modular structure.
 | `ServerInfo`     | `.\Plugins\RSBot.ServerInfo`     | Retrieves and displays server information                            |
 | `Skills`         | `.\Plugins\RSBot.Skills`         | Manages character skills                                             |
 | `Statistics`     | `.\Plugins\RSBot.Statistics`     | Collects and displays statistics                                     |
+
 ### Build structure
 
 | Name           | Directory              | Description                                                         |

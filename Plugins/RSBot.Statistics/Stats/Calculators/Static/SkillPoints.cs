@@ -14,7 +14,7 @@ internal class SkillPoints : IStatisticCalculator
     public string Name => "SPGained";
 
     /// <inheritdoc />
-    public string Label => LanguageManager.GetLang("Calculators.SkillPoints.Label");
+    public string Label => "Skill points gained";
 
     /// <inheritdoc />
     public StatisticsGroup Group => StatisticsGroup.Player;

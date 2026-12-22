@@ -31,13 +31,13 @@ internal class CaptchaResponse : IPacketHandler
 
         if (flag == 0x01)
         {
-            Log.NotifyLang("SuccessCaptcha");
+            Log.Notify("Captcha entered successfully.");
         }
         else
         {
             var maxAttempts = packet.ReadUInt();
             var attempts = packet.ReadUInt();
-            Log.NotifyLang("FailedCaptcha", attempts, maxAttempts);
+            Log.Notify($"Captcha entering failed [{attempts}/{maxAttempts}]");
         }
     }
 }

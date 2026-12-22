@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.Collections.Specialized;
 using System.IO;
 using System.Linq;
 
@@ -9,38 +7,46 @@ namespace RSBot.Core.Components;
 
 public class ProfileManager
 {
-    /// <summary>
-    ///     The profile config
-    /// </summary>
-    private static readonly Config<ProfileConfig> _config;
+    private static readonly Config<ProfileCatalog> _config;
+    private static string _selectedProfile = string.Empty;
 
-    /// <summary>
-    ///     Get active profiles
-    /// </summary>
-    private static readonly ObservableCollection<string> _profiles;
-
-    /// <summary>
-    ///     Initialize static ctor
-    /// </summary>
     static ProfileManager()
     {
-        _config = new Config<ProfileConfig>(GetProfileConfigFileName());
+        _config = new Config<ProfileCatalog>(GetProfileConfigFileName());
         _config.Load();
+        EnsureCatalog();
+    }
 
-        _profiles = new ObservableCollection<string>(_config.Data.Profiles ?? ["Default"]);
+    private static ProfileCatalog Catalog
+    {
+        get
+        {
+            _config.Data ??= new ProfileCatalog();
+            return _config.Data;
+        }
+    }
 
-        MigrateOldProfiles();
-
-        if (!_profiles.Contains("Default"))
-            _profiles.Insert(0, "Default");
-
-        _profiles.CollectionChanged += Profiles_CollectionChanged;
+    private static void EnsureCatalog()
+    {
+        Catalog.Clients ??= new List<ClientEntry>();
+        foreach (var client in Catalog.Clients)
+        {
+            client.Name ??= string.Empty;
+            client.InstallPath ??= string.Empty;
+            client.Executable ??= "sro_client.exe";
+            client.Profiles ??= new List<string>();
+        }
     }
 
     /// <summary>
-    ///     Get active profiles
+    ///     Get all profile identifiers across every configured client.
     /// </summary>
-    public static string[] Profiles => _profiles.ToArray();
+    public static string[] Profiles =>
+        Catalog
+            .Clients.SelectMany(client => client.Profiles ?? new List<string>())
+            .Where(profile => !string.IsNullOrWhiteSpace(profile))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 
     /// <summary>
     ///     If the selected profile loaded via program args <c>true</c>; otherwise <c>false</c>.
@@ -58,184 +64,157 @@ public class ProfileManager
     public static string SelectedAccount { get; set; }
 
     /// <summary>
-    ///     The selected profile
+    ///     The runtime selected profile. This is not persisted in Profiles.json; the manager
+    ///     passes it to each worker process.
     /// </summary>
-    public static string SelectedProfile => _config.Data.SelectedProfile ?? "Default";
+    public static string SelectedProfile => _selectedProfile;
 
     /// <summary>
-    ///     Show the profile dialog <c>true</c>; otherwise <c>false</c>
+    ///     Set the runtime selected profile.
     /// </summary>
-    public static bool ShowProfileDialog
+    public static void SetSelectedProfile(string profile)
     {
-        get => _config.Data.ShowProfileDialog;
-        set
-        {
-            _config.Data.ShowProfileDialog = value;
-            _config.Save();
-        }
-    }
+        if (!ProfileExists(profile))
+            throw new KeyNotFoundException($"Profile '{profile}' was not found in Profiles.json.");
 
-    /// <summary>
-    ///     There have any value in the collection <c>true</c>; otherwise <c>false</c>
-    /// </summary>
-    public static bool Any()
-    {
-        return _profiles.Any();
-    }
-
-    /// <summary>
-    ///     Called after Profiles are changed
-    /// </summary>
-    private static void Profiles_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
-    {
-        _config.Data.Profiles = _profiles.ToList();
-        _config.Save();
-    }
-
-    /// <summary>
-    ///     Set selected profile
-    /// </summary>
-    /// <param name="profile">The profile</param>
-    public static bool SetSelectedProfile(string profile)
-    {
-        if (!_profiles.Any(p => p.Equals(profile, StringComparison.InvariantCultureIgnoreCase)))
-            return false;
-
-        _config.Data.SelectedProfile = profile;
-        _config.Save();
-
-        return true;
+        _selectedProfile = ResolveExistingProfileName(profile);
     }
 
     /// <summary>
     ///     Is profile exists <c>true</c>; otherwise <c>false</c>
     /// </summary>
-    /// <param name="profile">The profile</param>
     public static bool ProfileExists(string profile)
     {
-        return _profiles.Any(p => p.Equals(profile, StringComparison.InvariantCultureIgnoreCase));
+        return !string.IsNullOrWhiteSpace(profile) && FindClientForProfile(profile) != null;
     }
 
-    /// <summary>
-    ///     Create new profile
-    /// </summary>
-    /// <param name="profile">The profile</param>
-    /// <param name="useAsBase">Use as base <c>true</c>; otherwise <c>false</c></param>
-    /// <returns>Is created <c>true</c>; otherwise <c>false</c></returns>
-    public static bool Add(string profile, bool useAsBase = false)
+    public static ClientEntry FindClientForProfile(string profile)
     {
-        string[] reservedNames = { "Profiles", "Default", "Settings" };
+        if (string.IsNullOrWhiteSpace(profile))
+            return null;
 
-        if (reservedNames.Any(n => n.Equals(profile, StringComparison.InvariantCultureIgnoreCase)))
-            return false;
-
-        if (ProfileExists(profile))
-        {
-            SetSelectedProfile(profile);
-            return true;
-        }
-
-        _profiles.Add(profile);
-
-        if (useAsBase)
-            CopyOldProfileData(profile);
-
-        var newProfileDirectory = GetProfileDirectory(profile);
-        if (!Directory.Exists(newProfileDirectory))
-            Directory.CreateDirectory(newProfileDirectory);
-
-        SetSelectedProfile(profile);
-
-        return true;
+        EnsureCatalog();
+        return Catalog.Clients.FirstOrDefault(client =>
+            (client.Profiles ?? new List<string>()).Any(existing =>
+                existing.Equals(profile, StringComparison.OrdinalIgnoreCase)
+            )
+        );
     }
 
-    /// <summary>
-    ///     Remove the profile
-    /// </summary>
-    /// <param name="profile">The profile</param>
-    /// <returns>Is removed <c>true</c>; otherwise <c>false</c></returns>
-    public static bool Remove(string profile)
+    public static ClientEntry GetClientForProfile(string profile)
     {
-        return _profiles.Remove(profile);
+        return FindClientForProfile(profile)
+            ?? throw new KeyNotFoundException($"Profile '{profile}' was not found in Profiles.json.");
     }
 
-    /// <summary>
-    ///     Copies the old profile data to the new profile.
-    /// </summary>
-    /// <param name="profile">Name of the profile.</param>
-    private static void CopyOldProfileData(string profile)
+    public static ClientEntry FindClient(string clientName)
     {
-        try
-        {
-            var oldProfileFilePath = GetProfileFile(SelectedProfile);
-            var newProfileFilePath = GetProfileFile(profile);
-            var oldAutoLoginFile = Path.Combine(GetProfileDirectory(SelectedProfile), "autologin.json");
-            var newAutoLoginFile = Path.Combine(GetProfileDirectory(profile), "autologin.json");
+        if (string.IsNullOrWhiteSpace(clientName))
+            return null;
 
-            if (File.Exists(oldProfileFilePath))
-                File.Copy(oldProfileFilePath, newProfileFilePath);
+        EnsureCatalog();
+        return Catalog.Clients.FirstOrDefault(client =>
+            client.Name.Equals(clientName, StringComparison.OrdinalIgnoreCase)
+        );
+    }
 
-            if (File.Exists(oldAutoLoginFile))
-                File.Copy(oldAutoLoginFile, newAutoLoginFile);
-        }
-        catch (Exception ex)
+    public static string GetClientInstallPath(string profileName)
+    {
+        return GetClientForProfile(profileName).InstallPath;
+    }
+
+    public static string GetClientExecutable(string profileName)
+    {
+        return GetClientForProfile(profileName).Executable;
+    }
+
+    public static GameClientType GetClientType(string profileName)
+    {
+        return GetClientForProfile(profileName).ClientType;
+    }
+
+    public static void ChangeClientPath(string profileName, string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            throw new ArgumentException("A client path is required.", nameof(path));
+
+        var client = GetClientForProfile(profileName);
+        var fullPath = Path.GetFullPath(path);
+        if (Directory.Exists(fullPath))
         {
-            Log.Warn($"Could not copy old profile data to the new profile: {ex.Message}");
+            client.InstallPath = Path.TrimEndingDirectorySeparator(fullPath);
         }
+        else
+        {
+            client.InstallPath = Path.GetDirectoryName(fullPath) ?? string.Empty;
+            client.Executable = Path.GetFileName(fullPath);
+        }
+
+        Save();
+    }
+
+    public static void Save()
+    {
+        EnsureCatalog();
+        _config.Save();
     }
 
     /// <summary>
     ///     Get profile config file name
     /// </summary>
-    /// <returns></returns>
     public static string GetProfileConfigFileName()
     {
         return Path.Combine(Kernel.BasePath, "User", "Profiles.json");
     }
 
-    public static string GetProfileFile(string profileName)
-    {
-        return Path.Combine(Kernel.BasePath, "User", $"{profileName}.json");
-    }
-
     public static string GetProfileDirectory(string profileName)
     {
-        return Path.Combine(Kernel.BasePath, "User", profileName);
+        var client = GetClientForProfile(profileName);
+        if (string.IsNullOrWhiteSpace(client.InstallPath))
+            throw new InvalidOperationException(
+                $"Client '{client.Name}' for profile '{profileName}' has no configured install path."
+            );
+
+        return Path.Combine(Kernel.BasePath, "User", GetClientDirectoryName(client), profileName.Trim());
     }
 
-    private static void MigrateOldProfiles()
+    public static string GetClientDirectoryName(ClientEntry client)
     {
-        var oldPath = Path.Combine(Kernel.BasePath, "User", "Profiles.rs");
-        if (File.Exists(oldPath) && !File.Exists(GetProfileConfigFileName()))
-        {
-            try
-            {
-                foreach (var line in File.ReadAllLines(oldPath))
-                {
-                    if (string.IsNullOrWhiteSpace(line) || !line.Contains('{'))
-                        continue;
-                    var key = line.Split('{')[0].Trim();
-                    var value = line.Split('{')[1].TrimEnd('}').Trim();
-                    if (key == "RSBot.Profiles" && !string.IsNullOrEmpty(value))
-                        _config.Data.Profiles = value.Split('|', StringSplitOptions.RemoveEmptyEntries).ToList();
-                    else if (key == "RSBot.SelectedProfile" && !string.IsNullOrEmpty(value))
-                        _config.Data.SelectedProfile = value;
-                    else if (key == "RSBot.ShowProfileDialog" && bool.TryParse(value, out var show))
-                        _config.Data.ShowProfileDialog = show;
-                }
-                _config.Save();
-            }
-            catch (Exception ex)
-            {
-                Log.Warn($"[ProfileManager] Error migrating old profiles: {ex.Message}");
-            }
-        }
+        return UserLogPaths.Sanitize(client.Name);
     }
 
-    public class ProfileConfig
+    public static string GetProfileFile(string profileName)
     {
-        public List<string> Profiles { get; set; } = ["Default"];
-        public string SelectedProfile { get; set; } = "Default";
-        public bool ShowProfileDialog { get; set; } = false;
+        return Path.Combine(GetProfileDirectory(profileName), "#profile.json");
+    }
+
+    public static string GetAutoLoginFile(string profileName)
+    {
+        return Path.Combine(GetProfileDirectory(profileName), "#autologin.json");
+    }
+
+    public static string GetCharacterConfigFile(string profileName, string characterName)
+    {
+        return Path.Combine(GetProfileDirectory(profileName), $"{characterName}.json");
+    }
+
+    private static string ResolveExistingProfileName(string profile)
+    {
+        var client = GetClientForProfile(profile);
+        return client.Profiles.First(existing => existing.Equals(profile, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public class ProfileCatalog
+    {
+        public List<ClientEntry> Clients { get; set; } = new();
+    }
+
+    public class ClientEntry
+    {
+        public string Name { get; set; } = string.Empty;
+        public string InstallPath { get; set; } = string.Empty;
+        public string Executable { get; set; } = "sro_client.exe";
+        public GameClientType ClientType { get; set; } = GameClientType.Vietnam;
+        public List<string> Profiles { get; set; } = new();
     }
 }

@@ -32,11 +32,15 @@ internal static class PendingQueueManager
             StopClientlessQueueTask();
         }
 
-        Log.StatusLang("PendingQueue", Serverlist.Joining?.Name, count, count);
+        Log.Status(
+            $"{Serverlist.Joining?.Name} is pending for server connection... People in stand by: {count} / {count}"
+        );
         Log.Debug($"[General] Login queue started: {count} players, {timestamp} ms estimated wait.");
 
         if (GlobalConfig.Profile.Bot.PendingEnableQueueLogs)
-            Log.NotifyLang("PendingQueue", Serverlist.Joining?.Name, count, count);
+            Log.Notify(
+                $"{Serverlist.Joining?.Name} is pending for server connection... People in stand by: {count} / {count}"
+            );
 
         StartClientlessQueueTask();
     }
@@ -63,11 +67,15 @@ internal static class PendingQueueManager
         )
             return;
 
-        Log.StatusLang("PendingQueue", Serverlist.Joining?.Name, begin, end);
+        Log.Status(
+            $"{Serverlist.Joining?.Name} is pending for server connection... People in stand by: {begin} / {end}"
+        );
         Log.Debug($"[General] Login queue: {begin}/{end}, {timestamp} ms estimated wait.");
 
         if (GlobalConfig.Profile.Bot.PendingEnableQueueLogs)
-            Log.NotifyLang("PendingQueue", Serverlist.Joining?.Name, begin, end);
+            Log.Notify(
+                $"{Serverlist.Joining?.Name} is pending for server connection... People in stand by: {begin} / {end}"
+            );
     }
 
     /// <summary>
@@ -81,7 +89,7 @@ internal static class PendingQueueManager
             StopClientlessQueueTask();
         }
 
-        Log.StatusLang("Ready");
+        Log.Status("Ready");
     }
 
     private static bool IsCurrentGatewaySession(Proxy proxy) =>

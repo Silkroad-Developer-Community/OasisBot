@@ -1,7 +1,8 @@
-﻿using System;
+using System;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using Microsoft.Win32;
 
 namespace RSBot.Core.Extensions;
 
@@ -16,11 +17,68 @@ public static class NativeExtensions
     public const uint PAGE_READWRITE = 0x04;
     public const uint PAGE_EXECUTE_READWRITE = 0x40;
 
+    public const uint STARTF_USESHOWWINDOW = 0x00000001;
     public const uint SW_HIDE = 0x00;
     public const uint SW_SHOW = 0x05;
+    public const uint SW_SHOWNOACTIVATE = 0x04;
+
+    public const uint WM_ACTIVATE = 0x0006;
+    public const uint WM_ACTIVATEAPP = 0x001C;
+    public const int WA_INACTIVE = 0;
+    public const int WA_ACTIVE = 1;
 
     [DllImport("user32.dll")]
     public static extern int ShowWindow(IntPtr hwnd, uint nCmdShow);
+
+    [DllImport("user32.dll")]
+    public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+    public delegate bool EnumWindowsProc(IntPtr hWnd, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    public static extern bool EnumWindows(EnumWindowsProc enumFunc, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+
+    [DllImport("user32.dll")]
+    public static extern bool IsWindowVisible(IntPtr hWnd);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int valueSize);
+
+    public static void ApplySystemTitleBarTheme(IntPtr hwnd)
+    {
+        if (!OperatingSystem.IsWindows() || hwnd == IntPtr.Zero)
+            return;
+
+        try
+        {
+            var useDarkMode = true;
+            using (
+                var key = Registry.CurrentUser.OpenSubKey(
+                    @"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+                )
+            )
+            {
+                if (key?.GetValue("AppsUseLightTheme") is int lightTheme)
+                    useDarkMode = lightTheme == 0;
+            }
+
+            var value = useDarkMode ? 1 : 0;
+            if (DwmSetWindowAttribute(hwnd, 20, ref value, sizeof(int)) == 0)
+                return;
+
+            DwmSetWindowAttribute(hwnd, 19, ref value, sizeof(int));
+        }
+        catch
+        {
+            // Ignore title bar theming failures on older Windows versions.
+        }
+    }
 
     [DllImport("user32.dll")]
     public static extern int SetWindowText(IntPtr hWnd, string text);
@@ -121,6 +179,9 @@ public static class NativeExtensions
         [In] int lMaximumCount,
         [In] IntPtr lpName
     );
+
+    [DllImport("psapi.dll", SetLastError = true)]
+    public static extern bool EmptyWorkingSet(IntPtr hProcess);
 
     [DllImport("kernel32.dll")]
     public static extern bool VirtualProtectEx(

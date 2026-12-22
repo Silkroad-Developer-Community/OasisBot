@@ -26,7 +26,7 @@ internal class SkillPointsPerHour : IStatisticCalculator
     public string Name => "SPPerHour";
 
     /// <inheritdoc />
-    public string Label => LanguageManager.GetLang("Calculators.SkillPointsPerHour.Label");
+    public string Label => "Skill points / hour";
 
     /// <inheritdoc />
     public StatisticsGroup Group => StatisticsGroup.Player;

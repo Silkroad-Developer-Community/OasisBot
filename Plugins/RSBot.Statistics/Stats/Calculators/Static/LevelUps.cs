@@ -14,7 +14,7 @@ internal class LevelUps : IStatisticCalculator
     public string Name => "LevelUps";
 
     /// <inheritdoc />
-    public string Label => LanguageManager.GetLang("Calculators.LevelUps.Label");
+    public string Label => "Level ups";
 
     /// <inheritdoc />
     public StatisticsGroup Group => StatisticsGroup.Player;

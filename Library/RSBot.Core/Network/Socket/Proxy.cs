@@ -18,11 +18,26 @@ public class Proxy
         Agent = 2,
     }
 
+    private enum ClientAttachPhase
+    {
+        None = 0,
+        WaitingForClient = 1,
+        GatewayHandshake = 2,
+        AwaitingAgentReconnect = 3,
+        AgentHandshake = 4,
+        AwaitingCharacterList = 5,
+        WaitingForCharacterData = 6,
+    }
+
     private ConnectionTarget _connectionTarget;
     private readonly object _probeGate = new();
     private XigncodeHostSession _probeHost;
     private CancellationTokenSource _agentHandoffCancellation;
     private volatile bool _shutdown;
+    private readonly object _attachGate = new();
+    private ClientAttachPhase _attachPhase;
+    private bool _attachDeferredGameReset;
+    private volatile bool _suppressDuplicateAgentLogin;
 
     // Avoid log spam when the remote end drops quickly or connection attempts fail repeatedly.
     private DateTime _lastGatewayDisconnectLogUtc;
@@ -152,6 +167,12 @@ public class Proxy
             Server = null;
         }
 
+        lock (_attachGate)
+        {
+            _attachPhase = ClientAttachPhase.None;
+            _attachDeferredGameReset = false;
+        }
+
         host?.Dispose();
         client?.Shutdown();
         server?.Disconnect();
@@ -173,6 +194,310 @@ public class Proxy
             Log.Debug("Disconnected from login server!");
             EventManager.FireEvent("OnGatewayServerDisconnected");
         }
+    }
+
+    internal bool IsAttachingClient
+    {
+        get
+        {
+            lock (_attachGate)
+                return _attachPhase != ClientAttachPhase.None;
+        }
+    }
+
+    internal bool TryBeginClientAttach(out string error)
+    {
+        lock (_probeGate)
+        {
+            if (_shutdown)
+            {
+                error = "The proxy is shutting down.";
+                return false;
+            }
+            if (!Game.Clientless)
+            {
+                error = "The session is not clientless.";
+                return false;
+            }
+            if (!IsConnectedToAgentserver || Server == null || !Server.IsConnected)
+            {
+                error = "An active game-server session is required to attach a client.";
+                return false;
+            }
+            if (Client != null)
+            {
+                error = "A client listener already exists for this session.";
+                return false;
+            }
+        }
+
+        lock (_attachGate)
+        {
+            if (_attachPhase != ClientAttachPhase.None)
+            {
+                error = "A client attach is already in progress.";
+                return false;
+            }
+
+            _attachPhase = ClientAttachPhase.WaitingForClient;
+            _attachDeferredGameReset = false;
+        }
+
+        try
+        {
+            CreateNewClientInstance(0);
+            Port = Client.BoundPort;
+        }
+        catch (Exception ex)
+        {
+            lock (_attachGate)
+                _attachPhase = ClientAttachPhase.None;
+            error = "Could not start the local client listener: " + ex.Message;
+            return false;
+        }
+
+        error = null;
+        return true;
+    }
+
+    internal void CancelClientAttach(string reason = null)
+    {
+        Client client = null;
+        bool active;
+        lock (_attachGate)
+        {
+            active = _attachPhase != ClientAttachPhase.None;
+            _attachPhase = ClientAttachPhase.None;
+            _attachDeferredGameReset = false;
+        }
+
+        if (!active)
+            return;
+
+        lock (_probeGate)
+        {
+            if (!_shutdown && Client != null)
+            {
+                client = Client;
+                Client = null;
+                ClientConnected = false;
+            }
+        }
+
+        if (client != null)
+        {
+            client.Shutdown();
+            Port = 0;
+        }
+
+        if (!string.IsNullOrEmpty(reason))
+            Log.Warn("Client attach failed: " + reason);
+    }
+
+    internal bool TryDeferAttachGameReset()
+    {
+        lock (_attachGate)
+        {
+            if (_attachPhase == ClientAttachPhase.None || _attachPhase == ClientAttachPhase.WaitingForCharacterData)
+                return false;
+
+            _attachDeferredGameReset = true;
+            return true;
+        }
+    }
+
+    private void SendAttachPacket(Packet packet)
+    {
+        packet.Lock();
+        Client?.Send(packet);
+    }
+
+    private void SendAttachIdentityPackets(string serviceName)
+    {
+        var identity = new Packet(0x2001);
+        identity.WriteString(serviceName);
+        identity.WriteByte(0);
+        SendAttachPacket(identity);
+
+        var serverInfo = new Packet(0x2005, false, true);
+        serverInfo.WriteByte(0x01);
+        serverInfo.WriteByte(0x00);
+        serverInfo.WriteByte(0x01);
+        serverInfo.WriteByte(0xBA);
+        serverInfo.WriteByte(0x02);
+        serverInfo.WriteByte(0x05);
+        serverInfo.WriteByte(0x00);
+        serverInfo.WriteByte(0x00);
+        serverInfo.WriteByte(0x00);
+        serverInfo.WriteByte(0x02);
+        SendAttachPacket(serverInfo);
+
+        var handshake = new Packet(0x6005, false, true);
+        handshake.WriteByte(0x03);
+        handshake.WriteByte(0x00);
+        handshake.WriteByte(0x02);
+        handshake.WriteByte(0x00);
+        handshake.WriteByte(0x02);
+        SendAttachPacket(handshake);
+    }
+
+    private void SendAttachAgentRedirect()
+    {
+        lock (_attachGate)
+            _attachPhase = ClientAttachPhase.AwaitingAgentReconnect;
+
+        var responseOpcode = Game.ClientType >= GameClientType.Chinese ? (ushort)0xA10A : (ushort)0xA102;
+        var response = new Packet(responseOpcode);
+        response.WriteByte(0x01);
+        response.WriteUInt(uint.MaxValue);
+        response.WriteString("127.0.0.1");
+        response.WriteUShort(Port);
+        SendAttachPacket(response);
+    }
+
+    private void BeginAttachReturnScroll()
+    {
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                if (!Game.Player.UseReturnScroll())
+                    Log.Warn("Client attach: return scroll was not accepted; waiting for the teleport request.");
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Client attach: failed to use return scroll: " + ex.Message);
+            }
+        });
+    }
+
+    private bool HandleAttachClientPacket(Packet packet)
+    {
+        ClientAttachPhase phase;
+        lock (_attachGate)
+        {
+            phase = _attachPhase;
+            if (phase == ClientAttachPhase.None)
+                return false;
+        }
+
+        switch (packet.Opcode)
+        {
+            case 0x2001:
+                if (phase == ClientAttachPhase.WaitingForClient || phase == ClientAttachPhase.GatewayHandshake)
+                {
+                    SendAttachIdentityPackets("GatewayServer");
+                    lock (_attachGate)
+                        _attachPhase = ClientAttachPhase.GatewayHandshake;
+                }
+                else if (phase == ClientAttachPhase.AwaitingAgentReconnect || phase == ClientAttachPhase.AgentHandshake)
+                {
+                    SendAttachIdentityPackets("AgentServer");
+                    lock (_attachGate)
+                        _attachPhase = ClientAttachPhase.AgentHandshake;
+                }
+
+                return true;
+
+            case 0x6100:
+                if (phase == ClientAttachPhase.WaitingForClient || phase == ClientAttachPhase.GatewayHandshake)
+                {
+                    var response = new Packet(0xA100, false, true);
+                    response.WriteByte(0x01);
+                    SendAttachPacket(response);
+                }
+
+                return true;
+
+            case 0x6101:
+                if (phase == ClientAttachPhase.WaitingForClient || phase == ClientAttachPhase.GatewayHandshake)
+                    SendAttachAgentRedirect();
+
+                return true;
+
+            case 0x6102:
+            case 0x610A:
+                if (phase == ClientAttachPhase.WaitingForClient || phase == ClientAttachPhase.GatewayHandshake)
+                    SendAttachAgentRedirect();
+
+                return true;
+
+            case 0x6103:
+            case 0x6118:
+                if (phase == ClientAttachPhase.AwaitingAgentReconnect || phase == ClientAttachPhase.AgentHandshake)
+                {
+                    var responseOpcode =
+                        packet.Opcode == 0x6118 || Game.ClientType == GameClientType.Rigid
+                            ? (ushort)0xA118
+                            : (ushort)0xA103;
+                    var response = new Packet(responseOpcode);
+                    response.WriteByte(0x01);
+                    SendAttachPacket(response);
+                    lock (_attachGate)
+                        _attachPhase = ClientAttachPhase.AwaitingCharacterList;
+                }
+
+                return true;
+
+            case 0x7007:
+                if (phase == ClientAttachPhase.AwaitingCharacterList || phase == ClientAttachPhase.AgentHandshake)
+                {
+                    var type = packet.Remaining > 0 ? packet.ReadByte() : (byte)0x02;
+                    if (type != 0x02)
+                        return true;
+
+                    var endSelection = new Packet(0xB001);
+                    endSelection.WriteByte(0x01);
+                    SendAttachPacket(endSelection);
+
+                    SendAttachPacket(new Packet(0x34A5));
+
+                    bool deferredReset;
+                    lock (_attachGate)
+                    {
+                        _attachPhase = ClientAttachPhase.WaitingForCharacterData;
+                        deferredReset = _attachDeferredGameReset;
+                        _attachDeferredGameReset = false;
+                    }
+
+                    if (deferredReset)
+                    {
+                        var gameResetResponse = new Packet(0x34B6);
+                        PacketManager.SendPacket(gameResetResponse, PacketDestination.Server);
+                    }
+                    else
+                    {
+                        BeginAttachReturnScroll();
+                    }
+                }
+
+                return true;
+        }
+
+        return true;
+    }
+
+    private bool TryHandleAttachServerPacket(Packet packet, out bool suppressForwarding)
+    {
+        suppressForwarding = false;
+        if (packet.Opcode != 0x34A5)
+            return false;
+
+        lock (_attachGate)
+        {
+            if (_attachPhase != ClientAttachPhase.WaitingForCharacterData)
+                return false;
+
+            _attachPhase = ClientAttachPhase.None;
+            _attachDeferredGameReset = false;
+            _suppressDuplicateAgentLogin = true;
+        }
+
+        Game.Clientless = false;
+        Game.Ready = false;
+        suppressForwarding = true;
+        Log.Notify("Client attached to the existing game session.");
+        return true;
     }
 
     private async void StartVtcProtection()
@@ -197,10 +522,10 @@ public class Proxy
                 host.Dispose();
                 return;
             }
-            var directory = GlobalConfig.Profile.SilkroadDirectory;
+            var directory = ProfileManager.GetClientInstallPath(ProfileManager.SelectedProfile);
             await host.StartAsync(
                     Path.Combine(Kernel.BasePath, "XigncodeHost.exe"),
-                    Path.Combine(directory, GlobalConfig.Profile.SilkroadExecutable),
+                    Path.Combine(directory, ProfileManager.GetClientExecutable(ProfileManager.SelectedProfile)),
                     Path.Combine(directory, "XIGNCODE"),
                     Game.Clientless ? GlobalConfig.Profile.Bot.AutoLoginAccountUsername : string.Empty
                 )
@@ -440,6 +765,11 @@ public class Proxy
     {
         if (_shutdown || HandleVtcProbe(packet, destination))
             return;
+
+        var suppressClientForwarding = false;
+        if (destination == PacketDestination.Client)
+            TryHandleAttachServerPacket(packet, out suppressClientForwarding);
+
         //if(packet.Opcode != 0x2002)
         //   Log.Notify(packet.ToString());
 
@@ -456,7 +786,8 @@ public class Proxy
             if (packet != null && !_shutdown && (destination != PacketDestination.Server || UpdateVtcIdentity(packet)))
                 try
                 {
-                    PacketManager.SendPacket(packet, destination, this);
+                    if (!suppressClientForwarding)
+                        PacketManager.SendPacket(packet, destination, this);
 
                     packet.SeekRead(0, SeekOrigin.Begin);
 
@@ -540,8 +871,22 @@ public class Proxy
 
     private void Client_OnPacketReceived(Packet packet)
     {
-        if (_shutdown || Game.Clientless)
+        if (_shutdown)
             return;
+
+        if (HandleAttachClientPacket(packet))
+            return;
+
+        if (packet.Opcode == 0x2001 || Game.Clientless)
+            return;
+
+        if (_suppressDuplicateAgentLogin)
+        {
+            if (packet.Opcode == 0x6102 || packet.Opcode == 0x610A)
+                _suppressDuplicateAgentLogin = false;
+            else if (packet.Opcode == 0x6103 || packet.Opcode == 0x6118)
+                return;
+        }
 
         HandleReceivedPacket(packet, PacketDestination.Server);
         if (!_shutdown && !Game.Clientless)

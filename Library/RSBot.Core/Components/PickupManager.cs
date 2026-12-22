@@ -1,10 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using RSBot.Core.Objects;
 using RSBot.Core.Objects.Spawn;
+using RSBot.Core.PlayerConfigProfile;
 
 namespace RSBot.Core.Components;
 
@@ -269,25 +270,29 @@ public class PickupManager
 
     public static void LoadFilter()
     {
+        PickupFilter.Clear();
         var config = PlayerConfig.Profile.Shopping.PickupList;
+        if (config == null)
+            return;
 
         foreach (var item in config)
         {
-            var split = item.Split('|');
-            if (split.Length < 2)
+            if (item == null || string.IsNullOrWhiteSpace(item.CodeName))
                 continue;
 
-            PickupFilter.Add((split[0], Convert.ToBoolean(split[1])));
+            var codeName = item.CodeName.Trim();
+            if (PickupFilter.Any(p => p.CodeName == codeName))
+                continue;
+
+            PickupFilter.Add((codeName, item.PickOnlyChar));
         }
     }
 
     public static void SaveFilter()
     {
-        var array = PickupFilter.Select(p => $"{p.CodeName}|{p.PickOnlyChar}").ToList();
-        if (array.Count == 0)
-            return;
-
-        PlayerConfig.Profile.Shopping.PickupList = array;
+        PlayerConfig.Profile.Shopping.PickupList = PickupFilter
+            .Select(p => new ShoppingPickupEntry { CodeName = p.CodeName, PickOnlyChar = p.PickOnlyChar })
+            .ToList();
     }
 
     /// <summary>

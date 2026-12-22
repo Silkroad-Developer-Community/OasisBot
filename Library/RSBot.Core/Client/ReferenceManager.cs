@@ -2,10 +2,12 @@ using System;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
 using RSBot.Core.Client.ReferenceObjects;
+using RSBot.Core.Components;
 using RSBot.Core.Cryptography;
 using RSBot.Core.Event;
 using RSBot.Core.Extensions;
@@ -17,16 +19,19 @@ namespace RSBot.Core.Client;
 public class ReferenceManager
 {
     private const string ServerDep = "server_dep\\silkroad\\textdata";
+    private ReferenceDataDatabase _referenceDatabase;
 
-    public int LanguageTab { get; set; }
+    public int LanguageTab { get; set; } = -1;
 
-    public Dictionary<string, RefText> TextData { get; } = new(70000);
-    public Dictionary<uint, RefObjChar> CharacterData { get; } = new(20000);
-    public Dictionary<uint, RefObjItem> ItemData { get; } = new(30000);
+    public IReadOnlyDictionary<string, RefText> TextData { get; private set; } = new Dictionary<string, RefText>(70000);
+    public IReadOnlyDictionary<uint, RefObjChar> CharacterData { get; private set; } =
+        new Dictionary<uint, RefObjChar>(20000);
+    public IReadOnlyDictionary<uint, RefObjItem> ItemData { get; private set; } =
+        new Dictionary<uint, RefObjItem>(30000);
     public Dictionary<ushort, RefRegionCode> RegionCodes { get; } = new(4096);
     public Dictionary<byte, RefLevel> LevelData { get; } = new(150);
     public Dictionary<uint, RefQuest> QuestData { get; } = new(2048);
-    public Dictionary<uint, RefSkill> SkillData { get; } = new(40000);
+    public IReadOnlyDictionary<uint, RefSkill> SkillData { get; private set; } = new Dictionary<uint, RefSkill>(40000);
     public Dictionary<uint, RefSkillMastery> SkillMasteryData { get; } = new(32);
     public Dictionary<int, RefAbilityByItemOptLevel> AbilityItemByOptLevel { get; } = new(1024);
     public List<RefSkillByItemOptLevel> SkillByItemOptLevels { get; } = new(1024);
@@ -49,6 +54,11 @@ public class ReferenceManager
     public VersionInfo VersionInfo { get; private set; }
     public List<RefMagicOpt> MagicOptions { get; } = new(1024);
     public List<RefMagicOptAssign> MagicOptionAssignments { get; } = new(128);
+
+    private ReferenceDataDatabase ReferenceDatabase =>
+        _referenceDatabase ??= ReferenceDataCache.OpenForInstall(
+            ProfileManager.GetClientInstallPath(ProfileManager.SelectedProfile)
+        );
 
     public void Load(int languageTab, BackgroundWorker worker)
     {
@@ -93,6 +103,7 @@ public class ReferenceManager
 
         sw.Stop();
 
+        ReferenceDataCache.WriteMediaStamp(ProfileManager.GetClientInstallPath(ProfileManager.SelectedProfile));
         Log.Debug(GetDebugInfo());
         Log.Notify($"Loaded all game data in {sw.ElapsedMilliseconds}ms!");
 
@@ -120,6 +131,7 @@ public class ReferenceManager
 
         sw.Stop();
 
+        ReferenceDataCache.WriteMediaStamp(ProfileManager.GetClientInstallPath(ProfileManager.SelectedProfile));
         Log.Debug(GetDebugInfo());
         Log.Notify($"Loaded all game data in {sw.ElapsedMilliseconds}ms!");
 
@@ -192,7 +204,6 @@ public class ReferenceManager
 
     private void LoadTeleportData()
     {
-        LoadReferenceFile($"{ServerDep}\\TeleportBuilding.txt", CharacterData);
         LoadReferenceFile($"{ServerDep}\\TeleportData.txt", TeleportData);
         LoadReferenceFile($"{ServerDep}\\TeleportLink.txt", TeleportLinks);
         LoadReferenceFile($"{ServerDep}\\refoptionalteleport.txt", OptionalTeleports);
@@ -200,10 +211,22 @@ public class ReferenceManager
 
     private void LoadItemData()
     {
+        if (ReferenceDatabase.TryOpenTable<uint, RefObjItem>("ref_item", out var cached))
+        {
+            ItemData = cached;
+            return;
+        }
+
+        var records = new Dictionary<uint, RefObjItem>(30000);
+        ItemData = records;
         if (Game.ClientType < GameClientType.Thailand)
-            LoadReferenceFile($"{ServerDep}\\ItemData.txt", ItemData);
+            LoadReferenceFile($"{ServerDep}\\ItemData.txt", records);
         else
-            LoadReferenceListFile($"{ServerDep}\\ItemData.txt", ItemData);
+            LoadReferenceListFile($"{ServerDep}\\ItemData.txt", records);
+
+        ReferenceDatabase.ReplaceTable("ref_item", records);
+        if (ReferenceDatabase.TryOpenTable<uint, RefObjItem>("ref_item", out var stored))
+            ItemData = stored;
     }
 
     private void LoadOptLevelData()
@@ -236,43 +259,71 @@ public class ReferenceManager
 
     private void LoadTextData()
     {
+        var languageSuffix = LanguageTab.ToString(CultureInfo.InvariantCulture).Replace("-", "m");
+        var tableName = $"ref_text_lang_{languageSuffix}";
+        if (ReferenceDatabase.TryOpenTable<string, RefText>(tableName, out var cached))
+        {
+            TextData = cached;
+            return;
+        }
+
+        var records = new Dictionary<string, RefText>(70000);
+        TextData = records;
         if (Game.ClientType >= GameClientType.Chinese)
-            LoadReferenceListFile($"{ServerDep}\\TextUISystem.txt", TextData);
+            LoadReferenceListFile($"{ServerDep}\\TextUISystem.txt", records);
         else
-            LoadReferenceFile($"{ServerDep}\\TextUISystem.txt", TextData);
+            LoadReferenceFile($"{ServerDep}\\TextUISystem.txt", records);
 
         if (Game.ClientType >= GameClientType.Chinese)
-            LoadReferenceListFile($"{ServerDep}\\TextZoneName.txt", TextData);
+            LoadReferenceListFile($"{ServerDep}\\TextZoneName.txt", records);
         else
-            LoadReferenceFile($"{ServerDep}\\TextZoneName.txt", TextData);
+            LoadReferenceFile($"{ServerDep}\\TextZoneName.txt", records);
         if (Game.ClientType >= GameClientType.Chinese)
         {
-            LoadReferenceListFile($"{ServerDep}\\TextQuest_OtherString.txt", TextData);
-            LoadReferenceListFile($"{ServerDep}\\TextData_Object.txt", TextData);
-            LoadReferenceListFile($"{ServerDep}\\TextData_Equip&Skill.txt", TextData);
-            LoadReferenceListFile($"{ServerDep}\\TextQuest_Speech&Name.txt", TextData);
-            LoadReferenceListFile($"{ServerDep}\\TextQuest_QuestString.txt", TextData);
+            LoadReferenceListFile($"{ServerDep}\\TextQuest_OtherString.txt", records);
+            LoadReferenceListFile($"{ServerDep}\\TextData_Object.txt", records);
+            LoadReferenceListFile($"{ServerDep}\\TextData_Equip&Skill.txt", records);
+            LoadReferenceListFile($"{ServerDep}\\TextQuest_Speech&Name.txt", records);
+            LoadReferenceListFile($"{ServerDep}\\TextQuest_QuestString.txt", records);
         }
         else
         {
             if (Game.ClientType >= GameClientType.Thailand)
             {
-                LoadReferenceListFile($"{ServerDep}\\TextDataName.txt", TextData);
-                LoadReferenceListFile($"{ServerDep}\\TextQuest.txt", TextData);
-                return;
+                LoadReferenceListFile($"{ServerDep}\\TextDataName.txt", records);
+                LoadReferenceListFile($"{ServerDep}\\TextQuest.txt", records);
             }
-
-            LoadReferenceFile($"{ServerDep}\\TextDataName.txt", TextData);
-            LoadReferenceFile($"{ServerDep}\\TextQuest.txt", TextData);
+            else
+            {
+                LoadReferenceFile($"{ServerDep}\\TextDataName.txt", records);
+                LoadReferenceFile($"{ServerDep}\\TextQuest.txt", records);
+            }
         }
+
+        ReferenceDatabase.ReplaceTable(tableName, records);
+        if (ReferenceDatabase.TryOpenTable<string, RefText>(tableName, out var stored))
+            TextData = stored;
     }
 
     private void LoadCharacterData()
     {
+        if (ReferenceDatabase.TryOpenTable<uint, RefObjChar>("ref_character", out var cached))
+        {
+            CharacterData = cached;
+            return;
+        }
+
+        var records = new Dictionary<uint, RefObjChar>(20000);
+        CharacterData = records;
         if (Game.ClientType < GameClientType.Thailand)
-            LoadReferenceFile($"{ServerDep}\\CharacterData.txt", CharacterData);
+            LoadReferenceFile($"{ServerDep}\\CharacterData.txt", records);
         else
-            LoadReferenceListFile($"{ServerDep}\\CharacterData.txt", CharacterData);
+            LoadReferenceListFile($"{ServerDep}\\CharacterData.txt", records);
+
+        LoadReferenceFile($"{ServerDep}\\TeleportBuilding.txt", records);
+        ReferenceDatabase.ReplaceTable("ref_character", records);
+        if (ReferenceDatabase.TryOpenTable<uint, RefObjChar>("ref_character", out var stored))
+            CharacterData = stored;
     }
 
     private void LoadConditionalData<TKey, TReference>(string file, IDictionary<TKey, TReference> collection)
@@ -286,14 +337,36 @@ public class ReferenceManager
 
     private void LoadSkillData()
     {
-        if (Game.ClientType == GameClientType.Vietnam || Game.ClientType == GameClientType.Vietnam274)
-            LoadReferenceListFileEnc($"{ServerDep}\\SkillDataEnc.txt", SkillData);
-        else if (Game.ClientType < GameClientType.Thailand)
-            LoadReferenceFile($"{ServerDep}\\SkillData.txt", SkillData);
+        if (ReferenceDatabase.TryOpenTable<uint, RefSkill>("ref_skill", out var cached))
+            SkillData = cached;
         else
-            LoadReferenceListFile($"{ServerDep}\\SkillData.txt", SkillData);
+        {
+            var records = new Dictionary<uint, RefSkill>(40000);
+            SkillData = records;
+            if (Game.ClientType == GameClientType.Vietnam || Game.ClientType == GameClientType.Vietnam274)
+                LoadReferenceListFileEnc($"{ServerDep}\\SkillDataEnc.txt", records);
+            else if (Game.ClientType < GameClientType.Thailand)
+                LoadReferenceFile($"{ServerDep}\\SkillData.txt", records);
+            else
+                LoadReferenceListFile($"{ServerDep}\\SkillData.txt", records);
 
-        LoadReferenceFile($"{ServerDep}\\SkillMasteryData.txt", SkillMasteryData);
+            ReferenceDatabase.ReplaceTable("ref_skill", records);
+            if (ReferenceDatabase.TryOpenTable<uint, RefSkill>("ref_skill", out var stored))
+                SkillData = stored;
+        }
+
+        if (ReferenceDatabase.TryOpenTable<uint, RefSkillMastery>("ref_skill_mastery", out var cachedMasteries))
+        {
+            SkillMasteryData.Clear();
+            foreach (var entry in cachedMasteries)
+                SkillMasteryData[entry.Key] = entry.Value;
+        }
+        else
+        {
+            LoadReferenceFile($"{ServerDep}\\SkillMasteryData.txt", SkillMasteryData);
+            if (SkillMasteryData.Count > 0)
+                ReferenceDatabase.ReplaceTable("ref_skill_mastery", SkillMasteryData);
+        }
     }
 
     private void LoadReferenceListFileEnc<TKey, TReference>(string fileName, IDictionary<TKey, TReference> destination)
@@ -467,11 +540,12 @@ public class ReferenceManager
         }
     }
 
-    public IEnumerable<uint> GetBaseSkills()
+    public HashSet<uint> GetBaseSkills()
     {
         return SkillData
             .Where(p => p.Value.Basic_Code.EndsWith("_BASE_01") && p.Value.Basic_Group != "xxx")
-            .Select(p => p.Key);
+            .Select(p => p.Key)
+            .ToHashSet();
     }
 
     public RefShopTab GetTab(string codeName)

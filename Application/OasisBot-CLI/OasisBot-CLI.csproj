@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Copyright>Copyright © 2026 Silkroad Developer Community</Copyright>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>..\..\Build</OutputPath>
+    <AssemblyName>OasisBot-CLI</AssemblyName>
+    <RootNamespace>RSBot.CLI</RootNamespace>
+    <OutputType>Exe</OutputType>
+    <ApplicationIcon>..\OasisBot\app.ico</ApplicationIcon>
+    <PlatformTarget>x86</PlatformTarget>
+  </PropertyGroup>
+</Project>

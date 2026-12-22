@@ -56,6 +56,6 @@ public class NoHealthPotionsHandler : AbstractTownHandler
 
         Game.Player.UseReturnScroll();
 
-        Log.WarnLang("ReturnToTownNoHealth");
+        Log.Warn("Returning to town: No health potions in player inventory.");
     }
 }

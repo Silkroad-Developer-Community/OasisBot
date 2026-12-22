@@ -1,0 +1,62 @@
+#view-inventory { max-width: none; }
+#inventory-section { display: grid; gap: 14px; }
+#inventory-section[hidden] { display: none; }
+#inventory-section > p { margin: 0; }
+.inventory-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.inventory-tab { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; background: var(--surface-2); border-color: var(--border); font-weight: 500; }
+.inventory-tab:hover:not(:disabled) { border-color: var(--accent-border); }
+.inventory-tab.active { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent-text); font-weight: 650; }
+.inventory-tab.drop-target { border-color: var(--accent); background: var(--accent-bg); outline: 2px solid var(--accent-border); outline-offset: 1px; }
+.inventory-tab.unavailable { opacity: 0.65; }
+.inventory-tab-count { font-size: 11px; padding: 0 6px; border-radius: 999px; background: var(--surface-3); color: var(--muted); }
+.inventory-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+.inventory-card { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
+.inventory-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 10px; }
+.inventory-search { flex: 1 1 220px; min-width: 160px; }
+.inventory-toolbar > .muted { margin-left: auto; white-space: nowrap; }
+.inventory-hint { margin: 0 0 10px; font-size: 12px; }
+.inventory-items { display: block; }
+.inventory-pages { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }
+.inventory-page { display: grid; gap: 4px; }
+.inventory-page-label { font-size: 10px; color: var(--muted); padding-left: 2px; }
+.inventory-grid { display: grid; grid-template-columns: repeat(var(--inventory-columns, 4), minmax(48px, 70px)); gap: 6px; width: fit-content; max-width: 100%; }
+.inventory-slot { position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); cursor: pointer; outline: none; overflow: hidden; }
+.inventory-slot:not(.empty):hover, .inventory-slot:focus-visible { background: var(--surface-3); border-color: var(--border-strong); }
+.inventory-slot[draggable='true'] { cursor: grab; }
+.inventory-slot.dragging { opacity: 0.45; }
+.inventory-slot.drag-over { border-color: var(--accent-border); background: var(--accent-bg); }
+.inventory-slot.empty { cursor: default; background: rgba(255, 255, 255, 0.015); border-style: dashed; }
+.inventory-slot.empty.drag-over { background: var(--accent-bg); }
+.inventory-slot.selected { border-color: var(--accent-border); background: var(--accent-bg); }
+.inventory-slot.rare { border-color: rgba(255, 179, 71, 0.55); }
+.inventory-slot.out-of-range { opacity: 0.22; pointer-events: none; }
+.inventory-slot.placeholder { visibility: hidden; pointer-events: none; }
+.inventory-slot .inventory-icon, .inventory-slot .inventory-icon-fallback { width: 72%; height: 72%; }
+.inventory-slot-number { z-index: 4; position: absolute; left: 4px; bottom: 3px; color: var(--muted); font-size: 9px; opacity: 0.55; pointer-events: none; }
+.inventory-slot-amount { z-index: 4; position: absolute; right: 4px; bottom: 2px; padding: 0 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.65); color: #fff; font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; }
+.inventory-slot-opt { z-index: 4; position: absolute; left: 4px; top: 2px; color: var(--accent-text); font-size: 10px; font-weight: 700; pointer-events: none; }
+.inventory-slot-badges { z-index: 4; position: absolute; top: 3px; right: 3px; display: flex; flex-direction: column; gap: 2px; pointer-events: none; }
+.inventory-slot-badges .inventory-badge { min-width: 16px; height: 16px; padding: 0 4px; font-size: 9px; }
+.inventory-pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px; }
+.inventory-row { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); cursor: pointer; outline: none; }
+.inventory-row:hover, .inventory-row:focus-visible { background: var(--surface-3); border-color: var(--border-strong); }
+.inventory-row.selected { border-color: var(--accent-border); background: var(--accent-bg); }
+.inventory-icon, .inventory-icon-fallback { width: 30px; height: 30px; flex: 0 0 auto; border-radius: 5px; background: var(--surface-3); object-fit: contain; }
+.inventory-icon-fallback { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); font-size: 11px; font-weight: 600; }
+.inventory-row-main { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.inventory-name { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.inventory-meta { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.inventory-row-side { display: flex; align-items: center; gap: 5px; flex: 0 0 auto; }
+.inventory-amount { font-variant-numeric: tabular-nums; color: var(--text); font-size: 12px; }
+.inventory-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px; background: var(--accent-bg); color: var(--accent-text); font-size: 10px; font-weight: 700; }
+.inventory-side h4 { margin: 0 0 8px; }
+.inventory-details { display: grid; gap: 5px; margin-bottom: 12px; min-height: 60px; }
+.inventory-details > p { margin: 0; }
+.inventory-detail-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+.inventory-detail-row > strong { text-align: right; overflow-wrap: anywhere; font-weight: 600; }
+.inventory-settings { margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); }
+.inventory-config-list { display: grid; gap: 6px; margin-top: 12px; }
+.inventory-chip-list { display: flex; flex-wrap: wrap; gap: 5px; }
+@media (max-width: 1000px) {
+  .inventory-layout { grid-template-columns: 1fr; }
+}

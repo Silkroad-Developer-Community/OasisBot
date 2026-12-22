@@ -20,6 +20,54 @@ public class RefObjItem : RefObjCommon
     public byte SpeedClass;
     public byte TwoHanded;
 
+    public int SetId;
+    public int DurMin;
+    public int DurMax;
+    public float PDMin;
+    public float PDMax;
+    public float PDInc;
+    public int ERMin;
+    public int ERMax;
+    public float ERInc;
+    public float PARMin;
+    public float PARMax;
+    public float PARInc;
+    public int BRMin;
+    public int BRMax;
+    public float MDMin;
+    public float MDMax;
+    public float MDInc;
+    public float MARMin;
+    public float MARMax;
+    public float MARInc;
+    public float PhyReinforceMin;
+    public float PhyReinforceMax;
+    public float MagReinforceMin;
+    public float MagReinforceMax;
+    public int PhyAtkMinMin;
+    public int PhyAtkMinMax;
+    public int PhyAtkMaxMin;
+    public int PhyAtkMaxMax;
+    public float PhyAtkInc;
+    public int MagAtkMinMin;
+    public int MagAtkMinMax;
+    public int MagAtkMaxMin;
+    public int MagAtkMaxMax;
+    public float MagAtkInc;
+    public float PhyReinforceMinMin;
+    public float PhyReinforceMinMax;
+    public float PhyReinforceMaxMin;
+    public float PhyReinforceMaxMax;
+    public float MagReinforceMinMin;
+    public float MagReinforceMinMax;
+    public float MagReinforceMaxMin;
+    public float MagReinforceMaxMax;
+    public int HitRateMin;
+    public int HitRateMax;
+    public float HitRateInc;
+    public int CriticalMin;
+    public int CriticalMax;
+
     //public float Dur_L;
     //public float Dur_U;
 
@@ -381,7 +429,110 @@ public class RefObjItem : RefObjCommon
         parser.TryParse(124, out Param4);
         parser.TryParse(125, out Desc4);
 
+        parser.TryParse(62, out SetId);
+        DurMin = ReadIntFloat(parser, 63);
+        DurMax = ReadIntFloat(parser, 64);
+        PDMin = ReadFloat(parser, 65);
+        PDMax = ReadFloat(parser, 66);
+        PDInc = ReadFloat(parser, 67);
+        ERMin = ReadIntFloat(parser, 68);
+        ERMax = ReadIntFloat(parser, 69);
+        ERInc = ReadFloat(parser, 70);
+        PARMin = ReadFloat(parser, 71);
+        PARMax = ReadFloat(parser, 72);
+        PARInc = ReadFloat(parser, 73);
+        BRMin = ReadIntFloat(parser, 74);
+        BRMax = ReadIntFloat(parser, 75);
+        MDMin = ReadFloat(parser, 76);
+        MDMax = ReadFloat(parser, 77);
+        MDInc = ReadFloat(parser, 78);
+        MARMin = ReadFloat(parser, 79);
+        MARMax = ReadFloat(parser, 80);
+        MARInc = ReadFloat(parser, 81);
+        PhyReinforceMin = ReadFloat(parser, 82) / 1000f;
+        PhyReinforceMax = ReadFloat(parser, 83) / 1000f;
+        MagReinforceMin = ReadFloat(parser, 84) / 1000f;
+        MagReinforceMax = ReadFloat(parser, 85) / 1000f;
+        PhyAtkMinMin = ReadIntFloat(parser, 95);
+        PhyAtkMinMax = ReadIntFloat(parser, 96);
+        PhyAtkMaxMin = ReadIntFloat(parser, 97);
+        PhyAtkMaxMax = ReadIntFloat(parser, 98);
+        PhyAtkInc = ReadFloat(parser, 99);
+        MagAtkMinMin = ReadIntFloat(parser, 100);
+        MagAtkMinMax = ReadIntFloat(parser, 101);
+        MagAtkMaxMin = ReadIntFloat(parser, 102);
+        MagAtkMaxMax = ReadIntFloat(parser, 103);
+        MagAtkInc = ReadFloat(parser, 104);
+        PhyReinforceMinMin = ReadFloat(parser, 105) / 1000f;
+        PhyReinforceMinMax = ReadFloat(parser, 106) / 1000f;
+        PhyReinforceMaxMin = ReadFloat(parser, 107) / 1000f;
+        PhyReinforceMaxMax = ReadFloat(parser, 108) / 1000f;
+        MagReinforceMinMin = ReadFloat(parser, 109) / 1000f;
+        MagReinforceMinMax = ReadFloat(parser, 110) / 1000f;
+        MagReinforceMaxMin = ReadFloat(parser, 111) / 1000f;
+        MagReinforceMaxMax = ReadFloat(parser, 112) / 1000f;
+        HitRateMin = ReadIntFloat(parser, 113);
+        HitRateMax = ReadIntFloat(parser, 114);
+        HitRateInc = ReadFloat(parser, 115);
+        CriticalMin = ReadIntFloat(parser, 116);
+        CriticalMax = ReadIntFloat(parser, 117);
+
         return true;
+    }
+
+    private static int ReadIntFloat(ReferenceParser parser, int index)
+    {
+        return parser.TryParse(index, out float value) ? (int)value : 0;
+    }
+
+    private static float ReadFloat(ReferenceParser parser, int index)
+    {
+        return parser.TryParse(index, out float value) ? value : 0f;
+    }
+
+    /// <summary>
+    ///     Gets the equipment slot for this item, or -1 when it cannot be equipped.
+    /// </summary>
+    public int GetEquipSlot()
+    {
+        if (IsEquip)
+        {
+            if (TypeID3 is 1 or 2 or 3 or 9 or 10 or 11)
+            {
+                return TypeID4 switch
+                {
+                    1 => 0, // head
+                    2 => 2, // shoulders
+                    3 => 1, // chest
+                    4 => 4, // legs
+                    5 => 3, // hands
+                    6 => 5, // feet
+                    _ => -1,
+                };
+            }
+
+            if (TypeID3 == 6)
+                return 6; // weapon
+            if (TypeID3 == 4)
+                return 7; // shield
+            if (TypeID3 == 7)
+                return 8; // job suit
+            if (TypeID3 is 5 or 12)
+            {
+                return TypeID4 switch
+                {
+                    1 => 9, // earring
+                    2 => 10, // necklace
+                    3 => 11, // ring
+                    _ => -1,
+                };
+            }
+        }
+
+        if (IsAmmunition)
+            return 7; // ammo shares the shield slot
+
+        return -1;
     }
 
     /// <summary>

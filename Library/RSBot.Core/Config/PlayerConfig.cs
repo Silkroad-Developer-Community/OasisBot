@@ -20,8 +20,7 @@ public static class PlayerConfig
     /// </summary>
     public static string GetConfigPath(string charName)
     {
-        var directory = ProfileManager.GetProfileDirectory(ProfileManager.SelectedProfile);
-        return Path.Combine(directory, $"{Game.JoinedServer}_{charName}.json");
+        return ProfileManager.GetCharacterConfigFile(ProfileManager.SelectedProfile, charName);
     }
 
     /// <summary>
@@ -53,6 +52,7 @@ public static class PlayerConfig
     public class PlayerConfigProfile
     {
         public ProtectionConfig Protection { get; set; } = new();
+        public LevelingConfig Leveling { get; set; } = new();
         public TrainingConfig Training { get; set; } = new();
         public TradeConfig Trade { get; set; } = new();
         public SkillConfig Skills { get; set; } = new();

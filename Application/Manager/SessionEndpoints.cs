@@ -1,0 +1,153 @@
+using System;
+using System.Linq;
+using System.Net;
+using System.Text.Json;
+using System.Threading.Tasks;
+
+namespace RSBot.Manager;
+
+internal static class SessionEndpoints
+{
+    public static void Map(ManagerRouter<SessionManager> router)
+    {
+        router.MapPost("/v1/scripts/execute", async context =>
+        {
+            var request = context.ReadJson<PythonExecutionRequest>();
+            if (request == null)
+                return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "A target and Python source are required.");
+
+            var result = await context
+                .Services.ExecutePythonAsync(request.Target, request.Source, request.Args)
+                .ConfigureAwait(false);
+            return ManagerApiResponses.Json(HttpStatusCode.OK, result);
+        });
+
+        router.MapGet("/v1/sessions", async context =>
+            ManagerApiResponses.Json(
+                HttpStatusCode.OK,
+                await context.Services.ListWithStateAsync().ConfigureAwait(false)
+            )
+        );
+
+        router.MapPost("/v1/sessions", async context =>
+        {
+            var request = context.ReadJson<CreateSessionRequest>();
+            if (request == null || string.IsNullOrWhiteSpace(request.Profile))
+                return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "A profile is required.");
+
+            request.Profile = ManagerProfileStore.ResolveExistingProfile(request.Profile);
+            ManagerProfileStore.EnsureProfileClientPath(request.Profile);
+            var session = await context.Services.CreateAsync(request).ConfigureAwait(false);
+            return ManagerApiResponses.Json(HttpStatusCode.Created, session);
+        });
+
+        router.MapGet("/v1/profiles/{profile}/state", async context =>
+        {
+            var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            var session = context
+                .Services.List()
+                .FirstOrDefault(item =>
+                    item.Running && item.Profile.Equals(profile, StringComparison.OrdinalIgnoreCase)
+                );
+            var response = new ProfileStateResponse
+            {
+                Profile = profile,
+                SessionRunning = session != null,
+                ClientVolume = ManagerProfileStore.GetClientVolume(profile),
+            };
+            if (session == null)
+                return ManagerApiResponses.Json(HttpStatusCode.OK, response);
+
+            try
+            {
+                var workerResponse = await context
+                    .Services.SendAsync(session.Id, "session-state")
+                    .ConfigureAwait(false);
+                if (workerResponse.Success && workerResponse.Data.HasValue)
+                {
+                    var workerState = workerResponse.Data.Value.Deserialize<WorkerRuntimeState>(
+                        ManagerProtocol.JsonOptions
+                    );
+                    if (workerState != null)
+                    {
+                        response.ClientRunning = workerState.ClientRunning;
+                        response.Clientless = workerState.Clientless;
+                        response.ClientVisible = workerState.ClientVisible;
+                        response.GameReady = workerState.GameReady;
+                        response.PlayerConnected = workerState.PlayerConnected;
+                        response.BotRunning = workerState.BotRunning;
+                        response.Character = workerState.Character;
+                        response.CharacterModel = workerState.CharacterModel;
+                        response.CharacterLevel = workerState.CharacterLevel;
+                        response.CharacterRace = workerState.CharacterRace;
+                        response.CharacterUniqueId = workerState.CharacterUniqueId;
+                        response.CharacterPortrait = workerState.CharacterPortrait;
+                    }
+                }
+                else
+                {
+                    response.Error = workerResponse.Error;
+                }
+            }
+            catch (Exception exception)
+            {
+                response.Error = exception.Message;
+            }
+
+            return ManagerApiResponses.Json(HttpStatusCode.OK, response);
+        });
+
+        router.MapGet("/v1/profiles/{profile}/character-portrait/{portrait}", context =>
+        {
+            var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            var portrait = context.RouteValue("portrait");
+            var bytes = SkillIconService.GetCharacterPortraitPng(profile, portrait);
+            if (bytes == null || bytes.Length == 0)
+                return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Character portrait is unavailable.");
+
+            return ManagerApiResponses.Bytes(bytes, "image/png");
+        });
+
+        router.MapPost("/v1/sessions/{id}/actions/{action}", async context =>
+        {
+            var id = context.RouteValue("id");
+            var action = context.RouteValue("action");
+            if (action.Equals("stop-worker", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!await context.Services.RemoveAsync(id).ConfigureAwait(false))
+                    return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Session was not found.");
+
+                ManagerLog.Info($"Stopped worker session '{id}'.");
+                return ManagerApiResponses.Json(HttpStatusCode.OK, new { stopped = true });
+            }
+
+            var command = action.ToLowerInvariant() switch
+            {
+                "launch-client" => "launch-client",
+                "launch-clientless" => "launch-clientless",
+                "show" => "show",
+                "hide" => "hide",
+                "go-clientless" => "go-clientless",
+                "attach-client" => "attach-client",
+                "start-bot" => "start-bot",
+                "stop-bot" => "stop-bot",
+                "disconnect" => "disconnect",
+                _ => null,
+            };
+            if (command == null)
+                return ManagerApiResponses.Error(HttpStatusCode.BadRequest, $"Unknown session action '{action}'.");
+
+            var response = await context.Services.SendAsync(id, command).ConfigureAwait(false);
+            return ManagerApiResponses.Worker(response, HttpStatusCode.Accepted);
+        });
+
+        router.MapDelete("/v1/sessions/{id}", async context =>
+        {
+            var id = context.RouteValue("id");
+            if (!await context.Services.RemoveAsync(id).ConfigureAwait(false))
+                return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Session was not found.");
+
+            return ManagerApiResponses.Json(HttpStatusCode.OK, new { stopped = true });
+        });
+    }
+}

@@ -1,19 +1,15 @@
 using System;
 using System.Linq;
-using System.Threading;
 using RSBot.Core;
-using RSBot.Core.Client.ReferenceObjects;
 using RSBot.Core.Components;
 using RSBot.Core.Event;
 using RSBot.Core.Objects;
 using RSBot.Core.Objects.Skill;
-using RSBot.Skills.Components;
 
 namespace RSBot.Skills
 {
     public class SkillsManager
     {
-        private bool _isUpdatingMastery = false;
         private const int _numMonsterTypes = 10;
 
         public SkillsManager()
@@ -29,7 +25,6 @@ namespace RSBot.Skills
             EventManager.SubscribeEvent("OnWithdrawSkill", new Action<SkillInfo, SkillInfo>(OnWithdrawSkill));
 
             EventManager.SubscribeEvent("OnResurrectionRequest", OnResurrectionRequest);
-            EventManager.SubscribeEvent("OnExpSpUpdate", OnSpUpdated);
         }
 
         #region Events
@@ -38,33 +33,35 @@ namespace RSBot.Skills
         /// </summary>
         private void OnLoadCharacter()
         {
+            ReloadFromConfig();
+        }
+
+        public static void ReloadFromConfig()
+        {
             ApplyAttackSkills();
             ApplyBuffSkills();
 
-            if (PlayerConfig.Profile.Skills.ResurrectionSkillId != 0)
-                SkillManager.ResurrectionSkill = Game.Player.Skills.GetSkillInfoById(
-                    PlayerConfig.Profile.Skills.ResurrectionSkillId
-                );
-
-            if (PlayerConfig.Profile.Skills.ImbueSkillId != 0)
-                SkillManager.ImbueSkill = Game.Player.Skills.GetSkillInfoById(PlayerConfig.Profile.Skills.ImbueSkillId);
-
-            if (PlayerConfig.Profile.Skills.TeleportSkillId != 0)
-                SkillManager.TeleportSkill = Game.Player.Skills.GetSkillInfoById(
-                    PlayerConfig.Profile.Skills.TeleportSkillId
-                );
+            var skills = PlayerConfig.Profile.Skills;
+            SkillManager.ResurrectionSkill =
+                skills.ResurrectionSkillId != 0
+                    ? Game.Player.Skills.GetSkillInfoById(skills.ResurrectionSkillId)
+                    : null;
+            SkillManager.ImbueSkill =
+                skills.ImbueSkillId != 0 ? Game.Player.Skills.GetSkillInfoById(skills.ImbueSkillId) : null;
+            SkillManager.TeleportSkill =
+                skills.TeleportSkillId != 0 ? Game.Player.Skills.GetSkillInfoById(skills.TeleportSkillId) : null;
         }
 
         private void OnSkillUpgraded(SkillInfo oldSkill, SkillInfo newSkill)
         {
-            Log.NotifyLang("SkillUpgraded", newSkill);
+            Log.Notify($"The skill [{newSkill}] has been upgraded!");
 
             CheckSkillWithdrawnOrUpgraded(oldSkill, newSkill);
         }
 
         private void OnWithdrawSkill(SkillInfo oldSkill, SkillInfo newSkill)
         {
-            Log.NotifyLang("SkillWithdrawn", oldSkill);
+            Log.Notify($"The skill [{oldSkill}] was withdrawn.");
 
             CheckSkillWithdrawnOrUpgraded(oldSkill, newSkill);
         }
@@ -75,50 +72,7 @@ namespace RSBot.Skills
                 Game.AcceptanceRequest.Accept();
         }
 
-        /// <summary>
-        ///     Will be triggered if EXP/SP were gained. Increases the selected mastery level (if available)
-        /// </summary>
-        private void OnSpUpdated()
-        {
-            var gap = PlayerConfig.Profile.Skills.MasteryGap;
-            var selectedMasteryName = PlayerConfig.Profile.Skills.SelectedMastery;
-            var mastery = Game.Player.Skills.Masteries.FirstOrDefault(m => m.Record.NameCode == selectedMasteryName);
-            var checkLearnMastery = PlayerConfig.Profile.Skills.AutoLearnMastery;
-            var checkLearnMasteryBotStopped = PlayerConfig.Profile.Skills.LearnMasteryWhenBotStopped;
-            if (selectedMasteryName == null || !checkLearnMastery)
-                return;
-            if (!checkLearnMasteryBotStopped && !Kernel.Bot.Running)
-                return;
-            if (mastery == null || mastery.Level + gap == Game.Player.Level)
-                return;
-            UpdateMastery(mastery.Level, mastery.Record, gap);
-        }
         #endregion
-
-        public void UpdateMastery(byte level, RefSkillMastery record, decimal gap = 0)
-        {
-            if (_isUpdatingMastery)
-                return;
-            while (level + gap < Game.Player.Level)
-            {
-                _isUpdatingMastery = true;
-                var nextMasteryLevel = Game.ReferenceManager.GetRefLevel((byte)(level + 1));
-
-                if (nextMasteryLevel.Exp_M > Game.Player.SkillPoints)
-                {
-                    Log.Debug(
-                        $"Auto. upping mastery cancelled due to insufficient skill points. Required: {nextMasteryLevel.Exp_M}"
-                    );
-
-                    break;
-                }
-                Log.Notify($"Auto. train mastery [{record.Name} to lv. {nextMasteryLevel}");
-                LearnMasteryHandler.LearnMastery(record.ID);
-                level += 1;
-                Thread.Sleep(500);
-            }
-            _isUpdatingMastery = false;
-        }
 
         /// <summary>
         ///     Applies the attack skills.
@@ -309,12 +263,6 @@ namespace RSBot.Skills
         {
             SkillManager.ResurrectionSkill = skill;
             PlayerConfig.Profile.Skills.ResurrectionSkillId = skill == null ? 0 : skill.Id;
-            PlayerConfig.Save();
-        }
-
-        public static void SetMasteryToLearn(string mastery)
-        {
-            PlayerConfig.Profile.Skills.SelectedMastery = mastery;
             PlayerConfig.Save();
         }
 

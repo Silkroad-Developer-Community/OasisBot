@@ -26,7 +26,7 @@ internal class GoldPerHour : IStatisticCalculator
     public string Name => "GoldPerHour";
 
     /// <inheritdoc />
-    public string Label => LanguageManager.GetLang("Calculators.GoldPerHour.Label");
+    public string Label => "Gold / hour";
 
     /// <inheritdoc />
     public StatisticsGroup Group => StatisticsGroup.Loot;

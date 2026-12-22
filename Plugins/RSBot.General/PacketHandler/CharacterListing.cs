@@ -40,7 +40,7 @@ internal class CharacterListing : IPacketHandler
         if (result != 1)
             return;
 
-        Log.StatusLang("WaitingUserForSelectCharacter");
+        Log.Status("Waiting for the user to select a character...");
 
         var charCount = packet.ReadByte();
 
@@ -108,7 +108,7 @@ internal class CharacterListing : IPacketHandler
             if (!characterDeletionFlag)
                 lobbyCharacters[i] = (level, name);
 
-            Log.NotifyLang("PlayerDetected", name, level);
+            Log.Notify($"Player detected: {name} (lv. {level})");
         }
 
         var username = GlobalConfig.Profile.Bot.AutoLoginAccountUsername;
@@ -138,17 +138,17 @@ internal class CharacterListing : IPacketHandler
                 return;
             }
 
-            if (GlobalConfig.Profile.Bot.CharacterAutoSelectFirst)
+            if (GlobalConfig.Profile.Bot.CharacterAutoSelect && GlobalConfig.Profile.Bot.CharacterAutoSelectFirst)
             {
                 selectedAccount.SelectedCharacter = lobbyCharacters.FirstOrDefault().name;
             }
-            else if (GlobalConfig.Profile.Bot.CharacterAutoSelectHigher)
+            else if (GlobalConfig.Profile.Bot.CharacterAutoSelect && GlobalConfig.Profile.Bot.CharacterAutoSelectHigher)
             {
                 selectedAccount.SelectedCharacter = lobbyCharacters.MaxBy(p => p.level).name;
             }
             else
             {
-                Log.StatusLang("SelectYourCharacterManually");
+                Log.Status("Select your character manually only for this time.");
                 return;
             }
         }

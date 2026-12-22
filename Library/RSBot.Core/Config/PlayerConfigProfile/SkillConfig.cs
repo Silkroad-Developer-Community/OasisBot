@@ -42,11 +42,6 @@ namespace RSBot.Core.PlayerConfigProfile
         public ushort? ResDelaySeconds { get; set; } = DefaultResDelaySeconds;
         public ushort? ResRadius { get; set; } = DefaultResRadius;
 
-        public bool AutoLearnMastery { get; set; } = false;
-        public bool LearnMasteryWhenBotStopped { get; set; } = false;
-        public int MasteryGap { get; set; } = 0;
-        public string SelectedMastery { get; set; } = string.Empty;
-
         public bool ShowAttacks { get; set; } = true;
         public bool ShowBuffs { get; set; } = true;
         public bool HideLowerLevelSkills { get; set; } = false;

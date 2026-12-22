@@ -10,7 +10,7 @@ internal class BottingTime : IStatisticCalculator
 
     public string Name => "BottingTime";
 
-    public string Label => LanguageManager.GetLang("Calculators.TimeBotting.Label");
+    public string Label => "Botting time";
 
     public StatisticsGroup Group => StatisticsGroup.Bot;
 

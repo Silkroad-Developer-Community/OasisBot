@@ -26,7 +26,7 @@ public static class SkillManager
     /// <summary>
     ///     Basic skills
     /// </summary>
-    private static IEnumerable<uint> _baseSkills;
+    private static HashSet<uint> _baseSkills = new();
 
     /// <summary>
     ///     Gets or sets the skills organized by their mob priority.

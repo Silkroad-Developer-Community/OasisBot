@@ -26,7 +26,7 @@ internal class Experience : IStatisticCalculator
     public string Name => "EXPGained";
 
     /// <inheritdoc />
-    public string Label => LanguageManager.GetLang("Calculators.Experience.Label");
+    public string Label => "Experience gained";
 
     /// <inheritdoc />
     public StatisticsGroup Group => StatisticsGroup.Player;

@@ -35,7 +35,7 @@ public class LevelUpHandler : AbstractTownHandler
         if (PlayerInTownScriptRegion())
             return;
 
-        Log.NotifyLang("ReturnToTownLevelUpAchieved");
+        Log.Notify("Returning to town: Level up achieved.");
 
         Game.Player.UseReturnScroll();
     }

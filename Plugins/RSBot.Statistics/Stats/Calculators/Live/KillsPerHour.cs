@@ -31,7 +31,7 @@ internal class KillsPerHour : IStatisticCalculator
     public string Name => "KillsPerHour";
 
     /// <inheritdoc />
-    public string Label => LanguageManager.GetLang("Calculators.KillsPerHour.Label");
+    public string Label => "Kills / hour";
 
     /// <inheritdoc />
     public StatisticsGroup Group => StatisticsGroup.Enemy;

@@ -27,7 +27,7 @@ internal class PartySubscriber
         if (!Game.Party.HasPendingRequest)
             return false;
 
-        Log.NotifyLang("PartyPlayerInvite", Game.AcceptanceRequest.Player.Name);
+        Log.Notify($"The player [{Game.AcceptanceRequest.Player.Name}] has invited you to a party.");
 
         //Check if we are near the training place
         if (

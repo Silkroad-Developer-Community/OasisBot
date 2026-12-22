@@ -3,14 +3,9 @@
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <Copyright>Copyright © 2023-2026 RSBot Team; 2026 Silkroad Developer Community</Copyright>
     <PlatformTarget>x86</PlatformTarget>
   </PropertyGroup>
-
-  <ItemGroup>
-    <Compile Remove="Geometry\**" />
-    <EmbeddedResource Remove="Geometry\**" />
-    <None Remove="Geometry\**" />
-  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\RSBot.FileSystem\RSBot.FileSystem.csproj" />

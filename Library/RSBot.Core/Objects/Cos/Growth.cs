@@ -53,7 +53,7 @@ public class Growth : Cos
         packet.ReadByte(); // inventorySlot
 
         if (string.IsNullOrWhiteSpace(Name))
-            Name = LanguageManager.GetLangBySpecificKey("RSBot", "LabelPetName");
+            Name = "< No Name >";
     }
 
     /// <summary>
@@ -69,6 +69,11 @@ public class Growth : Cos
         item.UseFor(UniqueId);
 
         return true;
+    }
+
+    public override bool SetAttackMode(bool aggressive, out string error)
+    {
+        return SendPetOption(1, aggressive ? 1u : 0u, out error);
     }
 
     public override bool Terminate()

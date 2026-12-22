@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -9,6 +9,7 @@ using RSBot.Core.Objects;
 using RSBot.Core.Objects.Cos;
 using RSBot.Core.Objects.Inventory;
 using RSBot.Core.Objects.Spawn;
+using RSBot.Core.PlayerConfigProfile;
 using static RSBot.Core.Game;
 
 namespace RSBot.Core.Components;
@@ -722,6 +723,321 @@ public static class ShoppingManager
         entity.TrySelect();
     }
 
+    public const double MapNpcInteractRange = 30.0;
+
+    private static bool TryGetNearestNpc(string npcCodeName, out SpawnedNpcNpc npc, out string error)
+    {
+        npc = null;
+        error = null;
+
+        if (!Game.Ready || Game.Player == null)
+        {
+            error = "The session is not connected to a character.";
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(npcCodeName))
+        {
+            error = "An NPC code is required.";
+            return false;
+        }
+
+        var normalizedCode = npcCodeName.Trim();
+        if (
+            !SpawnManager.TryGetEntities<SpawnedNpcNpc>(
+                candidate =>
+                    candidate?.Record != null
+                    && string.Equals(candidate.Record.CodeName, normalizedCode, StringComparison.OrdinalIgnoreCase),
+                out var candidates
+            )
+        )
+        {
+            error = $"NPC '{normalizedCode}' is not spawned near the player.";
+            return false;
+        }
+
+        npc = candidates
+            .Where(candidate => candidate != null)
+            .OrderBy(candidate => candidate.DistanceToPlayer)
+            .FirstOrDefault();
+        if (npc == null)
+        {
+            error = $"NPC '{normalizedCode}' is not spawned near the player.";
+            return false;
+        }
+
+        if (npc.DistanceToPlayer > MapNpcInteractRange)
+        {
+            error = $"NPC '{normalizedCode}' is out of range.";
+            npc = null;
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool TrySelectNpc(SpawnedNpcNpc npc, out string error)
+    {
+        error = null;
+        if (npc == null)
+        {
+            error = "No NPC was selected.";
+            return false;
+        }
+
+        if (Game.SelectedEntity?.UniqueId == npc.UniqueId)
+            return true;
+
+        var selected = npc.TrySelect();
+        if (!selected)
+        {
+            for (var attempt = 0; attempt < 10 && Game.SelectedEntity?.UniqueId != npc.UniqueId; attempt++)
+                Thread.Sleep(25);
+        }
+
+        if (Game.SelectedEntity?.UniqueId == npc.UniqueId)
+            return true;
+
+        error = $"NPC '{npc.Record?.CodeName}' could not be selected (out of range?).";
+        return false;
+    }
+
+    public static bool TryOpenNpcService(string npcCodeName, string service, out string error)
+    {
+        error = null;
+        service = (service ?? string.Empty).Trim().ToLowerInvariant();
+
+        if (!TryGetNearestNpc(npcCodeName, out var npc, out error))
+            return false;
+        if (!TrySelectNpc(npc, out error))
+            return false;
+
+        switch (service)
+        {
+            case "shop":
+                if (Game.ReferenceManager.GetRefShopGroup(npc.Record.CodeName) == null)
+                {
+                    error = $"NPC '{npc.Record.CodeName}' does not have a shop.";
+                    return false;
+                }
+                return true;
+
+            case "storage":
+                if (Game.Player.Storage == null)
+                    OpenStorage(npc.UniqueId);
+                if (Game.Player.Storage == null)
+                {
+                    error = "The storage could not be opened.";
+                    return false;
+                }
+                return true;
+
+            case "guild-storage":
+                if (Game.Player.GuildStorage == null)
+                    OpenGuildStorage(npc.UniqueId);
+                if (Game.Player.GuildStorage == null)
+                {
+                    error = "The guild storage could not be opened.";
+                    return false;
+                }
+                return true;
+
+            default:
+                error = $"Unknown NPC service '{service}'.";
+                return false;
+        }
+    }
+
+    public static bool TryPurchaseItem(string npcCodeName, byte tab, byte slot, ushort amount, out string error)
+    {
+        error = null;
+        if (amount == 0)
+        {
+            error = "The purchase amount must be greater than zero.";
+            return false;
+        }
+
+        if (!TryGetNearestNpc(npcCodeName, out var npc, out error))
+            return false;
+        if (!TrySelectNpc(npc, out error))
+            return false;
+
+        var packet = new Packet(0x7034);
+        packet.WriteByte(InventoryOperation.SP_BUY_ITEM);
+        packet.WriteByte(tab);
+        packet.WriteByte(slot);
+        packet.WriteUShort(amount);
+        packet.WriteUInt(npc.UniqueId);
+
+        var awaitResult = new AwaitCallback(
+            response =>
+            {
+                var result = response.ReadByte();
+                if (result != 0x01)
+                    return AwaitCallbackResult.Fail;
+
+                var operation = (InventoryOperation)response.ReadByte();
+                return operation == InventoryOperation.SP_BUY_ITEM
+                    ? AwaitCallbackResult.Success
+                    : AwaitCallbackResult.ConditionFailed;
+            },
+            0xB034
+        );
+        PacketManager.SendPacket(packet, PacketDestination.Server, awaitResult);
+        awaitResult.AwaitResponse(1500);
+
+        if (awaitResult.IsCompleted)
+            return true;
+
+        error = "The server did not accept the purchase.";
+        return false;
+    }
+
+    public static bool TryTransferStorageItem(
+        string npcCodeName,
+        bool withdraw,
+        int sourceSlot,
+        int destinationSlot,
+        out string error
+    )
+    {
+        error = null;
+        if (sourceSlot < 0 || sourceSlot > byte.MaxValue)
+        {
+            error = "A valid source slot is required.";
+            return false;
+        }
+
+        if (!TryGetNearestNpc(npcCodeName, out var npc, out error))
+            return false;
+        if (!TrySelectNpc(npc, out error))
+            return false;
+
+        var isWarehouse = npc.Record.CodeName.IndexOf("WAREHOUSE", StringComparison.OrdinalIgnoreCase) >= 0;
+        InventoryItemCollection storage;
+        if (isWarehouse)
+        {
+            if (Game.Player.Storage == null)
+                OpenStorage(npc.UniqueId);
+            storage = Game.Player.Storage;
+        }
+        else
+        {
+            if (Game.Player.GuildStorage == null)
+                OpenGuildStorage(npc.UniqueId);
+            storage = Game.Player.GuildStorage;
+        }
+
+        if (storage == null)
+        {
+            error = isWarehouse ? "The storage could not be opened." : "The guild storage could not be opened.";
+            return false;
+        }
+
+        if (withdraw)
+        {
+            var sourceItem = storage.GetItemAt((byte)sourceSlot);
+            if (sourceItem == null)
+            {
+                error = $"No item was found in storage slot {sourceSlot}.";
+                return false;
+            }
+
+            if (destinationSlot < 0)
+            {
+                if (Game.Player.Inventory.Full)
+                {
+                    error = "The inventory is full.";
+                    return false;
+                }
+                destinationSlot = Game.Player.Inventory.GetFreeSlot();
+            }
+
+            if (
+                destinationSlot < CharacterInventory.NORMAL_PART_MIN_SLOT
+                || destinationSlot > byte.MaxValue
+                || Game.Player.Inventory.GetItemAt((byte)destinationSlot) != null
+            )
+            {
+                error = "A valid free inventory slot is required.";
+                return false;
+            }
+        }
+        else
+        {
+            if (sourceSlot < CharacterInventory.NORMAL_PART_MIN_SLOT)
+            {
+                error = "A valid inventory slot is required.";
+                return false;
+            }
+
+            var sourceItem = Game.Player.Inventory.GetItemAt((byte)sourceSlot);
+            if (sourceItem == null)
+            {
+                error = $"No item was found in inventory slot {sourceSlot}.";
+                return false;
+            }
+
+            if (destinationSlot < 0)
+            {
+                destinationSlot = storage.GetFreeSlot();
+                if (destinationSlot == 0xFF)
+                {
+                    error = "The storage is full.";
+                    return false;
+                }
+            }
+
+            if (
+                destinationSlot < 0
+                || destinationSlot > byte.MaxValue
+                || storage.GetItemAt((byte)destinationSlot) != null
+            )
+            {
+                error = "A valid free storage slot is required.";
+                return false;
+            }
+        }
+
+        var operation = isWarehouse ? (withdraw ? (byte)0x03 : (byte)0x02) : (withdraw ? (byte)0x1F : (byte)0x1E);
+        var expectedOperation = (InventoryOperation)operation;
+        var packet = new Packet(0x7034);
+        packet.WriteByte(operation);
+        packet.WriteByte((byte)sourceSlot);
+        packet.WriteByte((byte)destinationSlot);
+        packet.WriteUInt(npc.UniqueId);
+
+        var awaitResult = new AwaitCallback(
+            response =>
+            {
+                var result = response.ReadByte();
+                if (result != 0x01)
+                    return AwaitCallbackResult.Fail;
+
+                var responseOperation = (InventoryOperation)response.ReadByte();
+                if (responseOperation != expectedOperation)
+                    return AwaitCallbackResult.ConditionFailed;
+
+                var responseSourceSlot = response.ReadByte();
+                var responseDestinationSlot = response.ReadByte();
+                return responseSourceSlot == (byte)sourceSlot && responseDestinationSlot == (byte)destinationSlot
+                    ? AwaitCallbackResult.Success
+                    : AwaitCallbackResult.ConditionFailed;
+            },
+            0xB034
+        );
+        PacketManager.SendPacket(packet, PacketDestination.Server, awaitResult);
+        awaitResult.AwaitResponse(1500);
+
+        if (awaitResult.IsCompleted)
+            return true;
+
+        error = withdraw
+            ? "The server did not accept withdrawing the item."
+            : "The server did not accept storing the item.";
+        return false;
+    }
+
     /// <summary>
     ///     Stores an item.
     /// </summary>
@@ -751,20 +1067,93 @@ public static class ShoppingManager
 
     public static void LoadFilters()
     {
-        var configSell = PlayerConfig.Profile.Shopping.SellList;
-        var configStore = PlayerConfig.Profile.Shopping.StoreList;
+        SellFilter ??= new List<string>();
+        StoreFilter ??= new List<string>();
+        SellFilter.Clear();
+        StoreFilter.Clear();
 
-        foreach (var item in configSell)
-            SellFilter.Add(item);
+        var config = PlayerConfig.Profile.Shopping;
+        if (config == null)
+            return;
 
-        foreach (var item in configStore)
-            StoreFilter.Add(item);
+        foreach (var item in config.SellList ?? Enumerable.Empty<string>())
+        {
+            if (!string.IsNullOrWhiteSpace(item) && !SellFilter.Contains(item))
+                SellFilter.Add(item);
+        }
+
+        foreach (var item in config.StoreList ?? Enumerable.Empty<string>())
+        {
+            if (!string.IsNullOrWhiteSpace(item) && !StoreFilter.Contains(item))
+                StoreFilter.Add(item);
+        }
     }
 
     public static void SaveFilters()
     {
-        PlayerConfig.Profile.Shopping.SellList = SellFilter;
-        PlayerConfig.Profile.Shopping.StoreList = StoreFilter;
+        if (PlayerConfig.Profile.Shopping == null)
+            return;
+
+        PlayerConfig.Profile.Shopping.SellList = SellFilter?.ToList() ?? new List<string>();
+        PlayerConfig.Profile.Shopping.StoreList = StoreFilter?.ToList() ?? new List<string>();
+    }
+
+    public static void LoadShoppingList()
+    {
+        ShoppingList ??= new Dictionary<RefShopGood, int>();
+        ShoppingList.Clear();
+        if (Game.ReferenceManager == null)
+            return;
+
+        foreach (var group in GetShoppingGroupLists())
+        {
+            foreach (var item in group)
+            {
+                if (item == null || string.IsNullOrWhiteSpace(item.CodeName) || item.Amount <= 0)
+                    continue;
+
+                var codeName = item.CodeName.Trim();
+                if (ShoppingList.Keys.Any(existing => existing.RefPackageItemCodeName == codeName))
+                    continue;
+
+                var good = Game.ReferenceManager.GetRefShopGood(codeName);
+                if (good == null)
+                    continue;
+
+                ShoppingList[good] = item.Amount;
+            }
+        }
+    }
+
+    public static List<ShoppingGroupEntry>[] GetShoppingGroupLists()
+    {
+        var shopping = PlayerConfig.Profile.Shopping;
+        if (shopping == null)
+            return Array.Empty<List<ShoppingGroupEntry>>();
+
+        return new[]
+        {
+            shopping.PotionGroup ?? new List<ShoppingGroupEntry>(),
+            shopping.StableGroup ?? new List<ShoppingGroupEntry>(),
+            shopping.ProtectorGroup ?? new List<ShoppingGroupEntry>(),
+            shopping.WeaponGroup ?? new List<ShoppingGroupEntry>(),
+            shopping.AccessoryGroup ?? new List<ShoppingGroupEntry>(),
+            shopping.OtherGroup ?? new List<ShoppingGroupEntry>(),
+        };
+    }
+
+    public static void RefreshFromConfig()
+    {
+        var shopping = PlayerConfig.Profile.Shopping;
+        if (shopping == null)
+            return;
+
+        Enabled = shopping.Enabled;
+        RepairGear = shopping.RepairGear;
+        SellPetItems = shopping.SellPetItems;
+        StorePetItems = shopping.StorePetItems;
+        LoadFilters();
+        LoadShoppingList();
     }
 
     /// <summary>

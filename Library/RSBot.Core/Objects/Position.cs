@@ -46,7 +46,7 @@ public struct Position
     ///     The x coordinate.
     /// </value>
     public float X =>
-        XOffset == 0 ? 0
+        Region.Id == 0 ? 0
         : Region.IsDungeon ? XOffset / 10
         : (Region.X - 135) * 192 + XOffset / 10;
 
@@ -57,7 +57,7 @@ public struct Position
     ///     The y coordinate.
     /// </value>
     public float Y =>
-        YOffset == 0 ? 0
+        Region.Id == 0 ? 0
         : Region.IsDungeon ? YOffset / 10
         : (Region.Y - 92) * 192 + YOffset / 10;
 

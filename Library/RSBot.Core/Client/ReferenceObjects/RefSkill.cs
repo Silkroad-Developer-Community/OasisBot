@@ -75,17 +75,15 @@ public class RefSkill : IReference<uint>
     public byte ReqCommon_MasteryLevel1;
 
     public byte ReqCommon_MasteryLevel2;
-
-    //public short ReqCommon_Str;
-    //public short ReqCommon_Int;
-
-    //public int ReqLearn_Skill1;
-    //public int ReqLearn_Skill2;
-    //public int ReqLearn_Skill3;
-    //public byte ReqLearn_SkillLevel1;
-    //public byte ReqLearn_SkillLevel2;
-    //public byte ReqLearn_SkillLevel3;
-    //public int ReqLearn_SP;
+    public short ReqCommon_Str;
+    public short ReqCommon_Int;
+    public int ReqLearn_Skill1;
+    public int ReqLearn_Skill2;
+    public int ReqLearn_Skill3;
+    public byte ReqLearn_SkillLevel1;
+    public byte ReqLearn_SkillLevel2;
+    public byte ReqLearn_SkillLevel3;
+    public int ReqLearn_SP;
 
     public byte ReqLearn_Race;
 
@@ -100,10 +98,10 @@ public class RefSkill : IReference<uint>
     //public short Consume_HPRatio;
     //public short Consume_MPRatio;
     //public byte Consume_HWAN;
-    //public byte UI_SkillTab;
-    //public byte UI_SkillPage;
-    //public byte UI_SkillColumn;
-    //public byte UI_SkillRow;
+    public byte UI_SkillTab;
+    public byte UI_SkillPage;
+    public byte UI_SkillColumn;
+    public byte UI_SkillRow;
     public string UI_IconFile;
 
     public string UI_SkillName;
@@ -178,15 +176,15 @@ public class RefSkill : IReference<uint>
         parser.TryParse(36, out ReqCommon_MasteryLevel1);
         parser.TryParse(37, out ReqCommon_MasteryLevel2);
 
-        //parser.TryParseShort(38, out ReqCommon_Str);
-        //parser.TryParseShort(39, out ReqCommon_Int);
-        //ReqLearn_Skill1 = int.Parse(data[40]);
-        //ReqLearn_Skill2 = int.Parse(data[41]);
-        //ReqLearn_Skill3 = int.Parse(data[42]);
-        //ReqLearn_SkillLevel1 = byte.Parse(data[43]);
-        //ReqLearn_SkillLevel2 = byte.Parse(data[44]);
-        //ReqLearn_SkillLevel3 = byte.Parse(data[45]);
-        //parser.TryParseInt(46, out ReqLearn_SP);
+        parser.TryParse(38, out ReqCommon_Str);
+        parser.TryParse(39, out ReqCommon_Int);
+        parser.TryParse(40, out ReqLearn_Skill1);
+        parser.TryParse(41, out ReqLearn_Skill2);
+        parser.TryParse(42, out ReqLearn_Skill3);
+        parser.TryParse(43, out ReqLearn_SkillLevel1);
+        parser.TryParse(44, out ReqLearn_SkillLevel2);
+        parser.TryParse(45, out ReqLearn_SkillLevel3);
+        parser.TryParse(46, out ReqLearn_SP);
         parser.TryParse(47, out ReqLearn_Race);
         //Req_Restriction1 = byte.Parse(data[48]);
         //Req_Restriction2 = byte.Parse(data[49]);
@@ -199,10 +197,10 @@ public class RefSkill : IReference<uint>
         //Consume_MPRatio = short.Parse(data[55]);
         //Consume_HWAN = byte.Parse(data[56]);
 
-        //UI_SkillTab = byte.Parse(data[57]);
-        //UI_SkillPage = byte.Parse(data[58]);
-        //UI_SkillColumn = byte.Parse(data[59]);
-        //UI_SkillRow = byte.Parse(data[60]);
+        parser.TryParse(57, out UI_SkillTab);
+        parser.TryParse(58, out UI_SkillPage);
+        parser.TryParse(59, out UI_SkillColumn);
+        parser.TryParse(60, out UI_SkillRow);
 
         parser.TryParse(61, out UI_IconFile);
         parser.TryParse(62, out UI_SkillName);

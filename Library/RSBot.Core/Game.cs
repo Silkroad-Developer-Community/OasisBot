@@ -121,6 +121,11 @@ public class Game
     public static bool Started { get; set; }
 
     /// <summary>
+    ///     Gets or sets a value indicating whether automatic reconnect/login is suppressed after a manual disconnect.
+    /// </summary>
+    public static bool SuppressAutoLogin { get; set; }
+
+    /// <summary>
     ///     Gets a value indicating whether this <see cref="Game" /> is ready.
     /// </summary>
     /// <value>
@@ -138,6 +143,7 @@ public class Game
     /// </summary>
     public static void Start()
     {
+        SuppressAutoLogin = false;
         Started = false;
 
         if (Kernel.Bot.Running)
@@ -175,7 +181,7 @@ public class Game
     /// <returns></returns>
     public static bool InitializeArchiveFiles()
     {
-        var directory = GlobalConfig.Profile.SilkroadDirectory;
+        var directory = ProfileManager.GetClientInstallPath(ProfileManager.SelectedProfile);
         var pk2Key = GlobalConfig.Profile.Pk2Key;
 
         try
@@ -198,7 +204,7 @@ public class Game
     /// </summary>
     public static void Initialize()
     {
-        ClientType = GlobalConfig.Profile.Bot.ClientType;
+        ClientType = ProfileManager.GetClientType(ProfileManager.SelectedProfile);
         ReferenceManager = new ReferenceManager();
         Party = new Party();
 

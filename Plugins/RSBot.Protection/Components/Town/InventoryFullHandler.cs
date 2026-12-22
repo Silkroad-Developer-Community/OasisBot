@@ -37,7 +37,7 @@ public class InventoryFullHandler : AbstractTownHandler
         if (PlayerInTownScriptRegion())
             return;
 
-        Log.NotifyLang("ReturnToTownInventoryFull");
+        Log.Notify("Returning to town: Player inventory full.");
 
         Game.Player.UseReturnScroll();
     }

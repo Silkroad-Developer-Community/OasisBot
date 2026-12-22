@@ -111,7 +111,7 @@ internal class RouteBundle
         if (!File.Exists(filename))
             return null;
 
-        Log.NotifyLang("LoadingTownScript", filename);
+        Log.Notify($"Loading townscript [{filename}]...");
 
         return filename;
     }
@@ -336,10 +336,7 @@ internal class RouteBundle
     public string GetNextRouteFile()
     {
         var routeLists = TradeConfig.RouteScriptList;
-        if (
-            TradeConfig.SelectedRouteListIndex < 0
-            || TradeConfig.SelectedRouteListIndex >= routeLists.Count
-        )
+        if (TradeConfig.SelectedRouteListIndex < 0 || TradeConfig.SelectedRouteListIndex >= routeLists.Count)
             return null;
 
         var selectedRouteList = routeLists[TradeConfig.SelectedRouteListIndex];

@@ -64,8 +64,9 @@ namespace RSBot.Training
         {
             if (Kernel.Bot.Botbase.Area.Position.X == 0)
             {
-                Log.WarnLang("ConfigureTrainingAreaBeforeStartBot");
+                Log.Warn("Configure a training area before starting the bot.");
                 Kernel.Bot.Stop();
+                return;
             }
 
             //Already reloading when config saved via ConfigSubscriber

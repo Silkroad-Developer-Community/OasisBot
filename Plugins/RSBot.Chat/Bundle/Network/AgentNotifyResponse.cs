@@ -42,7 +42,7 @@ internal class AgentNotifyResponse : IPacketHandler
 
                 string realName = obj.GetRealName();
 
-                Log.Notify(LanguageManager.GetLang("UniqueAppeared", realName));
+                Log.Notify($"{realName} has appeared!");
 
                 // Play sound.
                 Game.Player.NotificationSounds.PlayUniqueAppeared(realName);
@@ -65,7 +65,7 @@ internal class AgentNotifyResponse : IPacketHandler
                     return;
                 }
 
-                Log.Notify(LanguageManager.GetLang("UniqueKilled", characterName, obj.GetRealName()));
+                Log.Notify($"{characterName} has killed the {obj.GetRealName()}!");
 
                 break;
         }

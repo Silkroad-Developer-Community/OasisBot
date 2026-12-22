@@ -15,7 +15,7 @@ internal class Kills : IStatisticCalculator
     public string Name => "Kills";
 
     /// <inheritdoc />
-    public string Label => LanguageManager.GetLang("Calculators.Kills.Label");
+    public string Label => "Kills";
 
     /// <inheritdoc />
     public StatisticsGroup Group => StatisticsGroup.Enemy;

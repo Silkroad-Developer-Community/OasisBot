@@ -17,6 +17,9 @@ namespace RSBot.General
             Accounts.Load();
 
             CLIManager.Register(new StartClientCommand());
+            CLIManager.Register(new StartClientlessCommand());
+            CLIManager.Register(new AttachClientCommand());
+            CLIManager.Register(new GoClientlessCommand());
             CLIManager.Register(new ShowClientCommand());
             CLIManager.Register(new HideClientCommand());
         }

@@ -47,6 +47,7 @@ public class RefMagicOpt : IReference
     public List<ushort> AvailableValues;
 
     public byte Level;
+    public uint Param1;
 
     #endregion Fields
 
@@ -62,6 +63,7 @@ public class RefMagicOpt : IReference
         parser.TryParse(1, out Id);
         parser.TryParse(2, out Group);
         parser.TryParse(4, out Level);
+        parser.TryParse(7, out Param1);
 
         //param1 = name of the attribute
         /*

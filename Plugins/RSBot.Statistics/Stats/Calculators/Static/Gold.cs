@@ -14,7 +14,7 @@ internal class Gold : IStatisticCalculator
     public string Name => "GoldGained";
 
     /// <inheritdoc />
-    public string Label => LanguageManager.GetLang("Calculators.Gold.Label");
+    public string Label => "Gold gained";
 
     /// <inheritdoc />
     public StatisticsGroup Group => StatisticsGroup.Loot;

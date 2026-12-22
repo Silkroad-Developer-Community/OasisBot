@@ -48,7 +48,7 @@ public class AmmunitionHandler : AbstractTownHandler
         if (PlayerInTownScriptRegion())
             return;
 
-        Log.WarnLang("ReturnToTownNoAmmo");
+        Log.Warn("Returning to town: No ammunition inside the inventory.");
         Game.Player.UseReturnScroll();
     }
 }

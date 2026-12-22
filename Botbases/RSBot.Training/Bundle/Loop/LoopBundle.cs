@@ -64,10 +64,11 @@ internal class LoopBundle : IBundle
         Config = new LoopConfig
         {
             WalkScript = PlayerConfig.Profile.Training.WalkbackFile,
-            UseSpeedDrug = PlayerConfig.Profile.Training.UseSpeedDrug,
             UseVehicle = PlayerConfig.Profile.Training.UseMount,
             CastBuffs = PlayerConfig.Profile.Skills.CastBuffsInTowns,
             UseReverse = PlayerConfig.Profile.Training.UseReverseScroll,
+            ReverseScrollMode = PlayerConfig.Profile.Training.ReverseScrollMode,
+            ReverseScrollTeleportId = PlayerConfig.Profile.Training.ReverseScrollTeleportId,
         };
     }
 
@@ -123,7 +124,7 @@ internal class LoopBundle : IBundle
             return;
         }
 
-        Log.NotifyLang("LoadingTownScript", filename);
+        Log.Notify($"Loading townscript [{filename}]...");
 
         TownscriptRunning = true;
 
@@ -135,20 +136,29 @@ internal class LoopBundle : IBundle
             var filter = new TypeIdFilter(3, 3, 3, 3);
             var item = Game.Player.Inventory.GetItem(filter);
             if (item != null)
+            {
                 /*
                     2 => go to last recall point
                     3 => go to last died position
-                    7 => select position on map
+                    7 => go to specified optional teleport point (RefOptionalTeleport ID)
 
                     error codes:
                         85: Cannot find the place where you selected as recall point.
                         86: Cannot find the place where you died.
                  */
-                if (item.UseTo(3))
+                var used = Config.ReverseScrollMode switch
+                {
+                    2 => item.UseTo(2),
+                    3 => item.UseTo(3),
+                    7 when Config.ReverseScrollTeleportId > 0 => item.UseTo(7, Config.ReverseScrollTeleportId),
+                    _ => false,
+                };
+                if (used)
                 {
                     TownscriptRunning = false;
                     return;
                 }
+            }
         }
 
         TownscriptRunning = false;
@@ -191,7 +201,7 @@ internal class LoopBundle : IBundle
             return;
 
         Invoke();
-        Log.NotifyLang("LoadingWalkScript", Config.WalkScript);
+        Log.Notify($"Loading walkscript [{Config.WalkScript}]...");
 
         ScriptManager.Load(Config.WalkScript);
         ScriptManager.RunScript(!startFromTown);

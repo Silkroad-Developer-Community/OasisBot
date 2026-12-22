@@ -1,4 +1,5 @@
-﻿using RSBot.Core.Event;
+﻿using RSBot.Core.Components;
+using RSBot.Core.Event;
 
 namespace RSBot.Core.Network.Handler.Agent.Logout;
 
@@ -27,6 +28,8 @@ internal class LogoutSuccessResponse : IPacketHandler
     public void Invoke(Packet packet)
     {
         Log.Notify("The player has left the game!");
+        Game.SuppressAutoLogin = true;
+        ClientlessManager.CancelPendingReconnect();
         Kernel.Proxy?.Shutdown(); //Forced disconnect because LogoutMode of 0x7005 is not yet supported.
         EventManager.FireEvent("OnLogout");
     }

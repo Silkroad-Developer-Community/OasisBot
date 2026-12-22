@@ -1,0 +1,27 @@
+#view-chat { max-width: none; }
+#chat-section { display: grid; gap: 14px; }
+#chat-section[hidden] { display: none; }
+#chat-section > p { margin: 0; }
+.chat-card { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); min-width: 0; }
+.chat-messages { display: flex; flex-direction: column; gap: 6px; height: min(60vh, 560px); min-height: 220px; overflow: auto; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
+.chat-empty { margin: auto; text-align: center; }
+.chat-message { display: grid; gap: 3px; padding: 7px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); max-width: 88%; align-self: flex-start; }
+.chat-message.outgoing { align-self: flex-end; border-color: var(--accent-border); background: var(--accent-bg); }
+.chat-message-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11px; }
+.chat-message-type { padding: 1px 6px; border-radius: 999px; background: var(--surface-3); color: var(--muted); font-weight: 700; text-transform: uppercase; font-size: 9px; letter-spacing: 0.04em; }
+.chat-message-sender { font-size: 12px; overflow-wrap: anywhere; }
+.chat-message-time { margin-left: auto; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chat-message-text { font-size: 13px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.chat-composer { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+.chat-composer label { min-width: 110px; }
+.chat-type-field { flex: 0 0 120px; }
+.chat-receiver-field { flex: 0 1 170px; }
+.chat-receiver-field[hidden] { display: none; }
+.chat-message-field { flex: 1 1 260px; min-width: 160px; }
+.chat-composer button { flex: 0 0 auto; }
+@media (max-width: 700px) {
+  .chat-composer { display: grid; grid-template-columns: 1fr; }
+  .chat-type-field, .chat-receiver-field, .chat-message-field { min-width: 0; }
+  .chat-composer button { width: 100%; }
+  .chat-message { max-width: 100%; }
+}

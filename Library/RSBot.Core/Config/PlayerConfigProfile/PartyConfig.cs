@@ -8,7 +8,7 @@ namespace RSBot.Core.PlayerConfigProfile
         public bool AllowInvitations { get; set; } = true;
         public bool AcceptAll { get; set; } = false;
         public bool AcceptFromListOnly { get; set; } = false;
-        public bool AcceptIfBotStopped { get; set; } = false;
+        public bool AcceptIfBotStopped { get; set; } = true;
         public bool AcceptOnlyAtTrainingPlace { get; set; } = false;
         public bool InviteAll { get; set; } = false;
         public bool InviteFromListOnly { get; set; } = false;

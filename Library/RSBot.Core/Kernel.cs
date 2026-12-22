@@ -50,11 +50,6 @@ public static class Kernel
     public static Bot Bot { get; set; }
 
     /// <summary>
-    ///     The application language
-    /// </summary>
-    public static string Language { get; set; }
-
-    /// <summary>
     ///     Launch mode set by command line arguments (launch-client, launch-clientless)
     /// </summary>
     public static string LaunchMode { get; set; }

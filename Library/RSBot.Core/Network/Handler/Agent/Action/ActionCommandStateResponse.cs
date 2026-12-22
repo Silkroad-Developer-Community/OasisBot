@@ -15,13 +15,11 @@ internal class ActionCommandStateResponse : IPacketHandler
         if (recurring == 0)
         {
             Game.Player.InAction = false;
-            Log.Debug("Player has exited in action!");
             EventManager.FireEvent("OnPlayerExitAction");
         }
         else
         {
             Game.Player.InAction = true;
-            Log.Debug("Player has entered in action!");
             EventManager.FireEvent("OnPlayerInAction");
         }
         /*

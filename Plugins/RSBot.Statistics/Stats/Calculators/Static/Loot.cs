@@ -14,7 +14,7 @@ internal class Loot : IStatisticCalculator
     public string Name => "ItemsPicked";
 
     /// <inheritdoc />
-    public string Label => LanguageManager.GetLang("Calculators.Loot.Label");
+    public string Label => "Items looted";
 
     /// <inheritdoc />
     public StatisticsGroup Group => StatisticsGroup.Loot;

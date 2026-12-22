@@ -24,15 +24,24 @@ public class LoopConfig
     /// <value>
     ///     <c>true</c> if [use speed drug]; otherwise, <c>false</c>.
     /// </value>
-    public bool UseSpeedDrug { get; set; }
+    public bool UseReverse { get; set; }
 
     /// <summary>
-    ///     Gets or sets a value indicating whether [use speed drug].
+    ///     Gets or sets the reverse return scroll destination mode (2 last return point,
+    ///     3 last death point, 7 specified optional teleport).
     /// </summary>
     /// <value>
-    ///     <c>true</c> if [use speed drug]; otherwise, <c>false</c>.
+    ///     The reverse return scroll destination mode.
     /// </value>
-    public bool UseReverse { get; set; }
+    public byte ReverseScrollMode { get; set; } = 3;
+
+    /// <summary>
+    ///     Gets or sets the optional teleport ID used by reverse return scroll mode 7.
+    /// </summary>
+    /// <value>
+    ///     The optional teleport ID.
+    /// </value>
+    public int ReverseScrollTeleportId { get; set; }
 
     /// <summary>
     ///     Gets or sets a value indicating whether [cast buffs].

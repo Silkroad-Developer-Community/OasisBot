@@ -33,7 +33,7 @@ internal class LootPerHour : IStatisticCalculator
     public string Name => "ItemsPerHour";
 
     /// <inheritdoc />
-    public string Label => LanguageManager.GetLang("Calculators.LootPerHour.Label");
+    public string Label => "Items / hour";
 
     /// <inheritdoc />
     public StatisticsGroup Group => StatisticsGroup.Loot;

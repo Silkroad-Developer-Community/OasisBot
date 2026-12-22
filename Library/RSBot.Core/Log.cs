@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using RSBot.Core.Components;
 using RSBot.Core.Event;
 
 namespace RSBot.Core;
@@ -40,16 +39,6 @@ public class Log
     }
 
     /// <summary>
-    ///     Appends the specified language key.
-    /// </summary>
-    /// <param name="obj">The message.</param>
-    /// <param name="level">The level.</param>
-    public static void NotifyLang(string key, params object[] args)
-    {
-        EventManager.FireEvent("OnAddLog", LanguageManager.GetLang(key, args), LogLevel.Notify);
-    }
-
-    /// <summary>
     ///     Append specified debug message
     /// </summary>
     /// <param name="obj">The message</param>
@@ -65,16 +54,6 @@ public class Log
     public static void Warn(object obj)
     {
         EventManager.FireEvent("OnAddLog", obj.ToString(), LogLevel.Warning);
-    }
-
-    /// <summary>
-    ///     Appends the specified language key.
-    /// </summary>
-    /// <param name="obj">The message.</param>
-    /// <param name="level">The level.</param>
-    public static void WarnLang(string key, params object[] args)
-    {
-        EventManager.FireEvent("OnAddLog", LanguageManager.GetLang(key, args), LogLevel.Warning);
     }
 
     /// <summary>
@@ -96,16 +75,6 @@ public class Log
     }
 
     /// <summary>
-    ///     Change status message on ui by language key.
-    /// </summary>
-    /// <param name="obj">The message.</param>
-    /// <param name="level">The level.</param>
-    public static void StatusLang(string key, params object[] args)
-    {
-        EventManager.FireEvent("OnChangeStatusText", LanguageManager.GetLang(key, args));
-    }
-
-    /// <summary>
     ///     Append specified fatal message
     /// </summary>
     /// <param name="obj">The message</param>
@@ -113,8 +82,9 @@ public class Log
     {
         Warn(obj.Message);
 
-        var filePath = Path.Combine(Kernel.BasePath, "User", "Logs", "Exceptions", $"{DateTime.Now:dd-MM-yyyy}.txt");
-        var directory = Path.GetDirectoryName(filePath);
+        var now = DateTime.Now;
+        var directory = Path.Combine(Kernel.BasePath, "User", "Logs", "Exceptions", now.ToString("yyyy-MM-dd"));
+        var filePath = Path.Combine(directory, $"exceptions-{Environment.ProcessId}.txt");
 
         if (!Directory.Exists(directory))
             Directory.CreateDirectory(directory);

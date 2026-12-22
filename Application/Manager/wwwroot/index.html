@@ -1,0 +1,1301 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>OasisBot Manager</title>
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="stylesheet" href="/assets/css/base.css" />
+    <link rel="stylesheet" href="/assets/css/layout.css" />
+    <link rel="stylesheet" href="/assets/css/components.css" />
+    <link rel="stylesheet" href="/assets/css/views/training.css" />
+    <link rel="stylesheet" href="/assets/css/views/skills.css" />
+    <link rel="stylesheet" href="/assets/css/views/leveling.css" />
+    <link rel="stylesheet" href="/assets/css/views/protection.css" />
+    <link rel="stylesheet" href="/assets/css/views/inventory.css" />
+    <link rel="stylesheet" href="/assets/css/views/items.css" />
+    <link rel="stylesheet" href="/assets/css/views/chat.css" />
+    <link rel="stylesheet" href="/assets/css/views/party.css" />
+    <link rel="stylesheet" href="/assets/css/views/map.css" />
+    <link rel="stylesheet" href="/assets/css/views/pets.css" />
+    <link rel="stylesheet" href="/assets/css/side-panel.css" />
+  </head>
+  <body>
+    <div class="layout" id="layout">
+      <aside id="profile-sidebar">
+        <div class="sidebar-header">
+          <a class="sidebar-brand" href="https://github.com/Silkroad-Developer-Community/OasisBot" target="_blank" rel="noopener noreferrer" title="Open OasisBot on GitHub">
+            <img class="sidebar-brand-icon" src="/favicon.ico" alt="" width="24" height="24" />
+            <h2 class="sidebar-brand-text">OasisBot</h2>
+          </a>
+          <button id="toggle-profile-sidebar" type="button" class="icon-button sidebar-toggle" title="Collapse profiles sidebar" aria-label="Collapse profiles sidebar" aria-expanded="true">
+            <i data-lucide="panel-left-close"></i>
+          </button>
+        </div>
+        <div class="sidebar-body">
+          <nav id="clients" aria-label="Clients"></nav>
+          <div class="sidebar-actions">
+            <button id="advanced-settings" type="button" class="icon-button" title="Advanced settings" aria-label="Advanced settings" aria-haspopup="dialog" aria-controls="advanced-settings-modal"><i data-lucide="settings"></i></button>
+            <button id="shutdown-manager" type="button" title="Shut down manager" aria-label="Shut down manager"><i data-lucide="power"></i><span class="sidebar-action-label">Shut down manager</span></button>
+          </div>
+        </div>
+      </aside>
+      <nav id="view-nav" aria-label="Views">
+        <button type="button" data-view="overview" title="Overview" aria-label="Overview" class="active" aria-current="page">
+          <i data-lucide="layout-dashboard"></i>
+        </button>
+        <button type="button" data-view="map" title="Map" aria-label="Map">
+          <i data-lucide="map"></i>
+        </button>
+        <button type="button" data-view="protection" title="Protection" aria-label="Protection">
+          <i data-lucide="shield"></i>
+        </button>
+        <button type="button" data-view="training" title="Training" aria-label="Training">
+          <i data-lucide="swords"></i>
+        </button>
+        <button type="button" data-view="skills" title="Skills" aria-label="Skills">
+          <i data-lucide="book-open"></i>
+        </button>
+        <button type="button" data-view="leveling" title="Leveling" aria-label="Leveling">
+          <i data-lucide="trending-up"></i>
+        </button>
+        <button type="button" data-view="party" title="Party" aria-label="Party">
+          <i data-lucide="users"></i>
+        </button>
+        <button type="button" data-view="inventory" title="Inventory" aria-label="Inventory">
+          <i data-lucide="backpack"></i>
+        </button>
+        <button type="button" data-view="pets" title="Pets" aria-label="Pets">
+          <i data-lucide="paw-print"></i>
+        </button>
+        <button type="button" data-view="items" title="Items" aria-label="Items">
+          <i data-lucide="shopping-bag"></i>
+        </button>
+        <button type="button" data-view="chat" title="Chat" aria-label="Chat">
+          <i data-lucide="message-square"></i>
+        </button>
+      </nav>
+      <main>
+        <div id="view-loading" class="view-loading" role="status" aria-live="polite" hidden>
+          <span class="view-loading-spinner" aria-hidden="true"></span>
+          <span id="view-loading-text">Loading...</span>
+        </div>
+        <section id="view-overview" class="view">
+          <h1 id="title">Loading clients...</h1>
+          <p id="status"></p>
+
+          <section id="autologin-section" hidden>
+            <h3>Automated login</h3>
+            <p id="autologin-details"></p>
+            <div class="player-select-row">
+              <span id="autologin-character-portrait" class="character-portrait" hidden></span>
+              <label>Player<select id="autologin-player" data-bind="player"></select></label>
+            </div>
+            <label class="check-row"><input id="autologin-enabled" type="checkbox" data-bind="enabled" /> Enable automated login</label>
+            <label class="check-row"><input id="autologin-hide-client" type="checkbox" data-bind="hideOnStartClient" /> Auto hide client</label>
+            <label class="check-row"><input id="autologin-trim-memory" type="checkbox" data-bind="trimClientMemory" /> Trim hidden client memory</label>
+            <label class="check-row"><input id="autologin-start-bot" type="checkbox" data-bind="startBot" /> Auto start bot after connection</label>
+            <div class="check-input-row">
+              <label class="check-row"><input id="login-delay-enabled" type="checkbox" data-bind="enableLoginDelay" /> Enable login delay</label>
+              <label class="inline-number-field">Seconds<input id="login-delay" type="number" min="0" max="2147483" step="1" data-bind="loginDelay" /></label>
+            </div>
+            <label class="check-row"><input id="static-captcha-enabled" type="checkbox" data-bind="enableStaticCaptcha" /> Enable static captcha solve</label>
+            <label>Captcha<input id="static-captcha" maxlength="256" autocomplete="off" data-bind="staticCaptcha" /></label>
+            <label class="check-row"><input id="character-auto-select" type="checkbox" data-bind="characterAutoSelect" /> Auto Char Select</label>
+            <fieldset data-control="radio" data-bind="characterSelectMode">
+              <legend>Auto Select</legend>
+              <label class="check-row"
+                ><input type="radio" name="character-select-mode" value="first" />
+                First
+              </label>
+              <label class="check-row"
+                ><input type="radio" name="character-select-mode" value="higher" />
+                Higher
+              </label>
+            </fieldset>
+          </section>
+        </section>
+        <section id="view-training" class="view" hidden>
+          <section id="training-section" hidden>
+            <div class="section-heading">
+              <h3>Training</h3>
+            </div>
+            <p id="training-status" class="muted"></p>
+            <div class="training-grid">
+              <article class="training-card">
+                <h4>Plan</h4>
+                <p id="training-character" class="muted"></p>
+                <fieldset class="training-section">
+                  <legend>Training areas</legend>
+                  <div class="training-movement-options">
+                    <label class="check-row"><input type="radio" name="training-movement" value="walkAround" /> Walk around</label>
+                    <label class="check-row"><input type="radio" name="training-movement" value="returnToCenter" /> Return to center</label>
+                  </div>
+                  <div class="training-area-picker">
+                    <div id="training-area-list" class="training-area-list"></div>
+                    <div class="training-area-actions">
+                      <button id="training-area-add" type="button"><i data-lucide="plus"></i> New area</button>
+                      <button id="training-area-delete" type="button"><i data-lucide="trash-2"></i> Delete area</button>
+                    </div>
+                  </div>
+                  <div id="training-area-editor" class="training-area-editor">
+                    <div class="training-field-grid training-field-grid-compact">
+                      <label>Name<input id="training-area-name" maxlength="128" autocomplete="off" /></label>
+                      <label>Radius<input id="training-area-radius" type="number" min="5" max="100" step="1" /></label>
+                      <label>X<input id="training-area-x" type="number" step="any" /></label>
+                      <label>Y<input id="training-area-y" type="number" step="any" /></label>
+                    </div>
+                  </div>
+                </fieldset>
+                <fieldset class="training-section">
+                  <legend>Pickup settings</legend>
+                  <label class="check-row"><input type="checkbox" data-training-pickup="pickupGold" /> Pickup gold</label>
+                  <label class="check-row"><input type="checkbox" data-training-pickup="pickupRareItems" /> Pickup rare items</label>
+                  <label class="check-row"><input type="checkbox" data-training-pickup="pickupBlueItems" /> Pickup blue items</label>
+                  <label class="check-row"><input type="checkbox" data-training-pickup="pickupQuestItems" /> Pickup quest items</label>
+                  <label class="check-row"><input type="checkbox" data-training-pickup="pickupAnyEquips" /> Pickup any equips</label>
+                  <label class="check-row"><input type="checkbox" data-training-pickup="pickupEverything" /> Pickup everything</label>
+                  <label class="check-row"><input type="checkbox" data-training-pickup="pickupWhileBotting" /> Pickup while botting</label>
+                  <label class="check-row"><input type="checkbox" data-training-pickup="pickupWhileAttacking" /> Pickup while attacking</label>
+                  <label class="check-row"><input type="checkbox" data-training-pickup="pickupInBerzerk" /> Pickup in berserk</label>
+                  <label class="check-row"><input type="checkbox" data-training-pickup="justPickMyItems" /> Just pick my items</label>
+                  <label class="check-row"><input type="checkbox" data-training-pickup="useAbilityPet" /> Use ability pet</label>
+                  <label class="check-row"><input id="training-auto-sort" type="checkbox" /> Auto sort inventory</label>
+                </fieldset>
+                <fieldset class="training-section">
+                  <legend>Travel</legend>
+                  <label class="check-row"><input type="checkbox" data-training-option="useMount" /> Use mount if available</label>
+                  <label class="check-row"><input type="checkbox" data-training-option="castBuffs" /> Cast buffs</label>
+                  <label class="check-row"><input type="checkbox" data-training-option="useReverseScroll" /> Use reverse scroll</label>
+                  <div id="training-reverse-scroll" class="training-reverse-scroll" hidden>
+                    <label
+                      >Reverse scroll destination
+                      <select id="training-reverse-mode">
+                        <option value="2">Last return point</option>
+                        <option value="3">Last death point</option>
+                        <option value="7">Specified point</option>
+                      </select>
+                    </label>
+                    <div id="training-reverse-point" class="training-reverse-point" hidden>
+                      <label
+                        >Specified point teleport ID
+                        <input id="training-reverse-point-id" type="number" min="0" step="1" placeholder="RefOptionalTeleport ID" />
+                      </label>
+                      <span class="muted">Uses the client's refoptionalteleport point ID.</span>
+                    </div>
+                  </div>
+                  <label>Walkback script<select id="training-walkback-script"></select></label>
+                </fieldset>
+                <fieldset class="training-section">
+                  <legend>Berserk</legend>
+                  <label class="check-row"><input type="checkbox" data-training-option="berserkWhenFull" /> When full</label>
+                  <label class="check-row"><input type="checkbox" data-training-option="berserkOnMonsterRarity" /> On configured monster rarity</label>
+                  <div class="check-input-row">
+                    <label class="check-row"><input type="checkbox" data-training-option="berserkOnMonsterAmount" /> Surrounded by monsters</label>
+                    <label class="inline-number-field">Minimum amount<input id="training-berserk-min" type="number" min="0" max="255" step="1" /></label>
+                  </div>
+                  <label class="check-row"><input type="checkbox" data-training-option="berserkAvoidance" /> When attacked by avoided monster</label>
+                </fieldset>
+                <fieldset class="training-section">
+                  <legend>Advanced options</legend>
+                  <label class="check-row"><input type="checkbox" data-training-option="attackWeakerFirst" /> Attack weaker first</label>
+                  <label class="check-row"><input type="checkbox" data-training-option="dontFollowMobs" /> Do not follow mobs</label>
+                  <label class="check-row"><input type="checkbox" data-training-option="ignoreDimensionPillar" /> Ignore dimension pillar</label>
+                </fieldset>
+                <fieldset class="training-section">
+                  <legend>Avoidance</legend>
+                  <div class="avoidance-group">
+                    <span>Avoid monsters</span>
+                    <div id="training-avoid-monsters" class="rarity-list"></div>
+                  </div>
+                  <div class="avoidance-group">
+                    <span>Prefer monsters</span>
+                    <div id="training-prefer-monsters" class="rarity-list"></div>
+                  </div>
+                  <div class="avoidance-group">
+                    <span>Berserk on monsters</span>
+                    <div id="training-berserk-monsters" class="rarity-list"></div>
+                  </div>
+                </fieldset>
+              </article>
+            </div>
+          </section>
+        </section>
+        <section id="view-skills" class="view" hidden>
+          <section id="skills-section" hidden>
+            <div class="section-heading">
+              <h3>Skills</h3>
+              <span id="skills-character" class="muted"></span>
+            </div>
+            <p id="skills-status" class="muted"></p>
+            <div class="skills-toolbar">
+              <label class="check-row"><input id="skills-show-attacks" type="checkbox" /> Show attacks</label>
+              <label class="check-row"><input id="skills-show-buffs" type="checkbox" /> Show buffs</label>
+              <label class="check-row"><input id="skills-latest-only" type="checkbox" /> Latest skills only</label>
+            </div>
+            <div class="skills-columns">
+              <article class="skills-card">
+                <div class="skills-card-header">
+                  <h4>Attack skills</h4>
+                </div>
+                <div id="skills-attack-list" class="skills-list skills-mastery-list-root"></div>
+              </article>
+              <article class="skills-card">
+                <div class="skills-card-header">
+                  <h4>Buff skills</h4>
+                </div>
+                <div id="skills-buff-list" class="skills-list skills-mastery-list-root"></div>
+              </article>
+            </div>
+            <div class="skills-columns">
+              <article class="skills-card">
+                <div class="skills-card-header">
+                  <h4>Configured attack skills</h4>
+                  <select id="skills-monster-type" aria-label="Monster type"></select>
+                </div>
+                <div id="skills-attack-selected" class="skills-list"></div>
+              </article>
+              <article class="skills-card">
+                <div class="skills-card-header">
+                  <h4>Configured buff skills</h4>
+                </div>
+                <div id="skills-buff-selected" class="skills-list"></div>
+              </article>
+            </div>
+            <div class="skills-config-grid">
+              <fieldset class="training-section">
+                <legend>Special skills</legend>
+                <div class="skills-special-field">
+                  <label
+                    >Imbue skill
+                    <div id="skills-imbue-select" class="icon-select-host"></div
+                  ></label>
+                </div>
+                <div class="skills-special-field">
+                  <label
+                    >Teleport skill
+                    <div id="skills-teleport-select" class="icon-select-host"></div
+                  ></label>
+                </div>
+                <div class="skills-special-field">
+                  <label
+                    >Resurrection skill
+                    <div id="skills-resurrection-select" class="icon-select-host"></div
+                  ></label>
+                </div>
+              </fieldset>
+              <fieldset class="training-section">
+                <legend>Attack settings</legend>
+                <label class="check-row"><input type="checkbox" data-skills-option="useSkillsInOrder" /> Use skills in order</label>
+                <label class="check-row"><input type="checkbox" data-skills-option="useDefaultAttack" /> Use default attack</label>
+                <label class="check-row"><input type="checkbox" data-skills-option="doNotAttack" /> Do not attack</label>
+                <label class="check-row"><input type="checkbox" data-skills-option="warlockMode" /> Warlock mode</label>
+                <label class="check-row"><input type="checkbox" data-skills-option="useTeleportSkill" /> Use teleport skill</label>
+              </fieldset>
+              <fieldset class="training-section">
+                <legend>Buff settings</legend>
+                <label class="check-row"><input type="checkbox" data-skills-option="castBuffsBetweenAttacks" /> Cast buffs between attacks</label>
+                <label class="check-row"><input type="checkbox" data-skills-option="castBuffsDuringWalkBack" /> Cast buffs during walk back</label>
+                <label class="check-row"><input type="checkbox" data-skills-option="castBuffsInTowns" /> Cast buffs in towns</label>
+              </fieldset>
+              <fieldset class="training-section">
+                <legend>Resurrection</legend>
+                <label class="check-row"><input type="checkbox" data-skills-option="acceptResurrection" /> Accept resurrection</label>
+                <label class="check-row"><input type="checkbox" data-skills-option="resurrectPartyMembers" /> Resurrect party members</label>
+                <div class="skills-number-row">
+                  <label class="skills-number-field">Delay seconds<input type="number" min="0" max="65535" step="1" data-skills-number="resDelaySeconds" /></label>
+                  <label class="skills-number-field">Radius<input type="number" min="0" max="65535" step="1" data-skills-number="resRadius" /></label>
+                </div>
+              </fieldset>
+            </div>
+          </section>
+        </section>
+        <section id="view-leveling" class="view" hidden>
+          <section id="leveling-section" hidden>
+            <div class="section-heading">
+              <h3>Leveling</h3>
+            </div>
+            <p id="leveling-status" class="muted"></p>
+            <div class="leveling-grid">
+              <fieldset class="leveling-section">
+                <legend>Stat points</legend>
+                <label class="check-row"><input type="checkbox" data-leveling-option="autoAllocateStatPoints" /> Auto allocate stat points</label>
+                <label class="check-row"><input type="checkbox" data-leveling-option="includeEquipmentInStatAllocation" /> Count equipped item bonuses</label>
+                <label class="check-row"><input type="checkbox" data-leveling-option="allocateStatPointsWhenBotStopped" /> Allocate when bot is stopped</label>
+                <div class="leveling-number-row">
+                  <div class="leveling-percent-field">
+                    <div class="leveling-percent-inputs">
+                      <label class="leveling-percent-input">Target STR %<input type="number" min="0" max="100" step="any" data-leveling-number="strengthPercent" aria-label="Target STR % precise value" /></label>
+                      <label class="leveling-percent-input">Target INT %<input type="number" min="0" max="100" step="any" data-leveling-number="intelligencePercent" aria-label="Target INT % precise value" /></label>
+                    </div>
+                    <div class="leveling-percent-controls">
+                      <span class="muted">Full STR</span>
+                      <input id="leveling-strength-slider" type="range" min="0" max="100" step="0.1" value="0" data-leveling-slider="strengthPercent" aria-label="Target INT % slider, left is full STR, right is full INT" />
+                      <span class="muted">Full INT</span>
+                    </div>
+                  </div>
+                </div>
+                <p class="leveling-hint">Allocation is cumulative: current STR/INT plus remaining stat points are compared against the target split, so previous allocations are caught up.</p>
+              </fieldset>
+              <fieldset class="leveling-section">
+                <legend>Mastery learning</legend>
+                <label class="check-row"><input type="checkbox" data-leveling-option="autoLearnMastery" /> Auto learn mastery</label>
+                <label class="check-row"><input type="checkbox" data-leveling-option="learnMasteryWhenBotStopped" /> Learn mastery when bot is stopped</label>
+                <div class="leveling-mastery-field">
+                  <span>Masteries to train</span>
+                  <div id="leveling-mastery-list" class="leveling-mastery-list"></div>
+                </div>
+                <div class="leveling-number-row">
+                  <label class="leveling-number-field">Mastery gap<input type="number" min="0" max="255" step="1" data-leveling-number="masteryGap" /></label>
+                </div>
+              </fieldset>
+              <fieldset class="leveling-section leveling-section-wide leveling-tree-panel">
+                <legend>Skill tree</legend>
+                <div class="leveling-tree-toolbar">
+                  <label
+                    >Mastery
+                    <div id="leveling-tree-mastery" class="icon-select-host"></div
+                  ></label>
+                  <span id="leveling-tree-meta" class="muted"></span>
+                  <button id="leveling-tree-raise" type="button"><i data-lucide="arrow-up-circle"></i> <span id="leveling-tree-raise-label">Mastery Lv. 0</span></button>
+                </div>
+                <p id="leveling-tree-status" class="muted"></p>
+                <div id="leveling-tree-grid" class="leveling-tree-grid"></div>
+              </fieldset>
+              <fieldset class="leveling-section leveling-section-wide">
+                <legend>Calculations</legend>
+                <p id="leveling-calculations-status" class="muted"></p>
+                <div class="leveling-calc-grid">
+                  <div class="leveling-calc-item"><span class="muted">Character / Level</span><strong id="leveling-calc-level">-</strong></div>
+                  <div class="leveling-calc-item"><span class="muted">Unspent stat points</span><strong id="leveling-calc-stat-points">-</strong></div>
+                  <div class="leveling-calc-item"><span class="muted">Strength</span><strong id="leveling-calc-strength">-</strong></div>
+                  <div class="leveling-calc-item"><span class="muted">Intelligence</span><strong id="leveling-calc-intelligence">-</strong></div>
+                  <div class="leveling-calc-item"><span class="muted">Current balance (PHY / MAG)</span><strong id="leveling-calc-balance">-</strong></div>
+                  <div class="leveling-calc-item"><span class="muted">Target stats (current pool)</span><strong id="leveling-calc-target">-</strong></div>
+                  <div class="leveling-calc-item"><span class="muted">Projected max stats</span><strong id="leveling-calc-projected">-</strong></div>
+                  <div class="leveling-calc-item"><span class="muted">Max level balance (PHY / MAG)</span><strong id="leveling-calc-max-balance">-</strong></div>
+                </div>
+              </fieldset>
+            </div>
+          </section>
+        </section>
+        <section id="view-protection" class="view" hidden>
+          <section id="protection-section" hidden>
+            <div class="section-heading">
+              <h3>Protection</h3>
+            </div>
+            <p id="protection-status" class="muted"></p>
+            <div class="protection-grid">
+              <fieldset class="protection-section">
+                <legend>Recovery</legend>
+                <label class="check-row"><input type="checkbox" data-protection-option="useSpeedDrug" /> Use speed drug</label>
+                <div class="check-input-row">
+                  <label class="check-row"><input type="checkbox" data-protection-option="useHpPotions" /> Use HP potions</label>
+                  <label class="inline-number-field">HP threshold %<input type="number" min="0" max="100" step="1" data-protection-number="minHpPotionPercent" /></label>
+                </div>
+                <div class="check-input-row">
+                  <label class="check-row"><input type="checkbox" data-protection-option="useMpPotions" /> Use MP potions</label>
+                  <label class="inline-number-field">MP threshold %<input type="number" min="0" max="100" step="1" data-protection-number="minMpPotionPercent" /></label>
+                </div>
+                <div class="check-input-row">
+                  <label class="check-row"><input type="checkbox" data-protection-option="useVigorHp" /> Use vigor potions if HP</label>
+                  <label class="inline-number-field">Vigor HP threshold %<input type="number" min="0" max="100" step="1" data-protection-number="minPlayerHpVigorPercent" /></label>
+                </div>
+                <div class="check-input-row">
+                  <label class="check-row"><input type="checkbox" data-protection-option="useVigorMp" /> Use vigor potions if MP</label>
+                  <label class="inline-number-field">Vigor MP threshold %<input type="number" min="0" max="100" step="1" data-protection-number="minPlayerMpVigorPercent" /></label>
+                </div>
+              </fieldset>
+              <fieldset class="protection-section">
+                <legend>Recovery skills</legend>
+                <div class="check-input-row">
+                  <label class="check-row"><input type="checkbox" data-protection-option="useSkillHp" /> Use HP recovery skill</label>
+                  <label class="inline-number-field">HP threshold %<input type="number" min="0" max="100" step="1" data-protection-number="minSkillHpPercent" /></label>
+                </div>
+                <label
+                  >HP skill
+                  <div class="icon-select-host" data-protection-skill="hpSkillId"></div
+                ></label>
+                <div class="check-input-row">
+                  <label class="check-row"><input type="checkbox" data-protection-option="useSkillMp" /> Use MP recovery skill</label>
+                  <label class="inline-number-field">MP threshold %<input type="number" min="0" max="100" step="1" data-protection-number="minSkillMpPercent" /></label>
+                </div>
+                <label
+                  >MP skill
+                  <div class="icon-select-host" data-protection-skill="mpSkillId"></div
+                ></label>
+                <label class="check-row"><input type="checkbox" data-protection-option="useBadStatusSkill" /> Use bad status recovery skill</label>
+                <label
+                  >Bad status skill
+                  <div class="icon-select-host" data-protection-skill="badStatusSkillId"></div
+                ></label>
+              </fieldset>
+              <fieldset class="protection-section">
+                <legend>Pills and bad status</legend>
+                <label class="check-row"><input type="checkbox" data-protection-option="useUniversalPills" /> Use universal pills</label>
+                <label class="check-row"><input type="checkbox" data-protection-option="useAbnormalStatePotion" /> Use abnormal state recovery potions</label>
+              </fieldset>
+              <fieldset class="protection-section">
+                <legend>Pet</legend>
+                <div class="check-input-row">
+                  <label class="check-row"><input type="checkbox" data-protection-option="usePetHp" /> Use pet HP potions</label>
+                  <label class="inline-number-field">Pet HP threshold %<input type="number" min="0" max="100" step="1" data-protection-number="minPetHpPercent" /></label>
+                </div>
+                <div class="check-input-row">
+                  <label class="check-row"><input type="checkbox" data-protection-option="usePetHgp" /> Use pet HGP potions</label>
+                  <label class="inline-number-field">Pet HGP threshold %<input type="number" min="0" max="100" step="1" data-protection-number="minPetHgpPercent" /></label>
+                </div>
+                <label class="check-row"><input type="checkbox" data-protection-option="autoSummonAttackPet" /> Auto summon attack pet</label>
+                <label class="check-row"><input type="checkbox" data-protection-option="autoReviveAttackPet" /> Auto revive attack pet</label>
+                <label class="check-row"><input type="checkbox" data-protection-option="returnOnFullPetInventory" /> Return on full pet inventory</label>
+              </fieldset>
+              <fieldset class="protection-section">
+                <legend>Return to town</legend>
+                <div class="check-input-row">
+                  <label class="check-row"><input type="checkbox" data-protection-option="checkDead" /> Dead timeout</label>
+                  <label class="inline-number-field">Seconds<input type="number" min="1" max="600" step="1" data-protection-number="deadTimeoutSeconds" /></label>
+                </div>
+                <label class="check-row"><input type="checkbox" data-protection-option="checkDurability" /> Equipment durability low</label>
+                <label class="check-row"><input type="checkbox" data-protection-option="checkInventoryFull" /> Inventory full</label>
+                <label class="check-row"><input type="checkbox" data-protection-option="checkNoArrows" /> No arrows / bolts left</label>
+                <div class="check-input-row">
+                  <label class="check-row"><input type="checkbox" data-protection-option="checkNoHpPotions" /> HP potions left</label>
+                  <label class="inline-number-field">at ≤<input type="number" min="0" max="999" step="1" data-protection-number="minHpPotionsLeft" /></label>
+                </div>
+                <div class="check-input-row">
+                  <label class="check-row"><input type="checkbox" data-protection-option="checkNoMpPotions" /> MP potions left</label>
+                  <label class="inline-number-field">at ≤<input type="number" min="0" max="999" step="1" data-protection-number="minMpPotionsLeft" /></label>
+                </div>
+                <label class="check-row"><input type="checkbox" data-protection-option="checkLevelUp" /> Level up</label>
+                <label class="check-row"><input type="checkbox" data-protection-option="stopBotOnReturnToTown" /> Stop bot when back in town</label>
+                <div class="check-input-row">
+                  <label class="check-row"><input type="checkbox" data-protection-option="checkShardFatigue" /> Shard fatigue</label>
+                  <label class="inline-number-field">Minutes<input type="number" min="0" max="300" step="1" data-protection-number="shardFatigueMinToDc" /></label>
+                </div>
+              </fieldset>
+            </div>
+          </section>
+        </section>
+        <section id="view-inventory" class="view" hidden>
+          <section id="inventory-section" hidden>
+            <div class="section-heading">
+              <h3>Inventory</h3>
+              <span id="inventory-character" class="muted"></span>
+            </div>
+            <p id="inventory-status" class="muted"></p>
+            <div id="inventory-tabs" class="inventory-tabs" role="tablist" aria-label="Inventory containers"></div>
+            <div class="inventory-layout">
+              <article class="inventory-card inventory-list-card">
+                <div class="inventory-toolbar">
+                  <label class="inventory-search">Search<input id="inventory-search" maxlength="128" autocomplete="off" /></label>
+                  <span id="inventory-capacity" class="muted"></span>
+                  <button id="inventory-sort" type="button"><i data-lucide="arrow-down-wide-narrow"></i> Sort</button>
+                </div>
+                <p class="inventory-hint muted">Drag items between slots or right-click for actions. Only the player inventory supports live actions here.</p>
+                <div id="inventory-items" class="inventory-items"></div>
+              </article>
+            </div>
+          </section>
+        </section>
+        <section id="view-pets" class="view" hidden>
+          <section id="pet-section" hidden>
+            <div class="section-heading">
+              <h3>Pets</h3>
+              <span id="pet-character" class="muted"></span>
+            </div>
+            <p id="pet-status" class="muted"></p>
+            <p id="pet-target" class="muted"></p>
+            <div id="pet-list" class="pet-list"></div>
+          </section>
+        </section>
+        <section id="view-items" class="view" hidden>
+          <section id="items-section" hidden>
+            <div class="section-heading">
+              <h3>Items</h3>
+            </div>
+            <p id="items-status" class="muted"></p>
+            <div class="items-shop-layout">
+              <fieldset class="training-section items-shop-catalog-section">
+                <legend>Shop goods</legend>
+                <div class="items-shop-toolbar">
+                  <label>NPC shop<select id="items-shop-group"></select></label>
+                  <label>Tab<select id="items-shop-tab"></select></label>
+                  <label>Search goods<input id="items-shop-search" maxlength="128" autocomplete="off" /></label>
+                </div>
+                <p id="items-shop-status" class="muted"></p>
+                <div id="items-shop-goods" class="items-shop-goods"></div>
+              </fieldset>
+              <fieldset class="training-section items-settings">
+                <legend>Shopping</legend>
+                <label class="check-row"><input type="checkbox" data-items-shopping="enabled" /> Enable shopping at town NPCs</label>
+                <label class="check-row"><input type="checkbox" data-items-shopping="repairGear" /> Repair gear</label>
+                <label class="check-row"><input type="checkbox" data-items-shopping="sellPetItems" /> Sell pet items</label>
+                <label class="check-row"><input type="checkbox" data-items-shopping="storePetItems" /> Store pet items</label>
+                <div id="items-shopping-current" class="items-shopping-current">
+                  <p class="inventory-hint muted">Current shopping list, grouped by trader type.</p>
+                  <div id="items-shopping-groups" class="items-shopping-groups"></div>
+                </div>
+              </fieldset>
+            </div>
+            <fieldset class="training-section items-filter-section">
+              <legend>Item filter</legend>
+              <div class="items-filter-query">
+                <label>Name search<input id="items-search-query" maxlength="128" autocomplete="off" /></label>
+                <label
+                  >Gender<select id="items-filter-gender">
+                    <option value="">Any</option>
+                    <option value="female">Female</option>
+                    <option value="male">Male</option>
+                  </select></label
+                >
+                <label>Degree from<input id="items-filter-degree-from" type="number" min="0" max="255" step="1" value="0" /></label>
+                <label>Degree to<input id="items-filter-degree-to" type="number" min="0" max="255" step="1" value="0" /></label>
+                <label>Level from<input id="items-filter-level-from" type="number" min="0" max="255" step="1" value="0" /></label>
+                <label>Level to<input id="items-filter-level-to" type="number" min="0" max="255" step="1" value="0" /></label>
+                <label
+                  >Cash items<select id="items-filter-cash">
+                    <option value="">Any</option>
+                    <option value="exclude">Exclude cash</option>
+                    <option value="only">Cash only</option>
+                  </select></label
+                >
+                <label class="check-row items-filter-rare"><input id="items-filter-rare" type="checkbox" /> Rare (SoX) only</label>
+              </div>
+              <div class="items-filter-categories">
+                <label class="check-row"><input type="checkbox" data-items-category="weapon" /> Weapons</label>
+                <label class="check-row"><input type="checkbox" data-items-category="armor" /> Armor</label>
+                <label class="check-row"><input type="checkbox" data-items-category="shield" /> Shields</label>
+                <label class="check-row"><input type="checkbox" data-items-category="accessory" /> Accessories</label>
+                <label class="check-row"><input type="checkbox" data-items-category="alchemy" /> Alchemy</label>
+                <label class="check-row"><input type="checkbox" data-items-category="quest" /> Quest</label>
+                <label class="check-row"><input type="checkbox" data-items-category="ammo" /> Ammo</label>
+                <label class="check-row"><input type="checkbox" data-items-category="coin" /> Coins</label>
+                <label class="check-row"><input type="checkbox" data-items-category="other" /> Other stackables</label>
+                <label class="check-row"><input type="checkbox" data-items-category="avatar" /> Avatars / Devil</label>
+                <label class="check-row"><input type="checkbox" data-items-category="job" /> Job outfits</label>
+                <label class="check-row"><input type="checkbox" data-items-category="pet" /> Pets / COS</label>
+              </div>
+              <div class="items-filter-details">
+                <fieldset class="items-filter-group">
+                  <legend>Weapon type</legend>
+                  <div class="items-filter-checks">
+                    <label class="check-row"><input type="checkbox" data-items-weapon-type="2" /> Sword</label>
+                    <label class="check-row"><input type="checkbox" data-items-weapon-type="3" /> Blade</label>
+                    <label class="check-row"><input type="checkbox" data-items-weapon-type="4" /> Spear</label>
+                    <label class="check-row"><input type="checkbox" data-items-weapon-type="5" /> Glave</label>
+                    <label class="check-row"><input type="checkbox" data-items-weapon-type="6" /> Bow</label>
+                    <label class="check-row"><input type="checkbox" data-items-weapon-type="7" /> 1H Sword</label>
+                    <label class="check-row"><input type="checkbox" data-items-weapon-type="8" /> 2H Sword</label>
+                    <label class="check-row"><input type="checkbox" data-items-weapon-type="9" /> Axe</label>
+                    <label class="check-row"><input type="checkbox" data-items-weapon-type="10" /> W.Rod</label>
+                    <label class="check-row"><input type="checkbox" data-items-weapon-type="11" /> Staff</label>
+                    <label class="check-row"><input type="checkbox" data-items-weapon-type="12" /> Crossbow</label>
+                    <label class="check-row"><input type="checkbox" data-items-weapon-type="13" /> Dagger</label>
+                    <label class="check-row"><input type="checkbox" data-items-weapon-type="14" /> Harp</label>
+                    <label class="check-row"><input type="checkbox" data-items-weapon-type="15" /> C.Rod</label>
+                  </div>
+                </fieldset>
+                <fieldset class="items-filter-group">
+                  <legend>Armor</legend>
+                  <div class="items-filter-subrow">
+                    <span>Race</span>
+                    <label class="check-row"><input type="checkbox" data-items-armor-race="chinese" /> Chinese</label>
+                    <label class="check-row"><input type="checkbox" data-items-armor-race="european" /> European</label>
+                  </div>
+                  <div class="items-filter-subrow">
+                    <span>Style</span>
+                    <label class="check-row"><input type="checkbox" data-items-armor-style="clothes" /> Clothes</label>
+                    <label class="check-row"><input type="checkbox" data-items-armor-style="light" /> Light</label>
+                    <label class="check-row"><input type="checkbox" data-items-armor-style="heavy" /> Heavy</label>
+                  </div>
+                  <div class="items-filter-subrow">
+                    <span>Part</span>
+                    <label class="check-row"><input type="checkbox" data-items-armor-part="1" /> Head</label>
+                    <label class="check-row"><input type="checkbox" data-items-armor-part="2" /> Shoulder</label>
+                    <label class="check-row"><input type="checkbox" data-items-armor-part="3" /> Chest</label>
+                    <label class="check-row"><input type="checkbox" data-items-armor-part="4" /> Legs</label>
+                    <label class="check-row"><input type="checkbox" data-items-armor-part="5" /> Hands</label>
+                    <label class="check-row"><input type="checkbox" data-items-armor-part="6" /> Feet</label>
+                  </div>
+                </fieldset>
+                <fieldset class="items-filter-group">
+                  <legend>Shield &amp; accessories</legend>
+                  <div class="items-filter-subrow">
+                    <span>Shield</span>
+                    <label class="check-row"><input type="checkbox" data-items-shield-race="chinese" /> Chinese</label>
+                    <label class="check-row"><input type="checkbox" data-items-shield-race="european" /> European</label>
+                  </div>
+                  <div class="items-filter-subrow">
+                    <span>Accessory</span>
+                    <label class="check-row"><input type="checkbox" data-items-accessory-type="earring" /> Earring</label>
+                    <label class="check-row"><input type="checkbox" data-items-accessory-type="necklace" /> Necklace</label>
+                    <label class="check-row"><input type="checkbox" data-items-accessory-type="ring" /> Ring</label>
+                  </div>
+                  <div class="items-filter-subrow">
+                    <span>Acc. race</span>
+                    <label class="check-row"><input type="checkbox" data-items-accessory-race="chinese" /> Chinese</label>
+                    <label class="check-row"><input type="checkbox" data-items-accessory-race="european" /> European</label>
+                  </div>
+                </fieldset>
+              </div>
+              <div class="items-filter-actions">
+                <button id="items-search-button" type="button"><i data-lucide="search"></i> Search</button>
+                <button id="items-filter-sell" type="button">Set sell</button>
+                <button id="items-filter-clear-sell" type="button">Clear sell</button>
+                <button id="items-filter-store" type="button">Set store</button>
+                <button id="items-filter-clear-store" type="button">Clear store</button>
+                <button id="items-filter-pickup" type="button">Set pickup</button>
+                <button id="items-filter-pickup-char" type="button">Pickup only char</button>
+                <button id="items-filter-clear-pickup" type="button">Clear pickup</button>
+              </div>
+              <p id="items-filter-status" class="muted"></p>
+              <div class="items-table-wrap">
+                <table class="items-table">
+                  <thead>
+                    <tr>
+                      <th><input id="items-filter-select-all" type="checkbox" aria-label="Select all results" /></th>
+                      <th>Item</th>
+                      <th>Lv. / Degree</th>
+                      <th>Gender</th>
+                      <th>Pickup</th>
+                      <th>Sell</th>
+                      <th>Store</th>
+                    </tr>
+                  </thead>
+                  <tbody id="items-filter-body"></tbody>
+                </table>
+              </div>
+            </fieldset>
+          </section>
+        </section>
+        <section id="view-chat" class="view" hidden>
+          <section id="chat-section" hidden>
+            <div class="section-heading">
+              <h3>Chat</h3>
+              <span id="chat-character" class="muted"></span>
+            </div>
+            <p id="chat-status" class="muted"></p>
+            <article class="chat-card">
+              <div id="chat-messages" class="chat-messages"></div>
+              <form id="chat-form" class="chat-composer" autocomplete="off">
+                <label class="chat-type-field"
+                  >Type
+                  <select id="chat-type">
+                    <option value="All">All</option>
+                    <option value="Party">Party</option>
+                    <option value="Guild">Guild</option>
+                    <option value="Union">Union</option>
+                    <option value="Private">Private</option>
+                    <option value="Academy">Academy</option>
+                    <option value="Global">Global</option>
+                  </select>
+                </label>
+                <label id="chat-receiver-field" class="chat-receiver-field" hidden
+                  >Receiver
+                  <input id="chat-receiver" maxlength="128" autocomplete="off" />
+                </label>
+                <label class="chat-message-field"
+                  >Message
+                  <input id="chat-message" maxlength="500" autocomplete="off" />
+                </label>
+                <button id="chat-send" type="submit"><i data-lucide="send"></i> Send</button>
+              </form>
+            </article>
+          </section>
+        </section>
+        <section id="view-party" class="view" hidden>
+          <section id="party-section" hidden>
+            <div class="section-heading">
+              <h3>Party</h3>
+              <span id="party-character" class="muted"></span>
+            </div>
+            <p id="party-status" class="party-status"></p>
+
+            <div id="party-invite-banner" class="party-invite-banner" hidden>
+              <div class="party-invite-banner-main">
+                <strong id="party-invite-title">Party invitation</strong>
+                <span id="party-invite-details"></span>
+              </div>
+              <div class="party-invite-banner-actions">
+                <button id="party-invite-accept" type="button"><i data-lucide="check"></i> Accept</button>
+                <button id="party-invite-refuse" type="button"><i data-lucide="x"></i> Refuse</button>
+              </div>
+            </div>
+
+            <div id="party-subview-tabs" class="party-subview-tabs" role="tablist" aria-label="Party sections">
+              <button type="button" data-party-subview="general" class="active" aria-selected="true"><i data-lucide="users"></i><span>General</span></button>
+              <button type="button" data-party-subview="matching" aria-selected="false"><i data-lucide="radio"></i><span>Matching</span></button>
+              <button type="button" data-party-subview="buffing" aria-selected="false"><i data-lucide="sparkles"></i><span>Buffing</span></button>
+            </div>
+
+            <div id="party-subview-general" class="party-subview">
+              <div class="party-layout">
+                <div class="party-column">
+                  <article class="party-card">
+                    <div class="party-card-head">
+                      <h4>Current party</h4>
+                      <span id="party-member-count" class="party-pill"><i data-lucide="users"></i> 0 / 8 members</span>
+                      <div class="party-head-actions">
+                        <div class="party-invite-inline">
+                          <div id="party-invite-picker-host"></div>
+                          <button id="party-invite-button" type="button"><i data-lucide="user-plus"></i> Invite</button>
+                        </div>
+                        <button id="party-leave-button" type="button"><i data-lucide="log-out"></i> Leave party</button>
+                      </div>
+                    </div>
+
+                    <div id="party-summary" class="party-summary"></div>
+                    <div id="party-members" class="party-members"></div>
+                    <div id="party-empty-slots" class="party-empty-slots" hidden></div>
+                  </article>
+
+                  <article class="party-card">
+                    <div class="party-card-head">
+                      <h4>Party settings</h4>
+                      <span class="party-pill"><i data-lucide="settings-2"></i> Stored per character</span>
+                    </div>
+                    <fieldset>
+                      <legend>Sharing &amp; invitations</legend>
+                      <div class="party-two-col">
+                        <label class="check-row"><input type="checkbox" data-party-option="expAutoShare" /> Experience auto share</label>
+                        <label class="check-row"><input type="checkbox" data-party-option="itemAutoShare" /> Item auto share</label>
+                        <label class="check-row"><input type="checkbox" data-party-option="allowInvitations" /> Allow anyone to invite</label>
+                      </div>
+                      <p class="party-inline-note">Sharing and invitation settings are saved for this character and apply to new parties, listings and automatic party actions.</p>
+                    </fieldset>
+                  </article>
+                </div>
+
+                <div class="party-column">
+                  <article class="party-card">
+                    <div class="party-card-head">
+                      <h4>Auto party &amp; invitations</h4>
+                    </div>
+                    <fieldset>
+                      <legend>Automatic responses</legend>
+                      <div class="party-two-col">
+                        <label class="check-row"><input type="checkbox" data-party-option="acceptAll" /> Accept all invites</label>
+                        <label class="check-row"><input type="checkbox" data-party-option="inviteAll" /> Invite all nearby</label>
+                        <label class="check-row"><input type="checkbox" data-party-option="acceptFromListOnly" /> Accept from list only</label>
+                        <label class="check-row"><input type="checkbox" data-party-option="inviteFromListOnly" /> Invite from list only</label>
+                        <label class="check-row"><input type="checkbox" data-party-option="acceptOnlyAtTrainingPlace" /> Only at training place</label>
+                        <label class="check-row"><input type="checkbox" data-party-option="acceptIfBotStopped" /> Accept when bot is stopped</label>
+                      </div>
+                      <div class="party-input-inline">
+                        <label class="check-row"><input type="checkbox" data-party-option="autoJoinByName" /> Auto join by name</label>
+                        <div id="party-autojoin-name-picker-host" class="party-combobox-mount"></div>
+                      </div>
+                      <div class="party-input-inline">
+                        <label class="check-row"><input type="checkbox" data-party-option="autoJoinByTitle" /> Auto join by title</label>
+                        <input id="party-autojoin-title-input" maxlength="128" data-party-text="autoJoinTargetTitle" placeholder="Party listing title" />
+                      </div>
+                      <div class="party-list-editor">
+                        <span class="party-subheading">Auto party player list</span>
+                        <div id="party-auto-party-list" class="party-chip-list"></div>
+                        <div class="party-add-row">
+                          <div id="party-autoparty-picker-host" class="party-combobox-mount"></div>
+                          <button id="party-autoparty-add" type="button"><i data-lucide="plus"></i> Add</button>
+                        </div>
+                      </div>
+                    </fieldset>
+                  </article>
+
+                  <article class="party-card">
+                    <div class="party-card-head">
+                      <h4>Follow &amp; commands</h4>
+                    </div>
+                    <fieldset>
+                      <legend>Party master</legend>
+                      <label class="check-row"><input type="checkbox" data-party-option="alwaysFollowPartyMaster" /> Always follow party master</label>
+                      <div class="check-input-row">
+                        <label class="check-row"><input type="checkbox" data-party-option="leaveIfMasterNotPresent" /> Leave if master is not</label>
+                        <div id="party-master-picker-host" class="party-master-picker"></div>
+                      </div>
+                      <div class="party-section-divider"></div>
+                      <div class="party-two-col">
+                        <label class="check-row"><input type="checkbox" data-party-option="listenCommandsFromMaster" /> Listen to master commands</label>
+                        <label class="check-row"><input type="checkbox" data-party-option="listenCommandsOnlyFromList" /> Listen only from list</label>
+                      </div>
+                      <div class="party-list-editor">
+                        <span class="party-subheading">Allowed command players</span>
+                        <div id="party-command-players" class="party-chip-list"></div>
+                        <div class="party-add-row">
+                          <div id="party-command-picker-host" class="party-combobox-mount"></div>
+                          <button id="party-command-add" type="button"><i data-lucide="plus"></i> Add</button>
+                        </div>
+                      </div>
+                    </fieldset>
+                  </article>
+                </div>
+              </div>
+            </div>
+
+            <div id="party-subview-matching" class="party-subview" hidden>
+              <article class="party-card party-matching-card">
+                <div class="party-card-head">
+                  <h4>Party matching</h4>
+                  <span id="party-matching-status" class="party-pill"><i data-lucide="radio"></i> Not listed</span>
+                  <span id="party-matching-reform-pill" class="party-pill"><i data-lucide="refresh-cw"></i> Auto reform</span>
+                  <div class="party-head-actions">
+                    <button id="party-matching-refresh" type="button"><i data-lucide="refresh-cw"></i> Request party list</button>
+                  </div>
+                </div>
+                <div class="party-matching-layout">
+                  <div class="party-matching-panel">
+                    <div class="party-matching-panel-head">
+                      <h5>My listing</h5>
+                      <span id="party-matching-entry-id" class="party-pill"><i data-lucide="hash"></i> No entry</span>
+                    </div>
+                    <div class="party-form-grid">
+                      <label
+                        >Purpose
+                        <select id="party-matching-purpose">
+                          <option value="Hunting">Hunting</option>
+                          <option value="Quest">Quest</option>
+                          <option value="Trade">Trade</option>
+                          <option value="Thief">Thief</option>
+                        </select>
+                      </label>
+                      <div class="party-form-grid" style="grid-template-columns: 1fr 1fr; gap: 8px">
+                        <label>Level from<input type="number" min="1" max="140" data-party-number="matching.levelFrom" /></label>
+                        <label>Level to<input type="number" min="1" max="140" data-party-number="matching.levelTo" /></label>
+                      </div>
+                      <label class="wide">Title<input maxlength="128" data-party-text="matching.title" /></label>
+                    </div>
+                    <div class="party-two-col" style="margin-top: 10px">
+                      <label class="check-row"><input type="checkbox" data-party-option="matching.autoReform" /> Auto reform listing</label>
+                      <label class="check-row"><input type="checkbox" data-party-option="matching.autoAccept" /> Auto accept joins</label>
+                    </div>
+                    <div class="party-actions">
+                      <button id="party-matching-create" type="button"><i data-lucide="plus"></i> Create listing</button>
+                      <button id="party-matching-change" type="button"><i data-lucide="save"></i> Update listing</button>
+                      <button id="party-matching-delete" type="button"><i data-lucide="trash-2"></i> Delete listing</button>
+                    </div>
+                  </div>
+                  <div class="party-matching-panel">
+                    <div class="party-matching-panel-head">
+                      <h5>Party list</h5>
+                      <span id="party-list-page" class="party-pill"><i data-lucide="list"></i> Page -</span>
+                    </div>
+                    <div class="party-matching-toolbar">
+                      <span id="party-list-status" class="muted">Request the party list to browse open parties.</span>
+                      <button id="party-list-refresh" type="button" style="margin-left: auto"><i data-lucide="refresh-cw"></i> Refresh</button>
+                    </div>
+                    <div id="party-list" class="party-listing-list"></div>
+                    <div class="party-pagination">
+                      <button id="party-list-prev" type="button"><i data-lucide="chevron-left"></i> Previous</button>
+                      <span id="party-list-page-label" class="muted">Page -</span>
+                      <button id="party-list-next" type="button">Next <i data-lucide="chevron-right"></i></button>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            </div>
+
+            <div id="party-subview-buffing" class="party-subview" hidden>
+              <article class="party-card party-buffing-card">
+                <div class="party-card-head">
+                  <h4>Party buffing</h4>
+                  <span id="party-buffing-active-group" class="party-pill live"><i data-lucide="sparkles"></i> Active group: Default</span>
+                  <span id="party-buffing-member-count" class="party-pill"><i data-lucide="users"></i> 0 members configured</span>
+                  <div class="party-head-actions">
+                    <label class="check-row"><input type="checkbox" data-party-option="buffing.hideLowerSkills" /> Hide lower skill levels</label>
+                  </div>
+                </div>
+                <div class="party-buffing-layout">
+                  <div class="party-buffing-panel">
+                    <div class="party-buffing-panel-head">
+                      <h5>Buffing groups</h5>
+                      <span class="party-pill">Select active</span>
+                    </div>
+                    <div id="party-buffing-groups" class="party-group-list"></div>
+                    <div class="party-add-row" style="margin-top: 9px">
+                      <input id="party-buffing-new-group" maxlength="64" placeholder="New group name" />
+                      <button id="party-buffing-add-group" type="button" title="Add group" aria-label="Add group"><i data-lucide="plus"></i></button>
+                    </div>
+                    <p class="party-buffing-note">The active group is used automatically by the Training bot and Lure. Each member keeps their own list of buff skills.</p>
+                  </div>
+                  <div class="party-buffing-panel">
+                    <div class="party-buffing-panel-head">
+                      <h5 id="party-buffing-members-title">Members in Default</h5>
+                      <span class="party-pill on"><i data-lucide="sparkles"></i> Buffs are cast when missing</span>
+                    </div>
+                    <div id="party-buffing-members" class="party-buffing-members"></div>
+                    <div class="party-buffing-add-row">
+                      <div id="party-buffing-member-picker-host" class="party-combobox-mount"></div>
+                      <select id="party-buffing-member-group" aria-label="Buffing group"></select>
+                      <button id="party-buffing-add-member" type="button"><i data-lucide="user-plus"></i> Add member</button>
+                      <button id="party-buffing-add-party" type="button"><i data-lucide="users"></i> Add party members</button>
+                    </div>
+                    <div class="party-buffing-footer">
+                      <span class="muted">Changes are saved automatically.</span>
+                    </div>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </section>
+        </section>
+        <section id="view-map" class="view" hidden>
+          <section id="map-section" hidden>
+            <div class="section-heading map-heading">
+              <div class="map-heading-title">
+                <h3>Map</h3>
+                <span id="map-character" class="muted"></span>
+              </div>
+              <span class="map-live-badge"><i data-lucide="radio"></i> Live</span>
+            </div>
+            <p id="map-status" class="map-status" role="status" aria-live="polite">Select a profile and start a worker to view the live map.</p>
+            <div class="map-layout">
+              <article class="map-main-card">
+                <div class="map-toolbar">
+                  <div class="map-toolbar-group map-zoom-controls">
+                    <button type="button" id="map-zoom-out" class="icon-button" title="Zoom out" aria-label="Zoom out"><i data-lucide="minus"></i></button>
+                    <span id="map-zoom-label" class="map-zoom-label">100%</span>
+                    <button type="button" id="map-zoom-in" class="icon-button" title="Zoom in" aria-label="Zoom in"><i data-lucide="plus"></i></button>
+                    <button type="button" id="map-stop-move"><i data-lucide="octagon"></i><span>Stop</span></button>
+                  </div>
+                  <div class="map-toolbar-group map-layer-toggles">
+                    <label class="check-row"><input id="map-center-player" type="checkbox" checked /> Center</label>
+                    <label class="check-row"><input id="map-show-labels" type="checkbox" checked /> Labels</label>
+                    <label class="check-row"><input id="map-show-grid" type="checkbox" checked /> Grid</label>
+                    <label class="check-row"><input id="map-show-navmesh" type="checkbox" /> Navmesh</label>
+                  </div>
+                </div>
+                <div id="map-viewport" class="map-viewport" tabindex="0" aria-label="Region map mockup">
+                  <svg id="map-canvas" class="map-canvas" viewBox="0 0 1000 700" role="img" aria-label="Interactive mock region map">
+                    <defs>
+                      <linearGradient id="map-terrain-gradient" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="#14251c" />
+                        <stop offset="50%" stop-color="#172c21" />
+                        <stop offset="100%" stop-color="#101d18" />
+                      </linearGradient>
+                      <radialGradient id="map-glow" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="#58a6ff" stop-opacity="0.38" />
+                        <stop offset="100%" stop-color="#58a6ff" stop-opacity="0" />
+                      </radialGradient>
+                    </defs>
+                    <g id="map-root">
+                      <g id="map-terrain"></g>
+                      <g id="map-navmesh"></g>
+                      <g id="map-grid"></g>
+                      <g id="map-navlinks"></g>
+                      <g id="map-route"></g>
+                      <g id="map-player"></g>
+                      <g id="map-entities"></g>
+                    </g>
+                  </svg>
+                  <div class="map-region-chip">
+                    <i data-lucide="map-pin"></i>
+                    <span id="map-region-name">Loading region...</span>
+                  </div>
+                  <div class="map-legend" aria-label="Map legend">
+                    <span><i class="map-legend-dot player"></i>You</span>
+                    <span><i class="map-legend-dot npc"></i>NPC</span>
+                    <span><i class="map-legend-dot teleporter"></i>Teleporter</span>
+                    <span><i class="map-legend-dot monster"></i>Monster</span>
+                    <span><i class="map-legend-line"></i>Route</span>
+                    <span><i class="map-legend-ring"></i>Training area</span>
+                  </div>
+                  <div id="map-tooltip" class="map-tooltip" hidden></div>
+                </div>
+                <div class="map-footer">
+                  <span id="map-cursor-coords" class="muted">X: — · Y: —</span>
+                  <span class="muted">Left click selects · Middle drag pans · Right click menu · Wheel zooms</span>
+                </div>
+              </article>
+              <aside id="map-npc-panel" class="map-npc-panel" hidden>
+                <div class="map-npc-panel-header">
+                  <div class="map-npc-panel-heading">
+                    <div id="map-npc-panel-title" class="map-npc-panel-title"></div>
+                    <div id="map-npc-panel-subtitle" class="map-npc-panel-subtitle muted"></div>
+                  </div>
+                  <button type="button" id="map-npc-panel-close" class="icon-button" title="Close" aria-label="Close NPC panel">
+                    <i data-lucide="x"></i>
+                  </button>
+                </div>
+                <p id="map-npc-panel-status" class="map-npc-panel-status" role="status"></p>
+                <div id="map-npc-panel-content" class="map-npc-panel-content"></div>
+              </aside>
+            </div>
+          </section>
+        </section>
+        <div id="actions" hidden>
+          <div class="actions-header">
+            <span class="actions-title">Actions</span>
+            <span id="actions-profile" class="actions-profile muted"></span>
+          </div>
+          <div id="actions-buttons" class="actions-buttons"></div>
+          <p id="actions-message" class="actions-message" role="status" hidden></p>
+        </div>
+      </main>
+      <aside id="side-panel" aria-label="Logs and statistics">
+        <div id="side-panel-tabs" class="side-panel-tabs" aria-label="Side panel">
+          <div class="side-panel-tab-buttons">
+            <button type="button" data-panel="logs" title="Worker logs" aria-label="Worker logs" class="active" aria-current="page"><i data-lucide="terminal"></i><span>Logs</span></button>
+            <button type="button" data-panel="report" title="Statistics" aria-label="Statistics"><i data-lucide="activity"></i><span>Statistics</span></button>
+          </div>
+          <button id="toggle-side-panel" type="button" class="icon-button side-panel-toggle" title="Collapse logs and statistics" aria-label="Collapse logs and statistics" aria-expanded="true">
+            <i data-lucide="panel-right-close"></i>
+          </button>
+        </div>
+        <section id="side-panel-logs" class="side-panel-pane" role="tabpanel">
+          <div class="side-pane-head">
+            <div class="side-pane-title">
+              <span class="side-pane-icon"><i data-lucide="terminal"></i></span>
+              <div>
+                <h4>Worker logs</h4>
+                <p id="worker-log-status" class="side-pane-status">Select a profile to view its latest worker log.</p>
+              </div>
+            </div>
+            <div class="side-pane-actions">
+              <button id="worker-log-refresh" type="button" class="icon-button" title="Refresh logs" aria-label="Refresh logs"><i data-lucide="refresh-cw"></i></button>
+              <button id="worker-log-copy" type="button" class="icon-button" title="Copy all logs" aria-label="Copy all logs"><i data-lucide="copy"></i></button>
+            </div>
+          </div>
+          <div class="worker-log-toolbar">
+            <span id="worker-log-badge" class="worker-log-badge">No worker</span>
+            <span id="worker-log-meta">0 lines</span>
+          </div>
+          <pre id="worker-log-output">No worker log loaded.</pre>
+        </section>
+        <section id="side-panel-report" class="side-panel-pane" role="tabpanel" hidden>
+          <div class="side-pane-head">
+            <div class="side-pane-title">
+              <span class="side-pane-icon"><i data-lucide="activity"></i></span>
+              <div>
+                <h4>Statistics</h4>
+                <p id="training-report-status" class="side-pane-status"></p>
+              </div>
+            </div>
+            <div class="side-pane-actions">
+              <button id="statistics-refresh" type="button" class="icon-button" title="Refresh statistics" aria-label="Refresh statistics"><i data-lucide="refresh-cw"></i></button>
+            </div>
+          </div>
+          <div class="side-pane-scroll">
+            <div id="training-stats" class="training-stats"></div>
+            <details class="statistics-settings" open>
+              <summary>
+                <span><i data-lucide="sliders-horizontal"></i> Displayed statistics</span>
+                <span id="statistics-enabled-count" class="statistics-count">0 / 13</span>
+              </summary>
+              <div class="statistics-toggle-list">
+                <div class="statistics-toggle-group">
+                  <h5>Player</h5>
+                  <div class="statistics-toggle-grid">
+                    <label class="check-row"><input type="checkbox" data-statistics-option="expPerHour" /> EXP / hour</label>
+                    <label class="check-row"><input type="checkbox" data-statistics-option="spPerHour" /> SP / hour</label>
+                    <label class="check-row"><input type="checkbox" data-statistics-option="expGained" /> EXP gained</label>
+                    <label class="check-row"><input type="checkbox" data-statistics-option="spGained" /> SP gained</label>
+                    <label class="check-row"><input type="checkbox" data-statistics-option="levelUps" /> Level ups</label>
+                    <label class="check-row"><input type="checkbox" data-statistics-option="deaths" /> Deaths</label>
+                  </div>
+                </div>
+                <div class="statistics-toggle-group">
+                  <h5>Loot</h5>
+                  <div class="statistics-toggle-grid">
+                    <label class="check-row"><input type="checkbox" data-statistics-option="itemsPerHour" /> Items / hour</label>
+                    <label class="check-row"><input type="checkbox" data-statistics-option="goldPerHour" /> Gold / hour</label>
+                    <label class="check-row"><input type="checkbox" data-statistics-option="itemsPicked" /> Items looted</label>
+                    <label class="check-row"><input type="checkbox" data-statistics-option="goldGained" /> Gold gained</label>
+                  </div>
+                </div>
+                <div class="statistics-toggle-group">
+                  <h5>Enemy</h5>
+                  <div class="statistics-toggle-grid">
+                    <label class="check-row"><input type="checkbox" data-statistics-option="killsPerHour" /> Kills / hour</label>
+                    <label class="check-row"><input type="checkbox" data-statistics-option="kills" /> Kills</label>
+                  </div>
+                </div>
+                <div class="statistics-toggle-group">
+                  <h5>Bot</h5>
+                  <div class="statistics-toggle-grid">
+                    <label class="check-row"><input type="checkbox" data-statistics-option="bottingTime" /> Botting time</label>
+                  </div>
+                </div>
+              </div>
+            </details>
+          </div>
+        </section>
+      </aside>
+    </div>
+    <div id="profile-hotkey-hint" class="profile-hotkey-hint" role="status" aria-live="polite" hidden></div>
+    <div id="profile-modal" class="modal-backdrop" hidden>
+      <div class="item-info-modal-card client-modal-card" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
+        <div class="item-info-modal-header">
+          <div class="item-info-heading-text">
+            <h3 id="profile-modal-title">Add account</h3>
+            <code>Create a profile with its autologin account</code>
+          </div>
+          <button type="button" class="icon-button" data-cancel-setup title="Close" aria-label="Close">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div class="item-info-modal-body client-modal-body">
+          <form id="create-profile" class="setup-form" autocomplete="off" hidden>
+            <label>Client<select name="client" required></select></label>
+            <label>Username / email<input name="username" maxlength="128" autocomplete="off" required /></label>
+            <label
+              >Password<input
+                name="password"
+                type="text"
+                class="secret-input"
+                maxlength="256"
+                autocomplete="off"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
+                data-lpignore="true"
+                data-1p-ignore="true"
+                data-bwignore="true"
+                data-form-type="other"
+                required
+            /></label>
+            <label
+              >Secondary password<input
+                name="secondaryPassword"
+                type="text"
+                class="secret-input"
+                maxlength="256"
+                autocomplete="off"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
+                data-lpignore="true"
+                data-1p-ignore="true"
+                data-bwignore="true"
+                data-form-type="other"
+            /></label>
+            <label>Server name<input name="serverName" maxlength="128" /></label>
+            <label>Channel<input name="channel" type="number" min="1" max="255" value="1" required /></label>
+            <label>Character<input name="character" maxlength="128" /></label>
+            <div class="form-actions">
+              <button type="submit"><i data-lucide="save"></i> Save account</button>
+              <button type="button" data-cancel-setup><i data-lucide="x"></i> Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div id="client-modal" class="modal-backdrop" hidden>
+      <div class="item-info-modal-card client-modal-card" role="dialog" aria-modal="true" aria-labelledby="client-modal-title">
+        <div class="item-info-modal-header">
+          <div class="item-info-heading-text">
+            <h3 id="client-modal-title">Add client</h3>
+            <code>Register a game installation</code>
+          </div>
+          <button type="button" class="icon-button" data-cancel-setup title="Close" aria-label="Close">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div class="item-info-modal-body client-modal-body">
+          <form id="create-client" class="setup-form" autocomplete="off" hidden>
+            <label>Client name<input name="name" maxlength="64" required /></label>
+            <label>Install folder<input name="installPath" maxlength="512" placeholder="C:\Silkroad" required /></label>
+            <label>Executable<input name="executable" maxlength="128" value="sro_client.exe" /></label>
+            <label
+              >Client type
+              <select name="clientType">
+                <option value="Vietnam">Vietnam</option>
+                <option value="Vietnam193">Vietnam193</option>
+                <option value="Vietnam274">Vietnam274</option>
+                <option value="Chinese_Old">Chinese_Old</option>
+                <option value="Chinese">Chinese</option>
+                <option value="Global">Global</option>
+                <option value="Turkey">Turkey</option>
+                <option value="VTC_Game">VTC_Game</option>
+                <option value="Taiwan">Taiwan</option>
+                <option value="Taiwan_Old">Taiwan_Old</option>
+                <option value="Korean">Korean</option>
+                <option value="Japanese">Japanese</option>
+                <option value="Japanese_Old">Japanese_Old</option>
+                <option value="RuSro">RuSro</option>
+                <option value="Rigid">Rigid</option>
+                <option value="Thailand">Thailand</option>
+              </select>
+            </label>
+            <div class="form-actions">
+              <button type="submit"><i data-lucide="save"></i> Save client</button>
+              <button type="button" data-cancel-setup><i data-lucide="x"></i> Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div id="skill-info-modal" class="modal-backdrop" hidden>
+      <div class="item-info-modal-card" role="dialog" aria-modal="true" aria-labelledby="skill-info-title">
+        <div class="item-info-modal-header">
+          <div class="item-info-heading">
+            <span id="skill-info-icon" class="item-info-icon-wrap"></span>
+            <div class="item-info-heading-text">
+              <h3 id="skill-info-title">Skill info</h3>
+              <code id="skill-info-code"></code>
+            </div>
+          </div>
+          <button id="skill-info-close" type="button" class="icon-button" title="Close" aria-label="Close">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div id="skill-info-body" class="item-info-modal-body"></div>
+      </div>
+    </div>
+    <div id="advanced-settings-modal" class="modal-backdrop" hidden>
+      <div class="item-info-modal-card advanced-settings-card" role="dialog" aria-modal="true" aria-labelledby="advanced-settings-title">
+        <div class="item-info-modal-header">
+          <div class="item-info-heading">
+            <span class="item-info-icon-wrap"><i data-lucide="settings"></i></span>
+            <div class="item-info-heading-text">
+              <h3 id="advanced-settings-title">Advanced settings</h3>
+              <code>Manager appearance and customization</code>
+            </div>
+          </div>
+          <button id="advanced-settings-close" type="button" class="icon-button" title="Close" aria-label="Close">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div class="item-info-modal-body advanced-settings-body">
+          <section class="advanced-settings-section">
+            <div class="advanced-settings-section-head">
+              <h4>Custom CSS</h4>
+              <span class="muted">Stored in Profiles.json</span>
+            </div>
+            <label class="advanced-settings-field"
+              >Stylesheet
+              <textarea
+                id="custom-css-input"
+                spellcheck="false"
+                autocomplete="off"
+                placeholder="/* Example: */
+:root { --accent: #7c5cff; }"
+              ></textarea>
+            </label>
+            <p id="custom-css-status" class="advanced-settings-status" role="status" aria-live="polite"></p>
+          </section>
+          <div class="form-actions advanced-settings-actions">
+            <button id="custom-css-apply" type="button"><i data-lucide="check"></i> Apply</button>
+            <button id="custom-css-reset" type="button"><i data-lucide="rotate-ccw"></i> Reset</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="item-info-modal" class="modal-backdrop" hidden>
+      <div class="item-info-modal-card" role="dialog" aria-modal="true" aria-labelledby="item-info-title">
+        <div class="item-info-modal-header">
+          <div class="item-info-heading">
+            <span id="item-info-icon" class="item-info-icon-wrap"></span>
+            <div class="item-info-heading-text">
+              <h3 id="item-info-title">Item info</h3>
+              <code id="item-info-code"></code>
+            </div>
+          </div>
+          <button id="item-info-close" type="button" class="icon-button" title="Close" aria-label="Close">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div id="item-info-body" class="item-info-modal-body"></div>
+      </div>
+    </div>
+    <script src="/assets/lucide.min.js"></script>
+    <script type="module" src="/assets/js/main.js"></script>
+  </body>
+</html>

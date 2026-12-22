@@ -6,7 +6,7 @@
     <OutputPath>.\..\..\Build\Data\Bots</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <Description>An automatic alchemy botbase for RSBot</Description>
-    <Copyright>Copyright © 2018-2026 RSBot Team; 2026 Silkroad Developer Community</Copyright>
+    <Copyright>Copyright © 2022-2026 RSBot Team; 2026 Silkroad Developer Community</Copyright>
     <PackageProjectUrl>https://github.com/Silkroad-Developer-Community/OasisBot</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Silkroad-Developer-Community/OasisBot</RepositoryUrl>
     <OutputType>Library</OutputType>

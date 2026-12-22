@@ -30,7 +30,7 @@ internal class GatewayLoginResponse : IPacketHandler
     {
         if (packet.ReadByte() == 0x01)
         {
-            Log.NotifyLang("AuthGetewaySuccess");
+            Log.Notify("Gateway authentication successful!");
             PendingQueueManager.End();
 
             if (Game.ClientType == GameClientType.Japanese)
@@ -65,29 +65,33 @@ internal class GatewayLoginResponse : IPacketHandler
         switch (code)
         {
             case 1:
-                Log.NotifyLang("AuthGatewayWrongIdPw");
+                Log.Notify("Wrong username or password entered!");
                 break;
 
             case 2:
-                Log.NotifyLang("AuthAccountBanned");
+                Log.Notify(
+                    "Your account has been blocked by the server administrator. Please use a different account for the auto login!"
+                );
                 break;
 
             case 3:
-                Log.NotifyLang("AuthAccountAlreadyInGame");
+                Log.Notify("This account is already in the game!");
                 break;
 
             case 4:
-                Log.WarnLang("ServerCheck");
+                Log.Warn("The selected server is under maintenance. Retrying to login in a few seconds...");
                 AutoLogin.Handle();
                 break;
 
             case 5:
-                Log.WarnLang("ServerFull");
+                Log.Warn("The server is full! A new login attempt will be made shortly...");
                 AutoLogin.Handle();
                 break;
 
             case 15:
-                Log.WarnLang("APIServerError");
+                Log.Warn(
+                    "You cannot login to the game as your account is either inactivated or in the activating process. Please try again after completing the activating process from the portal (or website)."
+                );
                 break;
 
             case 26: // queue
@@ -101,16 +105,16 @@ internal class GatewayLoginResponse : IPacketHandler
 
             case 28: // isro block
             case 29: // ksro block
-                Log.WarnLang("ServerFull");
+                Log.Warn("The server is full! A new login attempt will be made shortly...");
                 AutoLogin.Handle();
                 break;
 
             case 43:
-                Log.WarnLang("TooManyAttempts");
+                Log.Warn("This account has been temporary blocked due to excessive login attempt.");
                 break;
 
             default:
-                Log.WarnLang("AuthFailed", code);
+                Log.Warn($"Failed to login to login server. ({code})");
                 break;
         }
     }

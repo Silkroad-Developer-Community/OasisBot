@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <OutputPath>.\..\..\Build\Data\Plugins</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Description>A open source bot for Silkroad Online</Description>
+    <Copyright>Copyright © 2025-2026 Silkroad Developer Community</Copyright>
+    <PackageProjectUrl>https://github.com/Silkroad-Developer-Community/OasisBot</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Silkroad-Developer-Community/OasisBot</RepositoryUrl>
+    <OutputType>Library</OutputType>
+    <PythonVersion>3.15.2</PythonVersion>
+    <PythonRuntimeDir>$(OutputPath)\..\Python\PyRuntime\</PythonRuntimeDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="API\Interface\**" />
+    <EmbeddedResource Remove="API\Interface\**" />
+    <None Remove="API\Interface\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="pythonnet" Version="3.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\Botbases\RSBot.Training\RSBot.Training.csproj" />
+    <ProjectReference Include="..\..\Library\RSBot.Core\RSBot.Core.csproj" />
+    <ProjectReference Include="..\RSBot.Chat\RSBot.Chat.csproj" />
+    <ProjectReference Include="..\RSBot.General\RSBot.General.csproj" />
+  </ItemGroup>
+
+  <Target Name="DownloadPythonRuntime" BeforeTargets="Build">
+    <PropertyGroup>
+      <!-- Path to the python runtime directory (trimmed to avoid shell escaping issues) -->
+      <PythonRuntimeDirFull>$([System.IO.Path]::GetFullPath('$(PythonRuntimeDir)').TrimEnd('\'))</PythonRuntimeDirFull>
+      <PythonDownloadArguments>-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$(MSBuildProjectDirectory)\..\..\scripts\download_python.ps1" -PythonVersion "$(PythonVersion)" -DestinationPath "$(PythonRuntimeDirFull)"</PythonDownloadArguments>
+    </PropertyGroup>
+
+    <Message
+      Importance="high"
+      Text="[Python-Build] Looking for PythonRuntime at: $(PythonRuntimeDirFull)"
+    />
+
+    <Exec Command="where.exe /q pwsh.exe&#x0D;&#x0A;if errorlevel 1 (powershell.exe $(PythonDownloadArguments)) else (pwsh.exe $(PythonDownloadArguments))" />
+
+    <Message Importance="high" Text="[Python-Build] Python Check/Installation process finished." />
+  </Target>
+</Project>

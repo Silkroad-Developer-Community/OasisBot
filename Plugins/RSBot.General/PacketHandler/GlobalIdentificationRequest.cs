@@ -50,11 +50,11 @@ internal class GlobalIdentificationRequest : IPacketHandler
             );
             if (selectedAccount == null)
             {
-                Log.WarnLang("RSBot.General", "AgentServerConnectingError");
+                Log.Warn("Could not connect to the agent server because account could not be found!");
                 return;
             }
 
-            Log.NotifyLang("RSBot.General", "AuthAgentCertify");
+            Log.Notify("Sending agent server certify...");
 
             var opcode = (ushort)(Game.ClientType == GameClientType.Rigid ? 0x6118 : 0x6103);
             var response = new Packet(opcode, true);

@@ -914,6 +914,27 @@ public class Player : SpawnedBionic
     }
 
     /// <summary>
+    ///     Finds a usable return scroll in the inventory.
+    /// </summary>
+    /// <returns></returns>
+    private InventoryItem FindReturnScroll()
+    {
+        var typeIdFilter = new TypeIdFilter(3, 3, 3, 1);
+        return Inventory.GetItem(item =>
+            typeIdFilter.EqualsRefItem(item.Record) && item.Record.ReqLevel1 <= Game.Player.Level
+        );
+    }
+
+    /// <summary>
+    ///     Gets whether a return scroll can currently be used.
+    /// </summary>
+    /// <returns></returns>
+    public bool CanUseReturnScroll()
+    {
+        return State.ScrollState == ScrollState.Cancel && FindReturnScroll() != null;
+    }
+
+    /// <summary>
     ///     Uses the return scroll.
     /// </summary>
     /// <returns></returns>
@@ -922,10 +943,7 @@ public class Player : SpawnedBionic
         if (State.ScrollState != ScrollState.Cancel)
             return false;
 
-        var typeIdFilter = new TypeIdFilter(3, 3, 3, 1);
-        var slotItem = Inventory.GetItem(item =>
-            typeIdFilter.EqualsRefItem(item.Record) && item.Record.ReqLevel1 <= Game.Player.Level
-        );
+        var slotItem = FindReturnScroll();
         if (slotItem == null)
             return false;
 

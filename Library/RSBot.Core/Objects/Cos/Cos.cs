@@ -169,6 +169,60 @@ public class Cos : SpawnedEntity
         return true;
     }
 
+    public virtual bool SetAttackMode(bool aggressive, out string error)
+    {
+        error = "This pet cannot toggle attack mode.";
+        return false;
+    }
+
+    public bool AttackTarget(uint targetId, out string error)
+    {
+        error = null;
+        if (targetId == 0)
+        {
+            error = "Select a target first.";
+            return false;
+        }
+
+        var packet = new Packet(0x70C5);
+        packet.WriteUInt(UniqueId);
+        packet.WriteByte(CosCommand.Attack);
+        packet.WriteUInt(targetId);
+        PacketManager.SendPacket(packet, PacketDestination.Server);
+        return true;
+    }
+
+    protected bool SendPetOption(byte kind, uint option, out string error)
+    {
+        error = null;
+        var packet = new Packet(0x7420);
+        packet.WriteUInt(UniqueId);
+        packet.WriteByte(kind);
+        packet.WriteUInt(option);
+
+        var awaitResult = new AwaitCallback(
+            response =>
+            {
+                var result = response.ReadByte();
+                if (result != 1)
+                    return AwaitCallbackResult.Fail;
+                if (response.ReadUInt() != UniqueId)
+                    return AwaitCallbackResult.ConditionFailed;
+                response.ReadByte(); // option kind
+                response.ReadUInt(); // option value
+                return AwaitCallbackResult.Success;
+            },
+            0xB420
+        );
+        PacketManager.SendPacket(packet, PacketDestination.Server, awaitResult);
+        awaitResult.AwaitResponse(1000);
+        if (awaitResult.IsCompleted)
+            return true;
+
+        error = "The server did not accept the pet option.";
+        return false;
+    }
+
     public virtual bool Terminate()
     {
         var packet = new Packet(0x70C6);

@@ -40,7 +40,7 @@ public class PetInventoryFullHandler : AbstractTownHandler
         if (PlayerInTownScriptRegion())
             return;
 
-        Log.NotifyLang("ReturnToTownPetInventoryFull");
+        Log.Notify("Returning to town: Pet inventory full.");
         Game.Player.UseReturnScroll();
     }
 }

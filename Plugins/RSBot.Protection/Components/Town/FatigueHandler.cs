@@ -31,7 +31,7 @@ public class FatigueHandler : AbstractTownHandler
 
         if (secondsToDC <= 0)
         {
-            Log.WarnLang("FatigueTimeExceeded");
+            Log.Warn("The fatigue time has been exceeded.");
             return;
         }
 
@@ -58,7 +58,7 @@ public class FatigueHandler : AbstractTownHandler
     {
         if (!Kernel.Bot.Running)
         {
-            Log.WarnLang("FatigueBotIsNotRunning");
+            Log.Warn("Returning to town: Canceled as the bot is not running.");
             return;
         }
 
@@ -67,7 +67,7 @@ public class FatigueHandler : AbstractTownHandler
 
         Kernel.Bot.Stop();
         Game.Player.UseReturnScroll();
-        Log.WarnLang("ReturnToTownAndDC");
+        Log.Warn("Returning to town: It's time for return and disconnect from the server.");
 
         Thread.Sleep(40000); // for slowest return scrolls and teleportation lag
         Kernel.Proxy?.Shutdown();

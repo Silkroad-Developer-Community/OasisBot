@@ -31,8 +31,12 @@ internal class GameResetRequest : IPacketHandler
 
         if (Game.Clientless)
         {
-            Packet gameResetResponse = new Packet(0x34B6);
-            PacketManager.SendPacket(gameResetResponse, PacketDestination.Server);
+            var deferredForAttach = Kernel.Proxy != null && Kernel.Proxy.TryDeferAttachGameReset();
+            if (!deferredForAttach)
+            {
+                Packet gameResetResponse = new Packet(0x34B6);
+                PacketManager.SendPacket(gameResetResponse, PacketDestination.Server);
+            }
         }
 
         if (Game.Player.Teleportation == null)

@@ -1,0 +1,52 @@
+:root {
+  font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+  color-scheme: dark;
+  background: #0b1016;
+  color: #e8eef6;
+  --bg: #0b1016;
+  --surface: #121923;
+  --surface-2: #182230;
+  --surface-3: #202d3d;
+  --border: #263445;
+  --border-strong: #3a4b61;
+  --text: #e8eef6;
+  --muted: #8c9db3;
+  --accent: #58a6ff;
+  --accent-bg: rgba(88, 166, 255, 0.14);
+  --accent-border: rgba(88, 166, 255, 0.48);
+  --accent-text: #a9d1ff;
+  --danger: #ff7b72;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  --radius-sm: 7px;
+  --radius-md: 11px;
+  --radius-lg: 15px;
+}
+* { box-sizing: border-box; scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+body { margin: 0; min-height: 100vh; background: radial-gradient(1200px 700px at 15% -10%, rgba(88, 166, 255, 0.08), transparent 60%), var(--bg); color: var(--text); }
+h1, h2, h3, h4 { margin-top: 0; letter-spacing: -0.015em; }
+h1 { font-size: 1.65rem; }
+h2 { font-size: 1.25rem; }
+h3 { font-size: 1.1rem; }
+h4 { font-size: 0.95rem; }
+button, input, select { font: inherit; color: inherit; background: var(--surface-2); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 8px 11px; }
+button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; cursor: pointer; font-weight: 600; }
+.lucide { width: 16px; height: 16px; flex: 0 0 auto; }
+button:hover:not(:disabled) { background: var(--surface-3); border-color: var(--accent-border); }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent-border); outline-offset: 1px; }
+input, select { width: 100%; }
+input[type='checkbox'], input[type='radio'] { accent-color: var(--accent); }
+input[type='checkbox'], input[type='radio'] { width: auto; flex: 0 0 auto; }
+form { display: grid; gap: 9px; }
+label { display: grid; gap: 5px; color: var(--muted); font-size: 13px; }
+label > input, label > select { color: var(--text); }
+.check-row { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 14px; }
+.check-row input { width: auto; flex: 0 0 auto; }
+.check-input-row { display: flex; align-items: center; flex-wrap: nowrap; gap: 8px 10px; min-width: 0; margin-top: 7px; }
+.check-input-row > .check-row { flex: 1 1 auto; min-width: 0; margin: 0; line-height: 1.25; }
+.inline-number-field { display: inline-flex; align-items: center; flex: 0 0 auto; gap: 6px; margin: 0; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.inline-number-field input[type='number'] { width: 68px; flex: 0 0 auto; padding: 4px 6px; text-align: right; color: var(--text); }
+.muted { color: var(--muted); }
+fieldset { margin: 12px 0; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 14px 14px; }
+legend { padding: 0 8px; color: var(--text); font-weight: 600; }
+::selection { background: var(--accent-bg); color: var(--accent-text); }

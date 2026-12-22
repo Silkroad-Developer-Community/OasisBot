@@ -80,7 +80,7 @@ public class DurabilityLowHandler : AbstractTownHandler
             }
 
             if (Game.Player.UseReturnScroll())
-                Log.WarnLang("ReturnToTownDurLow", item.Record.GetRealName());
+                Log.Warn($"Returning to town: The durability of the item {item.Record.GetRealName()} low.");
 
             break;
         }

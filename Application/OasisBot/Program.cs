@@ -1,33 +1,16 @@
 using System;
 using System.Globalization;
 using System.Linq;
-using System.Reflection;
 using System.Text;
 using CommandLine;
-using CommandLine.Text;
 using RSBot.Core;
 using RSBot.Core.Components;
-using RSBot.Core.Components.Command;
-using RSBot.Core.Event;
-using RSBot.Core.Objects;
+using RSBot.Worker;
 
 namespace RSBot;
 
 internal static class Program
 {
-    public static string AssemblyTitle = Assembly
-        .GetExecutingAssembly()
-        .GetCustomAttribute<AssemblyProductAttribute>()
-        ?.Product;
-
-    public static string AssemblyVersion =
-        $"v{Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyFileVersionAttribute>()?.Version}";
-
-    public static string AssemblyDescription = Assembly
-        .GetExecutingAssembly()
-        .GetCustomAttribute<AssemblyDescriptionAttribute>()
-        ?.Description;
-
     public class CommandLineOptions
     {
         [Option('p', "profile", Required = false, HelpText = "Set the profile name to use.")]
@@ -38,36 +21,6 @@ internal static class Program
 
         [Option('c', "character", Required = false, HelpText = "Set the character name to use.")]
         public string Character { get; set; }
-
-        [Option("launch-client", Required = false, HelpText = "Start with client")]
-        public bool LaunchClient { get; set; }
-
-        [Option("launch-clientless", Required = false, HelpText = "Start clientless")]
-        public bool LaunchClientless { get; set; }
-
-        [Option('h', "help", Required = false, HelpText = "Show help message.")]
-        public bool Help { get; set; }
-    }
-
-    private static void DisplayHelp(ParserResult<CommandLineOptions> result)
-    {
-        var helpText = new HelpText
-        {
-            Heading = new HeadingInfo(AssemblyTitle, AssemblyVersion),
-            AdditionalNewLineAfterOption = false,
-            AddDashesToOption = true,
-        };
-        helpText.AddPreOptionsLine(
-            "Copyright (C) 2017-2021 ngoedde; 2021-2026 RSBot Team; 2026 Silkroad Developer Community"
-        );
-        helpText.AddOptions(result);
-
-        var lines = helpText.ToString().Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
-        var filteredLines = lines.Where(line =>
-            !line.TrimStart().StartsWith("--help") && !line.TrimStart().StartsWith("--version")
-        );
-
-        Console.WriteLine(string.Join(Environment.NewLine, filteredLines));
     }
 
     private static void Main(string[] args)
@@ -80,81 +33,28 @@ internal static class Program
 
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
 
-        var parser = new Parser(with => with.HelpWriter = null);
-        var parserResult = parser.ParseArguments<CommandLineOptions>(args);
+        if (args.Length == 0)
+            return;
 
-        parserResult
-            .WithParsed(options =>
-            {
-                if (options.Help)
-                {
-                    DisplayHelp(parserResult);
-                    Environment.Exit(0);
-                }
+        if (!args[0].Equals("--worker", StringComparison.OrdinalIgnoreCase))
+        {
+            Console.Error.WriteLine("OasisBot is a manager-controlled worker. Start OasisBot-Manager instead.");
+            Environment.ExitCode = 2;
+            return;
+        }
 
-                RunOptions(options);
-                RunHeadless();
-            })
-            .WithNotParsed(errs =>
-            {
-                DisplayHelp(parserResult);
-                Environment.Exit(1);
-            });
+        Environment.ExitCode = WorkerHost.Run(args.Skip(1).ToArray());
     }
 
-    private static void RunHeadless()
+    internal static void RunOptions(CommandLineOptions options)
     {
-        EventManager.SubscribeEvent("OnAddLog", (string message, LogLevel level) =>
-            Terminal.WriteLog($"[{level}] {message}")
-        );
-        EventManager.SubscribeEvent("OnChangeStatusText", (string status) => Terminal.WriteLog($"[Status] {status}"));
-
-        BotCL.Initialize(ProfileManager.SelectedProfile);
-
-        bool running = true;
-        while (running)
-        {
-            var inputLine = Terminal.ReadLine();
-            if (string.IsNullOrWhiteSpace(inputLine))
-                continue;
-
-            var input = inputLine.Split(',');
-            if (input == null || input.Length == 0)
-                continue;
-
-            var command = input[0].ToLowerInvariant();
-            var args = input.Skip(1).ToArray();
-
-            if (command == "exit" || command == "quit" || command == "bye")
-            {
-                running = false;
-                continue;
-            }
-
-            CLIManager.Execute(command, args);
-        }
-    }
-
-    private static void RunOptions(CommandLineOptions options)
-    {
-        if (options.LaunchClient)
-        {
-            Kernel.LaunchMode = "client";
-            Log.Debug("Launching with client dictated by launch paramaters");
-        }
-        else if (options.LaunchClientless)
-        {
-            Kernel.LaunchMode = "clientless";
-            Log.Debug("Launching client as clientless dictated by launch paramaters");
-        }
-
         if (!string.IsNullOrEmpty(options.Profile))
         {
             var profile = options.Profile;
-            if (ProfileManager.ProfileExists(profile))
-                ProfileManager.SetSelectedProfile(profile);
-            else
-                ProfileManager.Add(profile);
+            if (!ProfileManager.ProfileExists(profile))
+                throw new InvalidOperationException($"Profile '{profile}' was not found in Profiles.json.");
+
+            ProfileManager.SetSelectedProfile(profile);
 
             ProfileManager.IsProfileLoadedByArgs = true;
             Log.Debug($"Selected profile by args: {profile}");

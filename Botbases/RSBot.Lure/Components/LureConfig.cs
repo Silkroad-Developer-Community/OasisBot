@@ -6,12 +6,6 @@ namespace RSBot.Lure.Components;
 
 internal static class LureConfig
 {
-    public static bool UseSpeedDrug
-    {
-        get => PlayerConfig.Profile.Lure.UseSpeedDrug;
-        set => PlayerConfig.Profile.Lure.UseSpeedDrug = value;
-    }
-
     public static bool UseHowlingShout
     {
         get => PlayerConfig.Profile.Lure.UseHowlingShout && Game.Player.Race == ObjectCountry.Europe;

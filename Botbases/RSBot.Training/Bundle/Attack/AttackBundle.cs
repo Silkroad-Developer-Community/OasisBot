@@ -1,15 +1,41 @@
-﻿using RSBot.Core;
+﻿using System;
+using System.Collections.Concurrent;
+using RSBot.Core;
 using RSBot.Core.Components;
+using RSBot.Core.Event;
 using RSBot.Core.Objects;
 
 namespace RSBot.Training.Bundle.Attack;
 
 internal class AttackBundle : IBundle
 {
+    private const int TeleportHitGraceMs = 5000;
+
+    private readonly ConcurrentDictionary<uint, int> _lastHitTicks = new();
+
     /// <summary>
     ///     The last tick count for checking func call
     /// </summary>
     private int _lastTick = Kernel.TickCount;
+
+    public AttackBundle()
+    {
+        EventManager.SubscribeEvent("OnEntityHit", new Action<uint, uint, uint, int, bool>(OnEntityHit));
+    }
+
+    private void OnEntityHit(uint actionId, uint executorId, uint targetId, int damage, bool critical)
+    {
+        _lastHitTicks[targetId] = Kernel.TickCount;
+
+        if (_lastHitTicks.Count <= 256)
+            return;
+
+        foreach (var key in _lastHitTicks.Keys)
+        {
+            if (_lastHitTicks.TryGetValue(key, out var tick) && Kernel.TickCount - tick >= TeleportHitGraceMs)
+                _lastHitTicks.TryRemove(key, out _);
+        }
+    }
 
     /// <summary>
     ///     Invokes this instance.
@@ -106,12 +132,12 @@ internal class AttackBundle : IBundle
     /// </summary>
     public void Refresh()
     {
-        //Nothing to do here
+        _lastHitTicks.Clear();
     }
 
     public void Stop()
     {
-        //Nothing to do
+        _lastHitTicks.Clear();
     }
 
     /// <summary>
@@ -123,31 +149,30 @@ internal class AttackBundle : IBundle
         if (SkillManager.TeleportSkill?.CanBeCasted != true || Game.SelectedEntity?.State.LifeState != LifeState.Alive)
             return false;
 
-        var distanceToMonster = Game.SelectedEntity?.DistanceToPlayer;
+        var distanceToMonster = Game.SelectedEntity?.DistanceToPlayer ?? 0;
         var availableDistance = SkillManager.TeleportSkill.Record.Params[3] / 10;
 
         if (availableDistance <= 0)
         {
             Log.Warn("The selected teleportation skill does not have a distance. Is this really a teleport skill?");
-        }
-        else
-        {
-            var distanceAfterCasting = distanceToMonster - availableDistance;
-            if (distanceAfterCasting < 0)
-                distanceAfterCasting *= -1;
-
-            if (distanceAfterCasting < distanceToMonster)
-            {
-                SkillManager.TeleportSkill.CastAt(Game.SelectedEntity.Position);
-
-                Log.Debug(
-                    $"Used teleportation skill [{SkillManager.TeleportSkill.Record.GetRealName()}] (before: {distanceToMonster}m, after: {distanceAfterCasting}m, traveled: {availableDistance}m)"
-                );
-
-                return true;
-            }
+            return false;
         }
 
-        return false;
+        if (distanceToMonster <= 6)
+            return false;
+
+        if (
+            _lastHitTicks.TryGetValue(Game.SelectedEntity.UniqueId, out var lastHitTick)
+            && Kernel.TickCount - lastHitTick < TeleportHitGraceMs
+        )
+            return false;
+
+        SkillManager.TeleportSkill.CastAt(Game.SelectedEntity.Position);
+
+        Log.Debug(
+            $"Used teleportation skill [{SkillManager.TeleportSkill.Record.GetRealName()}] (before: {distanceToMonster}m, travel: {availableDistance}m)"
+        );
+
+        return true;
     }
 }

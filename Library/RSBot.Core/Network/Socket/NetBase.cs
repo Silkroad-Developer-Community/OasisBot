@@ -198,9 +198,6 @@ public class NetBase(bool isClient = false)
                     if (packet.Opcode == 0x5000 || packet.Opcode == 0x9000)
                         continue;
 
-                    if (_isClient && packet.Opcode == 0x2001)
-                        continue;
-
                     try
                     {
                         OnPacketReceived(packet);

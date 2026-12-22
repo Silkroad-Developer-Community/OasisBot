@@ -5,6 +5,7 @@ using System.Net;
 using System.Runtime.InteropServices;
 using System.Text;
 using RSBot.Core;
+using RSBot.Core.Components;
 using RSBot.Core.Network;
 
 namespace RSBot.General.Components;
@@ -90,7 +91,7 @@ internal static class ChineseGatewayLogin
 
     private static byte[] ReadSilpsetToken()
     {
-        var silkroadDirectory = GlobalConfig.Profile.SilkroadDirectory;
+        var silkroadDirectory = ProfileManager.GetClientInstallPath(ProfileManager.SelectedProfile);
         if (string.IsNullOrWhiteSpace(silkroadDirectory))
             throw new InvalidOperationException("Silkroad directory is not configured.");
 

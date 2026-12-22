@@ -56,10 +56,9 @@ public class PluginManager
         }
         catch (Exception ex)
         {
-            File.WriteAllText(
-                Path.Combine(Kernel.BasePath, "Data", "Logs", "boot-error.log"),
-                $"The plugin manager encountered a problem: \n{ex.Message} at {ex.StackTrace}"
-            );
+            var logPath = Path.Combine(Kernel.BasePath, "Data", "Logs", "boot-error.log");
+            Directory.CreateDirectory(Path.GetDirectoryName(logPath));
+            File.WriteAllText(logPath, $"The plugin manager encountered a problem: \n{ex.Message} at {ex.StackTrace}");
             return false;
         }
     }
@@ -75,7 +74,7 @@ public class PluginManager
 
         try
         {
-            var assembly = Assembly.LoadFrom(file);
+            var assembly = LoadExtensionAssembly(file);
             var assemblyTypes = assembly.GetTypes();
 
             foreach (var type in assemblyTypes.Where(t => t.IsPublic && !t.IsAbstract))
@@ -109,5 +108,19 @@ public class PluginManager
         }
 
         return plugins;
+    }
+
+    /// <summary>
+    ///     Loads an extension assembly, reusing one with the same identity that is
+    ///     already loaded (a dependency copied next to the extensions would otherwise
+    ///     make Assembly.LoadFrom throw "Assembly with same name is already loaded").
+    /// </summary>
+    private static Assembly LoadExtensionAssembly(string file)
+    {
+        var name = AssemblyName.GetAssemblyName(file);
+        var loaded = AppDomain
+            .CurrentDomain.GetAssemblies()
+            .FirstOrDefault(assembly => AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), name));
+        return loaded ?? Assembly.LoadFrom(file);
     }
 }

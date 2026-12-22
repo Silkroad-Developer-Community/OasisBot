@@ -36,6 +36,19 @@ internal class EntityUpdateExperienceResponse : IPacketHandler
         else
             experienceAmount = packet.ReadUInt();
 
+        if (Game.ClientType >= GameClientType.Thailand)
+        {
+            packet.ReadLong(); // skill experience
+            var flags = packet.ReadByte();
+            if ((flags & 0x0F) == 1)
+                packet.ReadUInt();
+            if ((flags & 0xF0) == 0x10)
+            {
+                packet.ReadUInt();
+                packet.ReadUInt();
+            }
+        }
+
         Game.Player.Experience += experienceAmount;
 
         var iLevel = Game.Player.Level;
@@ -49,7 +62,11 @@ internal class EntityUpdateExperienceResponse : IPacketHandler
 
         if (Game.Player.Level < iLevel)
         {
-            Game.Player.StatPoints += Convert.ToUInt16((iLevel - oldLevel) * 3);
+            if (Game.ClientType >= GameClientType.Thailand && packet.Remaining >= 2)
+                Game.Player.StatPoints = packet.ReadUShort();
+            else
+                Game.Player.StatPoints += Convert.ToUInt16((iLevel - oldLevel) * 3);
+
             Game.Player.Level = iLevel;
 
             Log.Notify($"Congratulations, your level has increased to lv.{Game.Player.Level}");

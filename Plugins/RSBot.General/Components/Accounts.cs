@@ -28,8 +28,7 @@ internal class Accounts
     /// <summary>
     ///     Get the data file path
     /// </summary>
-    private static string _filePath =>
-        Path.Combine(Kernel.BasePath, "User", ProfileManager.SelectedProfile, "autologin.json");
+    private static string _filePath => ProfileManager.GetAutoLoginFile(ProfileManager.SelectedProfile);
 
     /// <summary>
     ///     Check the saving directory
@@ -64,7 +63,7 @@ internal class Accounts
         }
         catch (Exception ex)
         {
-            Log.NotifyLang("FileNotFound", _filePath);
+            Log.Notify($"Unable to load [{_filePath}] file not found or damaged!");
             Log.Fatal(ex);
         }
     }
@@ -81,16 +80,13 @@ internal class Accounts
 
         try
         {
-            var json = JsonSerializer.Serialize(SavedAccounts, new JsonSerializerOptions
-            {
-                WriteIndented = true
-            });
+            var json = JsonSerializer.Serialize(SavedAccounts, new JsonSerializerOptions { WriteIndented = true });
 
             File.WriteAllText(_filePath, json, Encoding.UTF8);
         }
         catch
         {
-            Log.NotifyLang("FileNotFound", _filePath);
+            Log.Notify($"Unable to load [{_filePath}] file not found or damaged!");
         }
     }
 }

@@ -8,7 +8,7 @@ internal class Deaths : IStatisticCalculator
 {
     private int _deathsCounter;
     public string Name => "Deaths";
-    public string Label => LanguageManager.GetLang("Calculators.Deaths.Label");
+    public string Label => "Deaths";
     public StatisticsGroup Group => StatisticsGroup.Player;
     public string ValueFormat => "{0}";
     public UpdateType UpdateType => UpdateType.Static;

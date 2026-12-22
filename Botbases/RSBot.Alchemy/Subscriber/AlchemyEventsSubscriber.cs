@@ -70,9 +70,7 @@ internal class AlchemyEventsSubscriber
                 break;
 
             case AlchemyType.AttributeStone:
-                Log.Notify(
-                    $"{item?.Record.GetRealName()}: Fusing attribute stone [{ingredient.Record.GetRealName()}]"
-                );
+                Log.Notify($"{item?.Record.GetRealName()}: Fusing attribute stone [{ingredient.Record.GetRealName()}]");
                 break;
 
             default:

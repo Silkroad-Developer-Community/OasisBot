@@ -370,3 +370,6 @@ FodyWeavers.xsd
 
 temp
 **/**.exe
+
+# Fetched at build time by scripts/build.ps1
+Application/Manager/wwwroot/assets/lucide.min.js

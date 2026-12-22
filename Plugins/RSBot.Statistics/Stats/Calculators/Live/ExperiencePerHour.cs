@@ -26,7 +26,7 @@ internal class ExperiencePerHour : IStatisticCalculator
     public string Name => "EXPPerHour";
 
     /// <inheritdoc />
-    public string Label => LanguageManager.GetLang("Calculators.ExperiencePerHour.Label");
+    public string Label => "Experience / hour";
 
     /// <inheritdoc />
     public StatisticsGroup Group => StatisticsGroup.Player;

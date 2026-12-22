@@ -20,7 +20,7 @@ namespace RSBot.Protection
             HealthManaRecoveryHandler.Initialize();
             UniversalPillHandler.Initialize();
             VigorRecoveryHandler.Initialize();
-            StatPointsHandler.Initialize();
+            SpeedDrugHandler.Initialize();
 
             //Pet handlers
             CosHealthRecoveryHandler.Initialize();

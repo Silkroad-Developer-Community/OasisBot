@@ -54,10 +54,9 @@ public class BotbaseManager
         }
         catch (Exception ex)
         {
-            File.WriteAllText(
-                Path.Combine(Kernel.BasePath, "Data", "Logs", "boot-error.log"),
-                $"The botbase manager encountered a problem: \n{ex.Message} at {ex.StackTrace}"
-            );
+            var logPath = Path.Combine(Kernel.BasePath, "Data", "Logs", "boot-error.log");
+            Directory.CreateDirectory(Path.GetDirectoryName(logPath));
+            File.WriteAllText(logPath, $"The botbase manager encountered a problem: \n{ex.Message} at {ex.StackTrace}");
             return false;
         }
     }
@@ -71,10 +70,9 @@ public class BotbaseManager
     {
         var bots = new Dictionary<string, IBotbase>();
 
-        var assembly = Assembly.LoadFrom(file);
-
         try
         {
+            var assembly = LoadExtensionAssembly(file);
             var types = assembly.GetTypes();
 
             foreach (var type in types.Where(t => t.IsPublic && !t.IsAbstract))
@@ -92,5 +90,19 @@ public class BotbaseManager
         }
 
         return bots;
+    }
+
+    /// <summary>
+    ///     Loads an extension assembly, reusing one with the same identity that is
+    ///     already loaded (a dependency copied next to the extensions would otherwise
+    ///     make Assembly.LoadFrom throw "Assembly with same name is already loaded").
+    /// </summary>
+    private static Assembly LoadExtensionAssembly(string file)
+    {
+        var name = AssemblyName.GetAssemblyName(file);
+        var loaded = AppDomain
+            .CurrentDomain.GetAssemblies()
+            .FirstOrDefault(assembly => AssemblyName.ReferenceMatchesDefinition(assembly.GetName(), name));
+        return loaded ?? Assembly.LoadFrom(file);
     }
 }

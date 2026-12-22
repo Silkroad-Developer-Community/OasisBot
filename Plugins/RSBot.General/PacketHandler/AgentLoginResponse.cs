@@ -48,23 +48,23 @@ internal class AgentLoginResponse : IPacketHandler
         switch (code)
         {
             case 1:
-                Log.WarnLang("C9");
+                Log.Warn("Failed to connect to server. (C9)");
                 break;
 
             case 2:
-                Log.WarnLang("C10");
+                Log.Warn("Failed to connect to server. (C10)");
                 break;
 
             case 3:
-                Log.WarnLang("C10");
+                Log.Warn("Failed to connect to server. (C10)");
                 break;
 
             case 4:
-                Log.WarnLang("ServerFull");
+                Log.Warn("The server is full! A new login attempt will be made shortly...");
                 break;
 
             case 5:
-                Log.WarnLang("IpLimit");
+                Log.Warn("Failed to connect to the server because access to the current IP has exceeded its limit.");
                 break;
             default:
                 Log.Warn($"Unknown agent server login error code: {code:X}");

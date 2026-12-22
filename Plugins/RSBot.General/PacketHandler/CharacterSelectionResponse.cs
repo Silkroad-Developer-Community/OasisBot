@@ -27,7 +27,7 @@ internal class CharacterSelectionResponse : IPacketHandler
     /// <param name="packet">The packet.</param>
     public void Invoke(Packet packet)
     {
-        Log.NotifyLang("Welcome");
-        Log.StatusLang("Ready");
+        Log.Notify("Welcome to another adventure on the silkroad!");
+        Log.Status("Ready");
     }
 }

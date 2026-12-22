@@ -12,7 +12,6 @@ namespace RSBot.Core.PlayerConfigProfile
         public bool StayAtCenter { get; set; } = false;
         public bool StayAtCenterForN { get; set; } = false;
         public int StayAtCenterForSeconds { get; set; } = 5;
-        public bool UseSpeedDrug { get; set; } = false;
         public bool UseHowlingShout { get; set; } = false;
         public bool UseNormalAttack { get; set; } = false;
         public bool NoHowlingAtCenter { get; set; } = false;

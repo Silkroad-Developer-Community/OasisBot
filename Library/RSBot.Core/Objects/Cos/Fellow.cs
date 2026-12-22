@@ -155,6 +155,24 @@ public class Fellow : Cos
     //    return false;
     //}
 
+    public override bool SetAttackMode(bool aggressive, out string error)
+    {
+        var settings = Settings;
+        if (aggressive)
+            settings |= 0x10;
+        else
+            settings &= ~0x10;
+        return SendPetOption(2, unchecked((uint)settings), out error);
+    }
+
+    public override bool Terminate()
+    {
+        var packet = new Packet(0x7116);
+        packet.WriteInt(UniqueId);
+        PacketManager.SendPacket(packet, PacketDestination.Server);
+        return true;
+    }
+
     public override void Deserialize(Packet packet)
     {
         Experience = packet.ReadLong();
@@ -168,6 +186,6 @@ public class Fellow : Cos
         Inventory = new InventoryItemCollection(packet);
 
         if (string.IsNullOrWhiteSpace(Name))
-            Name = LanguageManager.GetLangBySpecificKey("RSBot", "LabelPetName");
+            Name = "< No Name >";
     }
 }

@@ -26,7 +26,7 @@ public class PartyMatchingDeleteResponse : IPacketHandler
         if (packet.ReadByte() != 0x01)
             return;
 
-        Log.NotifyLang("PartyEntryRemoved");
+        Log.Notify("Party matching entry removed!");
 
         Container.PartyMatching?.ResetEntry(allowAutoReform: true);
     }

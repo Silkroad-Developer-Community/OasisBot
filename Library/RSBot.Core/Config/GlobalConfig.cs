@@ -29,7 +29,7 @@ public static class GlobalConfig
 
     private static Config<GlobalConfigProfile> LoadGlobalConfig()
     {
-        var path = Path.Combine(Kernel.BasePath, "User", $"{ProfileManager.SelectedProfile}.json");
+        var path = ProfileManager.GetProfileFile(ProfileManager.SelectedProfile);
         var cfg = new Config<GlobalConfigProfile>(path);
         cfg.Load();
         return cfg;
@@ -52,10 +52,7 @@ public static class GlobalConfig
 
     public static string GetSilkroadDirectoryFromProfile(string profileName)
     {
-        var path = Path.Combine(Kernel.BasePath, "User", $"{profileName}.json");
-        var cfg = new Config<GlobalConfigProfile>(path);
-        cfg.Load();
-        return cfg.Data.SilkroadDirectory;
+        return ProfileManager.GetClientInstallPath(profileName);
     }
 
     public class GlobalConfigProfile
@@ -72,7 +69,5 @@ public static class GlobalConfig
         public string Pk2Key { get; set; } = "169841";
         public int DivisionIndex { get; set; } = 0;
         public int GatewayIndex { get; set; } = 0;
-        public string SilkroadDirectory { get; set; } = string.Empty;
-        public string SilkroadExecutable { get; set; } = string.Empty;
     }
 }

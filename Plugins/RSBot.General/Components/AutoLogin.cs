@@ -32,13 +32,15 @@ internal static class AutoLogin
     /// </summary>
     public static async void Handle()
     {
+        if (Game.SuppressAutoLogin)
+            return;
         if (Pending)
             return;
 
         if (_busy)
             return;
 
-        Log.StatusLang("WaitingUser");
+        Log.Status("Waiting for the user to login...");
 
         _busy = true;
 
@@ -57,7 +59,7 @@ internal static class AutoLogin
         if (selectedAccount == null)
         {
             _busy = false;
-            Log.WarnLang("NoHaveAccountForAutoLogin");
+            Log.Warn("An account for autologin is not selected. Waiting manual login...");
             await Task.Delay(5000);
             ClientlessManager.RequestServerList();
             return;
@@ -66,11 +68,13 @@ internal static class AutoLogin
         var server = Serverlist.GetServerByName(selectedAccount.Servername);
         if (server == null && Serverlist.Servers != null)
         {
-            Log.NotifyLang("ServerNotFound", selectedAccount.Servername);
+            Log.Notify(
+                $"The server [{selectedAccount.Servername}] assigned to this account could not be found in the serverlist!"
+            );
 
             server = Serverlist.Servers.First();
 
-            Log.NotifyLang("SelectedFirstServer", server.Name);
+            Log.Notify($"Selected [{server.Name}] server for auto login!");
         }
 
         Game.JoinedServer = server.Name;
@@ -80,7 +84,7 @@ internal static class AutoLogin
         {
             _busy = false;
 
-            Log.NotifyLang("ServerCheck");
+            Log.Notify("The selected server is under maintenance. Retrying to login in a few seconds...");
 
             await Task.Delay(5000);
             ClientlessManager.RequestServerList();
@@ -110,6 +114,12 @@ internal static class AutoLogin
                 Cts.Dispose();
                 Cts = null;
             }
+        }
+
+        if (Game.SuppressAutoLogin)
+        {
+            _busy = false;
+            return;
         }
 
         SendLoginRequest(selectedAccount, server);
@@ -155,7 +165,7 @@ internal static class AutoLogin
     /// <param name="server">The server.</param>
     private static void SendLoginRequest(Account account, Server server)
     {
-        Log.NotifyLang("LoginCredentials", server.Name);
+        Log.Notify($"Sending login credentials to the [{server.Name}] server...");
 
         ushort opcode = 0x6102;
         if (Game.ClientType >= GameClientType.Chinese)
@@ -242,7 +252,7 @@ internal static class AutoLogin
         var captcha = GlobalConfig.Profile.Bot.StaticCaptcha;
         captcha ??= string.Empty;
 
-        Log.NotifyLang("EnteringCaptcha", captcha);
+        Log.Notify($"Entering captcha ['{captcha}']...");
 
         var packet = new Packet(0x6323);
         packet.WriteString(captcha);

@@ -61,7 +61,7 @@ public class DeadHandler : AbstractTownHandler
 
         var timeOut = PlayerConfig.Profile.Protection.DeadTimeoutSeconds;
 
-        Log.WarnLang("ResurrectSPointSeconds", timeOut);
+        Log.Warn($"Resurrect at the specified point in {timeOut} seconds");
 
         await Task.Delay(timeOut * 1000);
 

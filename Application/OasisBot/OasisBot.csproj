@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
     <RootNamespace>RSBot</RootNamespace>
@@ -17,6 +17,7 @@
     <OutputType>Exe</OutputType>
     <InformationalVersion>2.10.1</InformationalVersion>
     <AssemblyVersion>2.10.1</AssemblyVersion>
+    <ApplicationIcon>app.ico</ApplicationIcon>
     <PlatformTarget>x86</PlatformTarget>
   </PropertyGroup>
 

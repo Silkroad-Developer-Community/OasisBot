@@ -1,9 +1,11 @@
-﻿using RSBot.Core.Plugins;
+﻿using System.Threading;
+using System.Threading.Tasks;
+using RSBot.Core.Plugins;
 using RSBot.Party.Subscribers;
 
 namespace RSBot.Party
 {
-    public class PartyPlugin : IPlugin
+    public class PartyPlugin : IPlugin, IWorkerCommandHandler
     {
         public string InternalName => "RSBot.Party";
         public static PartyPlugin Instance { get; private set; }
@@ -17,5 +19,12 @@ namespace RSBot.Party
         }
 
         public void OnLoadCharacter() { }
+
+        public bool CanHandleWorkerCommand(string command) => PartyWorkerBridge.CanHandle(command);
+
+        public Task<WorkerCommandResult> HandleWorkerCommandAsync(
+            string command,
+            CancellationToken cancellationToken
+        ) => PartyWorkerBridge.HandleAsync(command, cancellationToken);
     }
 }

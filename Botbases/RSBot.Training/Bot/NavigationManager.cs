@@ -11,7 +11,7 @@ using RSBot.Core.Objects;
 
 namespace RSBot.Training.Bot;
 
-internal static class NavigationManager
+public static class NavigationManager
 {
     private const string LinkageUrl =
         "https://github.com/Silkroad-Developer-Community/Silkroad-NavLink/releases/latest/download/navigation_linkage.json.gz";
@@ -277,6 +277,76 @@ internal static class NavigationManager
         return true;
     }
 
+    /// <summary>
+    /// Calculates a navlink path between two arbitrary positions without changing the training path.
+    /// </summary>
+    public static bool TryCalculatePath(
+        Position startPos,
+        Position targetPos,
+        out List<NodePathStep> path,
+        bool allowTeleport = true
+    )
+    {
+        path = null;
+
+        if (!LoadLinkageData())
+        {
+            if (!FetchRemoteLinkageData().GetAwaiter().GetResult())
+                return false;
+        }
+
+        NavigationLinkage linkage;
+        lock (_linkageLock)
+        {
+            linkage = _linkage;
+        }
+
+        if (linkage?.Nodes == null || linkage.Edges == null)
+            return false;
+
+        var idToSid = new Dictionary<string, string>();
+        var sidToNids = new Dictionary<string, List<string>>();
+
+        foreach (var kvp in linkage.Nodes)
+        {
+            var sid = GetSemanticName(kvp.Value.X, kvp.Value.Y, kvp.Value.Region);
+            idToSid[kvp.Key] = sid;
+            if (!sidToNids.ContainsKey(sid))
+                sidToNids[sid] = new List<string>();
+            sidToNids[sid].Add(kvp.Key);
+        }
+
+        var startNodeId = GetNearestNodeId(startPos, linkage);
+        var endNodeId = GetNearestNodeId(targetPos, linkage);
+        if (startNodeId == null || endNodeId == null)
+            return false;
+        if (!idToSid.TryGetValue(startNodeId, out var startSid) || !idToSid.TryGetValue(endNodeId, out var endSid))
+            return false;
+
+        var adjSid = new Dictionary<string, List<SemanticEdge>>();
+        foreach (var edge in linkage.Edges.Values)
+        {
+            if (!allowTeleport && string.Equals(edge.Type, "teleport", StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (!idToSid.TryGetValue(edge.From, out var uSid) || !idToSid.TryGetValue(edge.To, out var vSid))
+                continue;
+
+            if (!adjSid.ContainsKey(uSid))
+                adjSid[uSid] = new List<SemanticEdge>();
+            adjSid[uSid].Add(new SemanticEdge { ToSid = vSid, EdgeData = edge });
+
+            if (edge.Type == "walk")
+            {
+                if (!adjSid.ContainsKey(vSid))
+                    adjSid[vSid] = new List<SemanticEdge>();
+                adjSid[vSid].Add(new SemanticEdge { ToSid = uSid, EdgeData = edge });
+            }
+        }
+
+        path = FindPath(startSid, endSid, adjSid, sidToNids, linkage);
+        return path != null;
+    }
+
     private static string GetNearestNodeId(Position pos, NavigationLinkage linkage)
     {
         string nearestId = null;
@@ -506,7 +576,7 @@ internal static class NavigationManager
     }
 }
 
-internal class NodePathStep
+public class NodePathStep
 {
     public string NodeId { get; set; }
     public Position Position { get; set; }

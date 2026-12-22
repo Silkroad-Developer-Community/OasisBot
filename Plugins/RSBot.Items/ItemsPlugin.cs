@@ -1,4 +1,5 @@
-﻿using RSBot.Core.Plugins;
+using RSBot.Core.Event;
+using RSBot.Core.Plugins;
 
 namespace RSBot.Items
 {
@@ -14,6 +15,8 @@ namespace RSBot.Items
         {
             Instance = this;
             Manager = new ItemsManager();
+            EventManager.SubscribeEvent("OnEnterGame", ItemsManager.RefreshFilters);
+            EventManager.SubscribeEvent("OnSavePlayerConfig", ItemsManager.RefreshFilters);
         }
 
         /// <inheritdoc />

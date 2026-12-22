@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -27,11 +28,19 @@ public class ClientManager
     ///     The client process
     /// </summary>
     private static Process _process;
+    private static int _volumeRequestVersion;
+    private static int _visibilityRequestVersion;
+    private static Timer _memoryTrimTimer;
 
     /// <summary>
     ///     Get, has client exited <c>true</c> otherwise; <c>false</c>
     /// </summary>
     public static bool IsRunning => _process != null && !_process.HasExited;
+
+    /// <summary>
+    ///     Gets whether the client window is currently visible.
+    /// </summary>
+    public static bool IsVisible { get; private set; } = true;
 
     /// <summary>
     ///     Start the game client
@@ -55,8 +64,8 @@ public class ClientManager
                 return false;
             }
         }
-        var silkroadDirectory = GlobalConfig.Profile.SilkroadDirectory;
-        var path = Path.Combine(silkroadDirectory, GlobalConfig.Profile.SilkroadExecutable);
+        var silkroadDirectory = ProfileManager.GetClientInstallPath(ProfileManager.SelectedProfile);
+        var path = Path.Combine(silkroadDirectory, ProfileManager.GetClientExecutable(ProfileManager.SelectedProfile));
         if (vtcLayout != null)
         {
             try
@@ -83,7 +92,12 @@ public class ClientManager
 
         var args = $"/{contentId} {divisionIndex} {gatewayIndex} 0";
 
-        var si = new STARTUPINFO();
+        var si = new STARTUPINFO { cb = (uint)Marshal.SizeOf<STARTUPINFO>() };
+        if (GlobalConfig.Profile.Bot.HideOnStartClient)
+        {
+            si.dwFlags = STARTF_USESHOWWINDOW;
+            si.wShowWindow = (short)SW_HIDE;
+        }
 
         bool specialClient =
             Game.ClientType == GameClientType.RuSro
@@ -241,8 +255,12 @@ public class ClientManager
                 return false;
         }
 
+        IsVisible = true;
         _process.EnableRaisingEvents = true;
         _process.Exited += ClientProcess_Exited;
+
+        SetVolume(GlobalConfig.Profile.Bot.ClientVolume);
+        StartMemoryTrimTimer();
 
         EventManager.FireEvent("OnStartClient");
         return true;
@@ -643,7 +661,18 @@ public class ClientManager
         if (_process == null)
             return;
 
-        SetWindowText(_process.MainWindowHandle, title);
+        var handle = FindMainWindowHandle(false);
+        if (handle == IntPtr.Zero)
+        {
+            _process.Refresh();
+            handle = _process.MainWindowHandle;
+        }
+
+        if (handle == IntPtr.Zero)
+            return;
+
+        SetWindowText(handle, title);
+        ApplySystemTitleBarTheme(handle);
     }
 
     /// <summary>
@@ -652,10 +681,197 @@ public class ClientManager
     /// <param name="visible">The visible</param>
     public static void SetVisible(bool visible)
     {
+        if (_process == null || _process.HasExited)
+            return;
+
+        Interlocked.Increment(ref _visibilityRequestVersion);
+        var handle = FindMainWindowHandle(false);
+        if (handle == IntPtr.Zero)
+        {
+            _process.Refresh();
+            handle = _process.MainWindowHandle;
+        }
+
+        if (handle == IntPtr.Zero)
+        {
+            if (!visible)
+                IsVisible = false;
+            return;
+        }
+
+        ApplyVisibility(handle, visible);
+    }
+
+    public static void HideWhenWindowReady(TimeSpan timeout)
+    {
+        if (_process == null || _process.HasExited)
+            return;
+
+        var visibilityVersion = Volatile.Read(ref _visibilityRequestVersion);
+        var handle = WaitForMainWindowHandle(timeout, visibilityVersion);
+        if (handle == IntPtr.Zero)
+        {
+            if (visibilityVersion != Volatile.Read(ref _visibilityRequestVersion))
+                return;
+
+            handle = FindMainWindowHandle(false);
+        }
+        if (handle == IntPtr.Zero)
+        {
+            _process.Refresh();
+            handle = _process.MainWindowHandle;
+        }
+
+        if (handle == IntPtr.Zero)
+        {
+            IsVisible = false;
+            return;
+        }
+
+        // Give the client a moment to initialize/complete its first frame before hiding it.
+        Thread.Sleep(500);
+        if (visibilityVersion != Volatile.Read(ref _visibilityRequestVersion))
+            return;
+
+        ApplyVisibility(handle, false);
+    }
+
+    private static void ApplyVisibility(IntPtr handle, bool visible)
+    {
+        ApplySystemTitleBarTheme(handle);
+
         if (visible)
-            ShowWindow(_process.MainWindowHandle, SW_SHOW);
+        {
+            ShowWindow(handle, SW_SHOWNOACTIVATE);
+            SetWindowActivation(handle, true);
+        }
         else
-            ShowWindow(_process.MainWindowHandle, SW_HIDE);
+        {
+            SetWindowActivation(handle, false);
+            ShowWindow(handle, SW_HIDE);
+        }
+
+        IsVisible = visible;
+    }
+
+    private static void SetWindowActivation(IntPtr handle, bool active)
+    {
+        PostMessage(handle, WM_ACTIVATE, (IntPtr)(active ? WA_ACTIVE : WA_INACTIVE), IntPtr.Zero);
+        PostMessage(handle, WM_ACTIVATEAPP, (IntPtr)(active ? 1 : 0), IntPtr.Zero);
+    }
+
+    private static void StartMemoryTrimTimer()
+    {
+        _memoryTrimTimer?.Dispose();
+        _memoryTrimTimer = new Timer(
+            _ => TrimHiddenClientMemory(),
+            null,
+            TimeSpan.FromSeconds(10),
+            TimeSpan.FromSeconds(30)
+        );
+    }
+
+    private static void TrimHiddenClientMemory()
+    {
+        var process = _process;
+        if (process == null || process.HasExited)
+            return;
+        if (IsVisible || !GlobalConfig.Profile.Bot.TrimClientMemory)
+            return;
+
+        try
+        {
+            EmptyWorkingSet(process.Handle);
+        }
+        catch
+        {
+            // Best-effort trim; the client keeps running even if Windows refuses the request.
+        }
+    }
+
+    public static void SetVolume(int volume)
+    {
+        var process = _process;
+        if (process == null || process.HasExited)
+            return;
+
+        volume = Math.Clamp(volume, 0, 100);
+        var version = Interlocked.Increment(ref _volumeRequestVersion);
+        _ = ApplyVolumeAsync(process, volume, version);
+    }
+
+    private static async Task ApplyVolumeAsync(Process process, int volume, int version)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        while (
+            !process.HasExited
+            && version == Volatile.Read(ref _volumeRequestVersion)
+            && stopwatch.Elapsed < TimeSpan.FromMinutes(2)
+        )
+        {
+            if (AudioSessionVolume.TrySetProcessVolume(process.Id, volume / 100f))
+                return;
+
+            try
+            {
+                await Task.Delay(500).ConfigureAwait(false);
+            }
+            catch
+            {
+                return;
+            }
+        }
+    }
+
+    private static IntPtr WaitForMainWindowHandle(TimeSpan timeout, int visibilityVersion)
+    {
+        var stopwatch = Stopwatch.StartNew();
+        while (
+            !_process.HasExited
+            && visibilityVersion == Volatile.Read(ref _visibilityRequestVersion)
+            && stopwatch.Elapsed < timeout
+        )
+        {
+            _process.Refresh();
+            var handle = FindMainWindowHandle(true);
+            if (handle != IntPtr.Zero)
+                return handle;
+
+            Thread.Sleep(50);
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private static IntPtr FindMainWindowHandle(bool requireVisible)
+    {
+        var processId = (uint)_process.Id;
+        var visibleWindow = IntPtr.Zero;
+        var fallbackWindow = IntPtr.Zero;
+
+        EnumWindows(
+            (window, _) =>
+            {
+                var threadId = GetWindowThreadProcessId(window, out var windowProcessId);
+                if (threadId == 0 || windowProcessId != processId)
+                    return true;
+
+                if (fallbackWindow == IntPtr.Zero)
+                    fallbackWindow = window;
+
+                if (!IsWindowVisible(window))
+                    return true;
+
+                visibleWindow = window;
+                return false;
+            },
+            IntPtr.Zero
+        );
+
+        if (requireVisible)
+            return visibleWindow;
+
+        return visibleWindow != IntPtr.Zero ? visibleWindow : fallbackWindow;
     }
 
     /// <summary>
@@ -663,6 +879,8 @@ public class ClientManager
     /// </summary>
     private static void ClientProcess_Exited(object sender, EventArgs e)
     {
+        _memoryTrimTimer?.Dispose();
+        _memoryTrimTimer = null;
         Log.Warn("Client process exited!");
         EventManager.FireEvent("OnExitClient");
     }
