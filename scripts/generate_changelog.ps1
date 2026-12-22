@@ -1,11 +1,17 @@
 param(
     [Parameter(Mandatory = $true)]
+    [AllowEmptyString()]
     [string]$BaseSha,
     [string]$OutputFile = "commit_log.md"
 )
 
 # Force UTF-8 encoding for standard output and PowerShell 7+
 $OutputEncoding = [System.Text.Encoding]::UTF8
+
+if ([string]::IsNullOrWhiteSpace($BaseSha)) {
+    Write-Warning "No base SHA specified. Skipping changelog generation."
+    exit 0
+}
 
 Write-Host "Generating changelog since $BaseSha..."
 
