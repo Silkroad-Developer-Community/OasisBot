@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using RSBot.Core.Client.ReferenceObjects;
 using RSBot.Core.Objects;
 
 namespace RSBot.Core.Components;
@@ -37,6 +38,13 @@ public static class PlayerSnapshotBuilder
                 avatars.Add(BuildItemDetails(item));
         }
 
+        var inventory = new List<object>();
+        if (player.Inventory != null)
+        {
+            foreach (var item in player.Inventory.GetNormalPartItems())
+                inventory.Add(BuildItemDetails(item));
+        }
+
         object job = null;
         if (player.JobInformation != null)
         {
@@ -55,6 +63,11 @@ public static class PlayerSnapshotBuilder
 
         return new
         {
+            Name = player.Name ?? string.Empty,
+            player.Level,
+            player.Health,
+            player.MaximumHealth,
+            player.MaximumMana,
             player.Scale,
             player.MaxLevel,
             player.Experience,
@@ -109,6 +122,7 @@ public static class PlayerSnapshotBuilder
             Buffs = buffs,
             Equipment = equipment,
             Avatars = avatars,
+            Inventory = inventory,
         };
     }
 
@@ -183,6 +197,18 @@ public static class PlayerSnapshotBuilder
             item.Slot,
             Name = item.Record?.GetRealName() ?? item.ItemId.ToString(),
             Code = item.Record?.CodeName ?? string.Empty,
+            CodeName = item.Record?.CodeName ?? string.Empty,
+            IsEquip = item.Record?.IsEquip == true,
+            CanEquip = item.Record != null && item.Record.GetEquipSlot() >= 0,
+            CanUse = item.Record != null && item.Record.CanUse != ObjectUseType.No,
+            CanDrop = item.Record != null && item.Record.CanDrop != ObjectDropType.No,
+            IsReverseScroll = item.Record != null
+                && item.Record.TypeID1 == 3
+                && item.Record.TypeID2 == 3
+                && item.Record.TypeID3 == 3
+                && item.Record.TypeID4 == 3,
+            IsStackable = item.Record?.IsStackable == true,
+            MaxStack = item.Record?.MaxStack ?? 1,
             item.OptLevel,
             item.Durability,
             item.Amount,

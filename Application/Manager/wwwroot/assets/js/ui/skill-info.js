@@ -1,6 +1,8 @@
 import { api } from '../api.js';
 import { state } from '../state.js';
 import { createTextElement, refreshIcons } from './dom.js';
+import { createInitials } from './format.js';
+import { renderSm2Text } from './sm2.js';
 
 const modal = document.getElementById('skill-info-modal');
 const closeButton = document.getElementById('skill-info-close');
@@ -11,14 +13,6 @@ const bodyElement = document.getElementById('skill-info-body');
 
 const cache = new Map();
 let lastFocus = null;
-
-function createInitials(text) {
-  const clean = String(text || '?').trim();
-  if (!clean) return '?';
-  const words = clean.split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  return clean.slice(0, 2).toUpperCase();
-}
 
 function hideModal() {
   modal.hidden = true;
@@ -47,6 +41,36 @@ function renderHeader(info) {
 function renderInfo(info) {
   renderHeader(info);
   bodyElement.replaceChildren();
+
+  if (info.clientTooltip) {
+    const tooltipSection = document.createElement('section');
+    tooltipSection.className = 'item-info-section skill-info-description';
+    tooltipSection.append(createTextElement('h4', '', 'Client tooltip'));
+    const content = document.createElement('div');
+    content.className = 'item-info-description skill-info-client-tooltip';
+    renderSm2Text(content, info.clientTooltip);
+    tooltipSection.append(content);
+    bodyElement.append(tooltipSection);
+  } else if (info.tooltip || info.description) {
+    const tooltipSection = document.createElement('section');
+    tooltipSection.className = 'item-info-section skill-info-description';
+    tooltipSection.append(createTextElement('h4', '', 'Tooltip'));
+    const content = document.createElement('div');
+    content.className = 'item-info-description';
+    renderSm2Text(content, info.tooltip || info.description);
+    tooltipSection.append(content);
+    bodyElement.append(tooltipSection);
+  }
+  if (info.studyDescription) {
+    const studySection = document.createElement('section');
+    studySection.className = 'item-info-section skill-info-description';
+    studySection.append(createTextElement('h4', '', 'Study description'));
+    const content = document.createElement('div');
+    content.className = 'item-info-description';
+    renderSm2Text(content, info.studyDescription);
+    studySection.append(content);
+    bodyElement.append(studySection);
+  }
 
   const flagsSection = document.createElement('section');
   flagsSection.className = 'item-info-flags';
@@ -93,6 +117,16 @@ export function initSkillInfo() {
   });
 }
 
+export async function fetchSkillInfo(profile, skillId) {
+  const cacheKey = `${profile}:${skillId}`;
+  let info = cache.get(cacheKey);
+  if (!info) {
+    info = await api(`/v1/profiles/${encodeURIComponent(profile)}/skills/info/${skillId}`);
+    cache.set(cacheKey, info);
+  }
+  return info;
+}
+
 export async function showSkillInfo(skillId) {
   const profile = state.selectedProfile;
   if (!profile || !skillId) return;
@@ -106,13 +140,8 @@ export async function showSkillInfo(skillId) {
   refreshIcons();
   closeButton.focus();
 
-  const cacheKey = `${profile}:${skillId}`;
   try {
-    let info = cache.get(cacheKey);
-    if (!info) {
-      info = await api(`/v1/profiles/${encodeURIComponent(profile)}/skills/info/${skillId}`);
-      cache.set(cacheKey, info);
-    }
+    const info = await fetchSkillInfo(profile, skillId);
     if (modal.hidden) return;
     renderInfo(info);
   } catch (error) {

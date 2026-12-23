@@ -46,3 +46,16 @@
 @media (max-width: 1000px) {
   .skills-columns, .skills-config-grid { grid-template-columns: 1fr; }
 }
+
+.skills-mastery-actions { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.skills-mastery-use-all { padding: 3px 8px; border: 1px solid var(--accent-border); border-radius: 6px; background: var(--accent-bg); color: var(--accent-text); font-size: 10px; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.skills-mastery-use-all:hover { filter: brightness(1.08); }
+.skills-card-actions { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.skills-card-actions select { min-width: 140px; max-width: 190px; }
+.skills-clear-button { padding: 5px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--muted); font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.skills-clear-button:hover:not(:disabled) { border-color: var(--danger-border, var(--border-strong)); color: var(--danger, var(--text)); }
+.skills-clear-button:disabled { opacity: 0.45; cursor: not-allowed; }
+.skills-row.draggable { cursor: grab; }
+.skills-row.draggable:active { cursor: grabbing; }
+.skills-row.dragging { opacity: 0.45; }
+.skills-row.drag-over { border-color: var(--accent-border); box-shadow: 0 0 0 1px var(--accent-border) inset; }

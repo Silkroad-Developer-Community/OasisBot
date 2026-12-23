@@ -2,6 +2,8 @@ import { api } from '../api.js';
 import { state, findClientForProfile, findSessionForProfile, isProfileRunning, saveUiState } from '../state.js';
 import { createIcon, refreshIcons, setMessage } from '../ui/dom.js';
 import { createContextMenu } from '../ui/context-menu.js';
+import { loadPlayerInfo } from '../ui/info-loaders.js';
+import { openPlayerInspector } from './map.js';
 import { openAddClientForm, openAddProfileForm, openEditClientForm, openEditProfileForm } from './setup.js';
 import { fetchProfileState, getActionDefinition, getProfileActionIds, runAction, runActionOnProfiles } from './actions.js';
 
@@ -417,6 +419,12 @@ export function initProfiles({ refresh }) {
       openContextMenu(event.clientX, event.clientY, [
         ...actionItems,
         { separator: true },
+        {
+          label: 'Info',
+          icon: 'info',
+          action: () =>
+            void openPlayerInspector(profile, 'Player info', () => loadPlayerInfo(profile), profile)
+        },
         {
           type: 'slider',
           label: 'Volume',

@@ -337,6 +337,7 @@ internal sealed class SkillTreeMastery
     public uint Id { get; set; }
     public string Name { get; set; }
     public string NameCode { get; set; }
+    public string RequiredRace { get; set; }
     public int TabId { get; set; }
     public string TabName { get; set; }
     public int GroupNum { get; set; }
@@ -456,6 +457,7 @@ internal sealed class LevelingConfigResponse
     public bool AllocateStatPointsWhenBotStopped { get; set; }
     public bool AutoLearnMastery { get; set; }
     public bool LearnMasteryWhenBotStopped { get; set; }
+    public bool LearnMasterySkillsWhenBotStopped { get; set; }
     public List<uint> SelectedMasteryIds { get; set; } = new();
     public int MasteryGap { get; set; }
 }

@@ -11,6 +11,7 @@ namespace RSBot.Core.PlayerConfigProfile
 
         public bool AutoLearnMastery { get; set; } = false;
         public bool LearnMasteryWhenBotStopped { get; set; } = false;
+        public bool LearnMasterySkillsWhenBotStopped { get; set; } = false;
         public List<uint> SelectedMasteryIds { get; set; } = new();
         public int MasteryGap { get; set; } = 0;
     }

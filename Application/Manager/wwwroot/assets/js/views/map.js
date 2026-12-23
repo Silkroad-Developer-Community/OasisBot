@@ -1,6 +1,12 @@
-import { api } from '../api.js';
+import { api, saveProfileConfig } from '../api.js';
 import { state, findClientForProfile, findSessionForProfile } from '../state.js';
 import { createContextMenu } from '../ui/context-menu.js';
+import { renderSm2Text } from '../ui/sm2.js';
+import { attachItemTooltip } from '../ui/item-tooltip.js';
+import { attachSkillTooltip } from '../ui/skill-tooltip.js';
+import { openItemContextMenu } from '../ui/item-context-menu.js';
+import { createItemIconElement } from '../ui/item-icon.js';
+import { getItemIconUrl } from '../ui/item-info-service.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SECTOR_SIZE = 192;
@@ -164,6 +170,8 @@ let activeNpcPanel = null;
 let npcPanelRequestId = 0;
 let inspectorData = null;
 let inspectorRequestId = 0;
+let inspectorProfile = '';
+let inspectorLoader = null;
 
 function sectorCenterX(sectorX) {
   return (sectorX - SECTOR_X_ORIGIN) * SECTOR_SIZE + SECTOR_SIZE / 2;
@@ -375,6 +383,7 @@ function createObjectDetailItems(object, options = {}) {
 function closeInspector() {
   inspectorRequestId++;
   inspectorData = null;
+  inspectorLoader = null;
   if (inspectorPanel) inspectorPanel.hidden = true;
   if (inspectorContent) inspectorContent.replaceChildren();
 }
@@ -383,6 +392,391 @@ function createInspectorRow(label, value) {
   const row = createElement('div', 'map-inspector-row');
   row.append(createElement('span', 'map-inspector-row-label', label), createElement('span', 'map-inspector-row-value', value));
   return row;
+}
+
+function mapInfoSafeGet(object, path) {
+  let value = object;
+  for (const part of path) {
+    if (value == null) return undefined;
+    value = value[part];
+  }
+  return value;
+}
+
+function createMapInfoIcon(url, fallbackText = '?', className = '') {
+  const wrap = createElement('span', `map-info-icon ${className}`.trim());
+  if (!url) {
+    wrap.append(createElement('span', 'map-info-icon-fallback', fallbackText));
+    return wrap;
+  }
+  const img = document.createElement('img');
+  img.alt = '';
+  img.loading = 'lazy';
+  img.src = url;
+  img.addEventListener('error', () => {
+    const fallback = createElement('span', 'map-info-icon-fallback', fallbackText);
+    img.replaceWith(fallback);
+  });
+  wrap.append(img);
+  return wrap;
+}
+
+function getMapInfoItemIconUrl(itemId, profile = inspectorProfile) {
+  return getItemIconUrl(profile, itemId);
+}
+
+function getMapInfoSkillIconUrl(skillId, profile = inspectorProfile) {
+  if (!skillId || !profile) return '';
+  return `/v1/profiles/${encodeURIComponent(profile)}/skills/icon/${encodeURIComponent(skillId)}`;
+}
+
+function createMapInfoChip(text, variant = '') {
+  return createElement('span', `map-info-chip${variant ? ` ${variant}` : ''}`, String(text ?? ''));
+}
+
+function createMapInfoMetric(label, value) {
+  const card = createElement('div', 'map-info-metric');
+  card.append(createElement('span', 'map-info-metric-label', label), createElement('span', 'map-info-metric-value', String(value ?? '—')));
+  return card;
+}
+
+function createMapInfoGrid(entries) {
+  const grid = createElement('div', 'map-info-grid');
+  for (const [label, value] of entries) {
+    if (value === undefined || value === null || value === '') continue;
+    grid.append(createElement('div', 'map-info-row'));
+    grid.lastChild.append(
+      createElement('span', 'map-info-row-label', label),
+      createElement('span', 'map-info-row-value', formatDumpValue(value))
+    );
+  }
+  return grid;
+}
+
+function createMapInfoSection(title, content, className = '') {
+  const section = createElement('section', `map-info-section${className ? ` ${className}` : ''}`);
+  if (title) section.append(createElement('h4', 'map-info-section-title', title));
+  section.append(content);
+  return section;
+}
+
+function createMapInfoHero(data) {
+  const hero = createElement('div', 'map-info-hero');
+  const category = String(data?.category || '').toLowerCase();
+  const glyph =
+    category === 'player' ? 'P' : category === 'monster' ? 'M' : category === 'npc' ? 'N' : category === 'teleporter' ? 'T' : category === 'item' ? 'I' : category === 'cos' ? 'C' : '?';
+  const iconWrap = createElement('div', `map-info-hero-icon hero-${category || 'generic'}`);
+  iconWrap.textContent = glyph;
+  const body = createElement('div', 'map-info-hero-body');
+  const title = createElement('div', 'map-info-hero-title', inspectorTitle?.textContent || 'Map info');
+  const subtitle = createElement('div', 'map-info-hero-subtitle', inspectorSubtitle?.textContent || data?.category || '');
+  const chips = createElement('div', 'map-info-chip-row');
+  if (data?.category) chips.append(createMapInfoChip(String(data.category), 'accent'));
+  if (data?.servername) chips.append(createMapInfoChip(String(data.servername)));
+  const targeted =
+    Boolean(data?.targeted) ||
+    (Boolean(player?.targetId) && player.targetId === data?.uniqueId) ||
+    (Boolean(player?.targetId) && player.targetId === player?.uid);
+  if (targeted) chips.append(createMapInfoChip('TARGETED', 'target'));
+  if (data?.isUnique) chips.append(createMapInfoChip('UNIQUE', 'unique'));
+  if (data?.playerInfo?.wearsJobSuite) chips.append(createMapInfoChip('JOB SUIT', 'party'));
+  if (data?.itemInfo?.optLevel) chips.append(createMapInfoChip(`+${data.itemInfo.optLevel}`, 'item'));
+  if (data?.itemInfo?.amount) chips.append(createMapInfoChip(`x${data.itemInfo.amount}`, 'item'));
+  if (data?.bionicInfo?.lifeState) chips.append(createMapInfoChip(data.bionicInfo.lifeState, data.bionicInfo.lifeState === 'Dead' ? 'danger' : 'ok'));
+  if (chips.childElementCount) body.append(title, subtitle, chips);
+  else body.append(title, subtitle);
+  hero.append(iconWrap, body);
+  return hero;
+}
+
+function collectInspectorMetrics(data) {
+  const metrics = [];
+  const add = (label, value) => {
+    if (value !== undefined && value !== null && value !== '') metrics.push([label, value]);
+  };
+  const health = data.health ?? data.hp ?? data.Hp;
+  const maxHealth = data.maxHp ?? data.MaxHp ?? mapInfoSafeGet(data, ['recordInfo', 'maxHealth']) ?? mapInfoSafeGet(data, ['stats', 'maximumHealth']);
+  add('Health', health !== undefined || maxHealth !== undefined ? `${health ?? '—'} / ${maxHealth ?? '—'}` : undefined);
+  add('Mana', data.mana ?? data.Mana ?? data.mp);
+  add('Level', data.level ?? data.Level ?? mapInfoSafeGet(data, ['recordInfo', 'level']));
+  const job = mapInfoSafeGet(data, ['playerInfo', 'job']) ?? mapInfoSafeGet(data, ['job', 'type']) ?? (typeof data.job === 'string' ? data.job : undefined);
+  const jobLevel = mapInfoSafeGet(data, ['playerInfo', 'jobLevel']) ?? mapInfoSafeGet(data, ['job', 'level']);
+  add('Job', job ? `${job}${jobLevel ? ` Lv.${jobLevel}` : ''}` : undefined);
+  if (data.x !== undefined || data.y !== undefined) add('Position', `X ${formatCoord(data.x)} · Y ${formatCoord(data.y)}${data.z ? ` · Z ${Number(data.z).toFixed(1)}` : ''}`);
+  add('Region', data.regionName || (data.region ? `Region ${data.region}` : undefined));
+  add('Distance', data.distance !== undefined ? formatDistance(Number(data.distance)) : undefined);
+  add('Gold', data.gold !== undefined ? Number(data.gold).toLocaleString() : undefined);
+  add('EXP', data.experience !== undefined ? Number(data.experience).toLocaleString() : undefined);
+  add('PK', data.totalPK !== undefined ? `${data.dailyPK ?? 0} daily / ${data.totalPK} total` : undefined);
+  add('Inventory', data.inventoryCount !== undefined ? `${data.inventoryCount}${data.inventoryCapacity ? ` / ${data.inventoryCapacity}` : ''}` : undefined);
+  add('Buff count', Array.isArray(data.buffs) ? data.buffs.length : undefined);
+  add('Links', Array.isArray(data.links) ? data.links.length : undefined);
+  add('Amount', data.amount ?? mapInfoSafeGet(data, ['itemInfo', 'amount']));
+  add('Owner', data.ownerName ?? mapInfoSafeGet(data, ['itemInfo', 'ownerName']) ?? mapInfoSafeGet(data, ['cosInfo', 'ownerName']));
+  add('Rarity', data.rarity || mapInfoSafeGet(data, ['monsterInfo', 'rarityName']));
+  add('Marker', data.marker ?? mapInfoSafeGet(data, ['monsterInfo', 'marker']));
+  return metrics.slice(0, 10);
+}
+
+function renderMapInfoItemCard(item, { container = 'inventory' } = {}) {
+  const card = createElement('div', 'map-info-item-card');
+  const itemId = item.itemId ?? item.ItemId ?? item.id ?? item.Id ?? item.model;
+  const icon = createElement('span', 'map-info-icon map-info-item-icon');
+  if (itemId) icon.append(createItemIconElement(item, { profile: inspectorProfile, className: '', fallbackClass: 'map-info-icon-fallback', fallbackText: '?' }));
+  else icon.append(createElement('span', 'map-info-icon-fallback', '◆'));
+  const body = createElement('div', 'map-info-item-body');
+  const name = item.name || item.Name || item.codeName || item.CodeName || item.code || item.Code || `Item #${itemId ?? '?'}`;
+  const title = createElement('div', 'map-info-item-name', name);
+  const code = item.code ?? item.Code ?? item.codeName ?? item.CodeName ?? '';
+  const meta = createElement('div', 'map-info-item-chips');
+  if (code) meta.append(createMapInfoChip(code));
+  if (item.slot !== undefined) meta.append(createMapInfoChip(`Slot ${item.slot}`));
+  if (item.optLevel !== undefined || item.plus !== undefined) meta.append(createMapInfoChip(`+${item.optLevel ?? item.plus}`, 'accent'));
+  if (item.amount !== undefined && Number(item.amount) !== 1) meta.append(createMapInfoChip(`x${item.amount}`, 'item'));
+  if (item.durability !== undefined) meta.append(createMapInfoChip(`Dur ${item.durability}`));
+  if (item.state && item.state !== 'Inactive') meta.append(createMapInfoChip(String(item.state), 'party'));
+  body.append(title);
+  if (meta.childElementCount) body.append(meta);
+  card.append(icon, body);
+
+  const details = [];
+  if (item.variance !== undefined) details.push(['Variance', item.variance]);
+  if (Array.isArray(item.attributes) && item.attributes.length) {
+    details.push([
+      'Attributes',
+      item.attributes
+        .filter((entry) => Number(entry.value) !== 0)
+        .map((entry) => `Slot ${entry.slot}: ${entry.value} (${entry.percentage}%)`)
+        .join(' · ')
+    ]);
+  }
+  if (Array.isArray(item.bindingOptions) && item.bindingOptions.length) {
+    details.push([
+      'Binding options',
+      item.bindingOptions
+        .map((option) => `${option.type ?? '?'} slot ${option.slot ?? '?'} #${option.id ?? '?'} = ${option.value ?? '?'}`)
+        .join(' · ')
+    ]);
+  }
+  if (item.rental) details.push(['Rental', formatDumpValue(item.rental)]);
+  if (details.length) {
+    const expand = document.createElement('details');
+    expand.className = 'map-info-item-details';
+    const summary = document.createElement('summary');
+    summary.textContent = `Details (${details.length})`;
+    const grid = createMapInfoGrid(details);
+    expand.append(summary, grid);
+    card.append(expand);
+  }
+  if (itemId) attachItemTooltip(card, item, () => inspectorProfile);
+  card.addEventListener('contextmenu', (event) => {
+    openItemContextMenu(event, { item, profile: inspectorProfile, container });
+  });
+  return card;
+}
+
+const mapEquipmentSlotPositions = [6, 7, 0, 2, 1, 3, 4, 5, 9, 10, 11, 12];
+const mapEquipmentSlotLabels = {
+  0: 'Head',
+  1: 'Chest',
+  2: 'Shoulder',
+  3: 'Hands',
+  4: 'Legs',
+  5: 'Feet',
+  6: 'Weapon',
+  7: 'Shield / Ammo',
+  8: 'Job suit',
+  9: 'Earring',
+  10: 'Necklace',
+  11: 'Ring 1',
+  12: 'Ring 2'
+};
+
+const mapAvatarSlotPositions = [0, 1, 2, 3, 4];
+const mapAvatarSlotLabels = {
+  0: 'Head piece',
+  1: 'Chest',
+  2: 'Avatar slot 2',
+  3: 'Flag',
+  4: 'Devil'
+};
+
+function createMapInfoSlotElement(item, slot, label, container = 'inventory') {
+  const slotElement = createElement('div', `inventory-slot map-info-equipment-slot${!item ? ' empty' : ''}`);
+  slotElement.dataset.slot = String(slot);
+  const itemLabel = item ? item.name || item.code || `Item #${item.itemId ?? item.id ?? ''}` : '';
+  slotElement.title = item
+    ? `${label} · Slot ${slot} · ${itemLabel}${Number(item.optLevel || item.plus || 0) > 0 ? ` (+${item.optLevel ?? item.plus})` : ''}`
+    : `${label} · Slot ${slot}`;
+  slotElement.append(createElement('span', 'inventory-slot-number', String(slot)));
+  if (item) {
+    const itemId = item.itemId ?? item.ItemId ?? item.id ?? item.Id;
+    if (itemId) {
+      slotElement.append(
+        createItemIconElement(item, {
+          profile: inspectorProfile,
+          className: 'inventory-icon',
+          fallbackClass: 'inventory-icon-fallback',
+          fallbackText: '?'
+        })
+      );
+    }
+    const optLevel = Number(item.optLevel ?? item.plus ?? 0);
+    if (optLevel > 0) slotElement.append(createElement('span', 'inventory-slot-opt', `+${optLevel}`));
+    if (Number(item.amount || 0) > 1) {
+      slotElement.append(createElement('span', 'inventory-slot-amount', String(item.amount)));
+    }
+    attachItemTooltip(slotElement, item, () => inspectorProfile);
+    slotElement.addEventListener('contextmenu', (event) => {
+      openItemContextMenu(event, { item, profile: inspectorProfile, container });
+    });
+  }
+  return slotElement;
+}
+
+function createMapInfoGearPanel(title, items, positions, labels, container = 'equipped') {
+  const panel = createElement('div', 'map-info-gear-panel');
+  panel.append(createElement('div', 'map-info-gear-panel-title', title));
+  const grid = createElement('div', 'inventory-grid map-info-equipment-grid');
+  grid.style.setProperty('--inventory-columns', '2');
+  const bySlot = new Map();
+  for (const item of Array.isArray(items) ? items : []) {
+    if (item?.slot !== undefined) bySlot.set(Number(item.slot), item);
+  }
+  positions.forEach((slot) => {
+    grid.append(createMapInfoSlotElement(bySlot.get(Number(slot)), slot, labels[slot] || `Slot ${slot}`, container));
+  });
+  panel.append(grid);
+  return panel;
+}
+
+function createMapInfoGearLayout(equipment, avatars) {
+  const hasEquipment = Array.isArray(equipment);
+  const hasAvatars = Array.isArray(avatars);
+  const layout = createElement('div', 'map-info-gear-layout');
+  if (hasEquipment) {
+    layout.append(
+      createMapInfoGearPanel('Equipment', equipment, mapEquipmentSlotPositions, mapEquipmentSlotLabels, 'equipped')
+    );
+  }
+  if (hasAvatars) {
+    layout.append(
+      createMapInfoGearPanel('Avatars', avatars, mapAvatarSlotPositions, mapAvatarSlotLabels, 'avatars')
+    );
+  }
+  return createMapInfoSection('Equipment & Avatars', layout);
+}
+
+function createMapInfoInventoryGrid(items) {
+  const list = Array.isArray(items) ? items.slice() : [];
+  if (!list.length) return createElement('div', 'map-info-empty muted', 'Inventory is empty.');
+  const grid = createElement('div', 'inventory-grid map-info-inventory-grid');
+  grid.style.setProperty('--inventory-columns', '4');
+  const bySlot = new Map();
+  for (const item of list) {
+    if (item?.slot !== undefined) bySlot.set(Number(item.slot), item);
+  }
+  const slots = list.map((item) => Number(item.slot)).filter(Number.isFinite);
+  const minSlot = Math.min(...slots);
+  const maxSlot = Math.max(...slots);
+  for (let slot = minSlot; slot <= maxSlot; slot++) {
+    grid.append(createMapInfoSlotElement(bySlot.get(slot), slot, `Inventory ${slot}`));
+  }
+  return grid;
+}
+
+function createMapInfoItemGrid(title, items) {
+  const list = Array.isArray(items) ? items : [];
+  const grid = createElement('div', 'map-info-item-grid');
+  if (!list.length) {
+    grid.append(createElement('div', 'map-info-empty muted', 'None'));
+  } else {
+    for (const item of list) grid.append(renderMapInfoItemCard(item || {}, { container: title === 'Inventory' ? 'inventory' : 'inventory' }));
+  }
+  return createMapInfoSection(title, grid, 'map-info-items-section');
+}
+
+function renderMapInfoBuffChips(buffs, profile = inspectorProfile) {
+  const wrap = createElement('div', 'map-info-buff-list');
+  if (!Array.isArray(buffs) || !buffs.length) {
+    wrap.append(createElement('span', 'map-info-empty muted', 'None'));
+    return wrap;
+  }
+  for (const buff of buffs) {
+    const chip = createElement('span', 'map-info-buff');
+    if (buff?.id) {
+      chip.append(createMapInfoIcon(getMapInfoSkillIconUrl(buff.id, profile), 'S', 'map-info-buff-icon'));
+    }
+    const text = createElement('span', 'map-info-buff-name', buff?.name || `Skill #${buff?.id ?? '?'}`);
+    chip.append(text);
+    if (buff?.token) chip.append(createElement('span', 'map-info-buff-token', `#${buff.token}`));
+    if (buff?.id) attachSkillTooltip(chip, { skillId: buff.id, name: buff.name || '' }, () => profile);
+    wrap.append(chip);
+  }
+  return wrap;
+}
+
+function renderMapInfoLinks(links) {
+  const wrap = createElement('div', 'map-info-link-list');
+  if (!Array.isArray(links) || !links.length) {
+    wrap.append(createElement('div', 'map-info-empty muted', 'None'));
+    return wrap;
+  }
+  for (const link of links) {
+    const card = createElement('div', 'map-info-link-card');
+    const title = link.zone || link.zoneCode || `Target ${link.targetId ?? '?'}`;
+    card.append(createElement('div', 'map-info-link-title', String(title)));
+    const meta = createElement('div', 'map-info-item-chips');
+    if (link.regionName) meta.append(createMapInfoChip(String(link.regionName), 'accent'));
+    if (link.region) meta.append(createMapInfoChip(`Region ${link.region}`));
+    if (link.fee !== undefined) meta.append(createMapInfoChip(`${link.fee}g`, 'item'));
+    if (link.x !== undefined || link.y !== undefined) meta.append(createMapInfoChip(`X ${formatCoord(link.x)} · Y ${formatCoord(link.y)}`));
+    card.append(meta);
+    wrap.append(card);
+  }
+  return wrap;
+}
+
+function renderMapInfoState(bionic) {
+  const chips = createElement('div', 'map-info-chip-row');
+  const values = [
+    ['Life', bionic?.lifeState],
+    ['Motion', bionic?.motionState],
+    ['Body', bionic?.bodyState],
+    ['Battle', bionic?.battleState],
+    ['PvP', bionic?.pvpState],
+    ['Scroll', bionic?.scrollState],
+    ['Bad effect', bionic?.badEffect && bionic.badEffect !== 'None' ? bionic.badEffect : ''],
+    ['Moving', bionic?.moving ? 'Yes' : 'No'],
+    ['Destination', bionic?.hasDestination ? 'Yes' : 'No'],
+    ['Behind obstacle', bionic?.isBehindObstacle ? 'Yes' : 'No']
+  ];
+  for (const [label, value] of values) {
+    if (!value) continue;
+    const variant = /Dead|Bad/.test(String(value)) ? 'danger' : /Battle|Alive|Moving/.test(String(value)) ? 'ok' : '';
+    chips.append(createMapInfoChip(`${label}: ${value}`, variant));
+  }
+  const body = createElement('div', 'map-info-stack');
+  if (chips.childElementCount) body.append(chips);
+  const gridEntries = [];
+  if (bionic?.actualSpeed !== undefined) gridEntries.push(['Speed', `${formatDumpValue(bionic.actualSpeed)} / ${formatDumpValue(bionic.walkSpeed)} walk / ${formatDumpValue(bionic.runSpeed)} run`]);
+  if (bionic?.targetId) gridEntries.push(['Target UID', bionic.targetId]);
+  if (bionic?.angle !== undefined) gridEntries.push(['Angle', formatDumpValue(bionic.angle)]);
+  if (bionic?.movementType) gridEntries.push(['Movement type', bionic.movementType]);
+  if (bionic?.source) gridEntries.push(['Source', formatDumpValue(bionic.source)]);
+  if (bionic?.destination) gridEntries.push(['Destination', formatDumpValue(bionic.destination)]);
+  if (bionic?.attackers?.length) gridEntries.push(['Attackers', bionic.attackers.map((a) => `${a.name || 'Entity'} (${a.uniqueId ?? a.UniqueId ?? '?'})`).join(' · ')]);
+  if (gridEntries.length) body.append(createMapInfoGrid(gridEntries));
+  return body;
+}
+
+function renderMapInfoStats(stats) {
+  const grid = createElement('div', 'map-info-stat-grid');
+  for (const [key, value] of Object.entries(stats || {})) {
+    if (value === undefined || value === null) continue;
+    grid.append(createMapInfoMetric(formatFieldName(key), formatDumpValue(value)));
+  }
+  return grid;
 }
 
 function renderInspectorValue(parent, label, value, depth = 0) {
@@ -400,29 +794,11 @@ function renderInspectorValue(parent, label, value, depth = 0) {
       parent.append(createInspectorRow(label, value.map(formatDumpValue).join(', ')));
       return;
     }
-    const section = createElement('section', 'map-inspector-section');
-    section.append(createElement('div', 'map-inspector-section-title', `${formatFieldName(label)} (${value.length})`));
-    value.forEach((item, index) => {
-      const card = createElement('div', 'map-inspector-item');
-      const isItemObject = item && typeof item === 'object' && !Array.isArray(item);
-      let title = `${formatFieldName(label)} #${index + 1}`;
-      if (isItemObject) {
-        if (item.name) title = item.name;
-        else if (item.slot !== undefined) title = `Slot ${item.slot}`;
-        else if (item.id !== undefined) title = `#${item.id}`;
-      }
-      card.append(createElement('div', 'map-inspector-item-title', title));
-      if (isItemObject) {
-        for (const [key, child] of Object.entries(item)) {
-          if (child === undefined) continue;
-          if (key === 'name' && item.name === title) continue;
-          renderInspectorValue(card, formatFieldName(key), child, depth + 1);
-        }
-      } else {
-        card.append(createInspectorRow('Value', formatDumpValue(item)));
-      }
-      section.append(card);
-    });
+    const section = createElement('section', 'map-info-section');
+    section.append(createElement('h4', 'map-info-section-title', `${formatFieldName(label)} (${value.length})`));
+    const grid = createElement('div', 'map-info-item-grid');
+    value.forEach((item) => grid.append(renderMapInfoItemCard(item && typeof item === 'object' ? item : { value: item })));
+    section.append(grid);
     parent.append(section);
     return;
   }
@@ -433,14 +809,9 @@ function renderInspectorValue(parent, label, value, depth = 0) {
       parent.append(createInspectorRow(label, '—'));
       return;
     }
-    const section = createElement('section', 'map-inspector-section');
-    section.append(
-      createElement(
-        'div',
-        depth === 0 ? 'map-inspector-section-title' : 'map-inspector-subsection-title',
-        formatFieldName(label)
-      )
-    );
+    const section = createElement('section', 'map-info-section');
+    if (depth <= 1) section.append(createElement('h4', 'map-info-section-title', formatFieldName(label)));
+    else section.append(createElement('div', 'map-info-subsection-title', formatFieldName(label)));
     for (const [key, child] of entries) {
       renderInspectorValue(section, formatFieldName(key), child, depth + 1);
     }
@@ -451,33 +822,197 @@ function renderInspectorValue(parent, label, value, depth = 0) {
   parent.append(createInspectorRow(label, formatDumpValue(value)));
 }
 
+function renderMapInfoPlayerInfo(info) {
+  const wrap = createElement('div', 'map-info-stack');
+  const scalarEntries = Object.entries(info || {}).filter(
+    ([key, value]) => !['equipment', 'avatars', 'guild', 'stall'].includes(key) && value !== null && typeof value !== 'object'
+  );
+  if (scalarEntries.length) wrap.append(createMapInfoGrid(scalarEntries.map(([key, value]) => [formatFieldName(key), formatDumpValue(value)])));
+  if (info?.guild) {
+    const guild = info.guild;
+    const guildEntries = Object.entries(guild).filter(([, value]) => value !== null && value !== '');
+    if (guildEntries.length) {
+      const content = createMapInfoGrid(guildEntries.map(([key, value]) => [formatFieldName(key), formatDumpValue(value)]));
+      wrap.append(createMapInfoSection('Guild', content, 'map-info-subsection'));
+    }
+  }
+  if (info?.stall) {
+    const stall = info.stall;
+    const stallEntries = Object.entries(stall).filter(([, value]) => value !== null && value !== '');
+    if (stallEntries.length) {
+      const content = createMapInfoGrid(stallEntries.map(([key, value]) => [formatFieldName(key), formatDumpValue(value)]));
+      wrap.append(createMapInfoSection('Stall', content, 'map-info-subsection'));
+    }
+  }
+  if (Array.isArray(info?.equipment) || Array.isArray(info?.avatars)) {
+    wrap.append(createMapInfoGearLayout(info?.equipment, info?.avatars));
+  }
+  return createMapInfoSection('Player', wrap);
+}
+
 function renderInspector() {
   if (!inspectorContent) return;
   inspectorContent.replaceChildren();
   if (!inspectorData) return;
 
-  const sections = createElement('div', 'map-inspector-sections');
-  for (const [key, value] of Object.entries(inspectorData)) {
-    if (value === undefined) continue;
-    renderInspectorValue(sections, formatFieldName(key), value, 0);
+  const data = inspectorData;
+  const container = createElement('div', 'map-info-render');
+  container.append(createMapInfoHero(data));
+
+  const metrics = collectInspectorMetrics(data);
+  if (metrics.length) {
+    const metricGrid = createElement('div', 'map-info-metric-grid');
+    for (const [label, value] of metrics) metricGrid.append(createMapInfoMetric(label, formatDumpValue(value)));
+    container.append(metricGrid);
   }
-  inspectorContent.append(sections);
+
+  const handled = new Set();
+  const scalarEntries = [];
+  const equippedSlots = new Set();
+  for (const item of [...(Array.isArray(data?.equipment) ? data.equipment : []), ...(Array.isArray(data?.playerInfo?.equipment) ? data.playerInfo.equipment : [])]) {
+    if (item?.slot !== undefined) equippedSlots.add(Number(item.slot));
+  }
+  let topGearRendered = false;
+  for (const [key, value] of Object.entries(data)) {
+    if (value === undefined) continue;
+    const lower = key.toLowerCase();
+    if ((key === 'equipment' || key === 'avatars') && Array.isArray(value)) {
+      handled.add('equipment');
+      handled.add('avatars');
+      if (!topGearRendered) {
+        topGearRendered = true;
+        container.append(createMapInfoGearLayout(data?.equipment, data?.avatars));
+      }
+      continue;
+    }
+    if (key === 'inventory' && Array.isArray(value)) {
+      handled.add(key);
+      const items = value.filter((item) => item?.slot === undefined || !equippedSlots.has(Number(item.slot)));
+      container.append(createMapInfoSection('Inventory', createMapInfoInventoryGrid(items)));
+      continue;
+    }
+    if (key === 'buffs' && Array.isArray(value)) {
+      handled.add(key);
+      container.append(createMapInfoSection('Buffs', renderMapInfoBuffChips(value)));
+      continue;
+    }
+    if (key === 'links' && Array.isArray(value)) {
+      handled.add(key);
+      container.append(createMapInfoSection('Teleport links', renderMapInfoLinks(value)));
+      continue;
+    }
+    if (key === 'playerInfo' && value && typeof value === 'object') {
+      handled.add(key);
+      container.append(renderMapInfoPlayerInfo(value));
+      continue;
+    }
+    if ((key === 'bionicInfo' || key === 'state') && value && typeof value === 'object') {
+      handled.add(key);
+      container.append(createMapInfoSection(key === 'state' ? 'State' : 'Entity state', renderMapInfoState(value)));
+      continue;
+    }
+    if (key === 'stats' && value && typeof value === 'object') {
+      handled.add(key);
+      container.append(createMapInfoSection('Stats', renderMapInfoStats(value)));
+      continue;
+    }
+    if (key === 'recordInfo' && value && typeof value === 'object') {
+      handled.add(key);
+      const entries = Object.entries(value).filter(([, child]) => child !== null && child !== undefined && child !== '');
+      container.append(createMapInfoSection('Record / Reference', createMapInfoGrid(entries.map(([k, v]) => [formatFieldName(k), formatDumpValue(v)]))));
+      continue;
+    }
+    if (key === 'talkInfo' && value && typeof value === 'object') {
+      handled.add(key);
+      const entries = Object.entries(value).filter(([k, child]) => !['options', 'optionsRaw'].includes(k) && child !== null && child !== undefined && child !== '' && child !== 0);
+      const body = createElement('div', 'map-info-stack');
+      if (entries.length) body.append(createMapInfoGrid(entries.map(([k, v]) => [formatFieldName(k), formatDumpValue(v)])));
+      if (Array.isArray(value.options) && value.options.length) {
+        const chips = createElement('div', 'map-info-chip-row');
+        for (const option of value.options) chips.append(createMapInfoChip(`Option ${option}`, 'accent'));
+        body.append(chips);
+      }
+      container.append(createMapInfoSection('NPC talk / spawn', body));
+      continue;
+    }
+    if (['monsterInfo', 'itemInfo', 'cosInfo', 'job'].includes(key) && value && typeof value === 'object') {
+      handled.add(key);
+      const entries = Object.entries(value).filter(([, child]) => child !== null && child !== undefined && child !== '');
+      const body = createElement('div', 'map-info-stack');
+      if (key === 'itemInfo') {
+        const itemCard = renderMapInfoItemCard(
+          {
+            itemId: value.itemId ?? data.id ?? data.Id,
+            name: data.name || `Item #${value.itemId ?? data.id ?? ''}`,
+            optLevel: value.optLevel,
+            amount: value.amount,
+            ownerName: value.ownerName,
+            rarity: value.rarity
+          },
+          { container: 'reference' }
+        );
+        body.append(itemCard);
+      }
+      if (entries.length) body.append(createMapInfoGrid(entries.map(([k, v]) => [formatFieldName(k), formatDumpValue(v)])));
+      container.append(createMapInfoSection(formatFieldName(key), body));
+      continue;
+    }
+    if (value && typeof value === 'object') {
+      continue;
+    }
+    scalarEntries.push([formatFieldName(key), formatDumpValue(value)]);
+  }
+
+  if (scalarEntries.length) container.append(createMapInfoSection('Overview', createMapInfoGrid(scalarEntries)));
+
+  // Remaining nested objects/arrays not specifically styled above.
+  for (const [key, value] of Object.entries(data)) {
+    if (handled.has(key) || value === undefined) continue;
+    if (value && typeof value === 'object') {
+      const temp = createElement('div', 'map-info-stack');
+      renderInspectorValue(temp, formatFieldName(key), value, 1);
+      container.append(temp);
+    }
+  }
+
+  inspectorContent.append(container);
 
   const raw = document.createElement('details');
   raw.className = 'map-inspector-raw';
   const summary = document.createElement('summary');
   summary.textContent = 'Raw JSON';
   const pre = document.createElement('pre');
-  pre.textContent = JSON.stringify(inspectorData, null, 2);
+  pre.textContent = JSON.stringify(data, null, 2);
   raw.append(summary, pre);
   inspectorContent.append(raw);
 }
 
-async function openInspector(title, subtitle, dataOrLoader) {
+async function refreshInspector() {
+  if (!inspectorPanel || inspectorPanel.hidden || !inspectorLoader) return;
+  const requestId = ++inspectorRequestId;
+  try {
+    const result = await inspectorLoader();
+    if (requestId !== inspectorRequestId || inspectorPanel.hidden) return;
+    inspectorData = result || { Note: 'No data available.' };
+    renderInspector();
+  } catch (error) {
+    if (requestId !== inspectorRequestId || inspectorPanel.hidden) return;
+    inspectorData = { Error: error.message || 'Could not load details.' };
+    renderInspector();
+  }
+}
+
+export function openPlayerInspector(title, subtitle, loader, profile = state.selectedProfile) {
+  return openInspector(title, subtitle, loader, profile);
+}
+
+async function openInspector(title, subtitle, dataOrLoader, profile = state.selectedProfile) {
   if (!inspectorPanel) return;
   closeNpcPanel();
   const requestId = ++inspectorRequestId;
+  inspectorProfile = profile || state.selectedProfile || '';
   const loader = typeof dataOrLoader === 'function' ? dataOrLoader : null;
+  inspectorLoader = loader;
   inspectorData = loader ? { Loading: true } : dataOrLoader || { Note: 'No data available.' };
   if (inspectorTitle) inspectorTitle.textContent = String(title || 'Entity inspector');
   if (inspectorSubtitle) inspectorSubtitle.textContent = String(subtitle || '');
@@ -1011,6 +1546,21 @@ function isEntityFilterEnabled(entity) {
   return true;
 }
 
+function getPartyMemberDetailLoader(member) {
+  const name = String(member?.name || '').toLowerCase();
+  const local = localPlayers.find((item) => String(item.name || '').toLowerCase() === name);
+  if (local?.profile) return () => fetchPlayerDetails(local.profile);
+  if (member?.uniqueId) {
+    return () =>
+      fetchEntityDetails({
+        uid: Number(member.uniqueId),
+        category: 'player',
+        name: member.name
+      });
+  }
+  return () => Promise.resolve(member);
+}
+
 function renderMapPlayers() {
   if (partyGroup) partyGroup.replaceChildren();
   if (localPlayersGroup) localPlayersGroup.replaceChildren();
@@ -1045,7 +1595,12 @@ function renderMapPlayers() {
     );
     group.addEventListener('click', (event) => {
       event.stopPropagation();
-      openInspector(name, member.isLeader ? 'Party member · Leader' : 'Party member', member);
+      void openInspector(
+        name,
+        member.isLeader ? 'Party member · Leader' : 'Party member',
+        getPartyMemberDetailLoader(member),
+        localPlayers.find((item) => String(item.name || '').toLowerCase() === name.toLowerCase())?.profile || state.selectedProfile
+      );
     });
     createSvg('circle', { r: 9, class: 'map-party-player-ring' }, group);
     createSvg('circle', { r: 5.5, class: 'map-party-player-body' }, group);
@@ -1080,7 +1635,7 @@ function renderMapPlayers() {
     );
     group.addEventListener('click', (event) => {
       event.stopPropagation();
-      void openInspector(name, 'Local player', () => fetchPlayerDetails(local.profile));
+      void openInspector(name, 'Local player', () => fetchPlayerDetails(local.profile), local.profile);
     });
     createSvg('circle', { r: 9, class: 'map-local-player-ring' }, group);
     createSvg('circle', { r: 5.5, class: 'map-local-player-body' }, group);
@@ -1527,14 +2082,14 @@ function createNpcItemIcon(itemId) {
     wrap.append(createElement('span', 'map-npc-item-icon-fallback', '?'));
     return wrap;
   }
-  const image = document.createElement('img');
-  image.alt = '';
-  image.loading = 'lazy';
-  image.src = `/v1/profiles/${encodeURIComponent(state.selectedProfile)}/inventory/icon/${itemId}`;
-  image.addEventListener('error', () => {
-    image.replaceWith(createElement('span', 'map-npc-item-icon-fallback', '?'));
-  });
-  wrap.append(image);
+  wrap.append(
+    createItemIconElement(itemId, {
+      profile: state.selectedProfile,
+      className: '',
+      fallbackClass: 'map-npc-item-icon-fallback',
+      fallbackText: '?'
+    })
+  );
   return wrap;
 }
 
@@ -1754,6 +2309,7 @@ async function loadNpcShopPanel(code, requestId) {
         }
       });
       actions.append(quantity, buyButton);
+      attachItemTooltip(row, { itemId: item.itemId, name: item.name }, () => state.selectedProfile);
       row.append(createNpcItemIcon(item.itemId), info, actions);
       itemsHost.append(row);
     }
@@ -1822,6 +2378,7 @@ async function loadNpcStoragePanel(code, service, requestId) {
       }
     });
     actions.append(button);
+    attachItemTooltip(row, { itemId: item.itemId, slot: item.slot, amount: item.amount, optLevel: item.optLevel, name: item.name }, () => state.selectedProfile);
     row.append(createNpcItemIcon(item.itemId), info, actions);
     return row;
   };
@@ -2388,6 +2945,34 @@ async function issueMove(target, requestedMode) {
   setStatus(errors.join('; ') || 'Movement failed.', true);
 }
 
+async function setReverseScrollPoint(point) {
+  const profile = state.selectedProfile;
+  if (!profile || !point?.returnPointId) return;
+  try {
+    const response = await api(`/v1/profiles/${encodeURIComponent(profile)}/training`);
+    const plan = response?.plan;
+    if (!plan?.hasConfig) throw new Error('No character config found for this profile.');
+    const request = {
+      areas: plan.areas || [],
+      options: {
+        ...(plan.options || {}),
+        useReverseScroll: true,
+        reverseScrollMode: 7,
+        reverseScrollTeleportId: Number(point.returnPointId)
+      },
+      avoidance: plan.avoidance || { avoidMonsters: [], preferMonsters: [], berserkMonsters: [] },
+      pickup: plan.pickup || {}
+    };
+    const savedPlan = await saveProfileConfig(profile, 'training', request);
+    if (profile.toLowerCase() === (state.selectedProfile || '').toLowerCase()) {
+      window.dispatchEvent(new CustomEvent('training-plan-changed', { detail: { profile, plan: savedPlan } }));
+    }
+    setStatus(`Reverse scroll specified point set to '${point.name}' (#${point.returnPointId}).`, true);
+  } catch (error) {
+    setStatus(error.message || 'Could not set reverse scroll point.', true);
+  }
+}
+
 async function setTrainingArea(x, y, region, name = '') {
   if (!state.selectedProfile) return;
   const { profiles, skipped } = getMoveProfiles();
@@ -2400,11 +2985,16 @@ async function setTrainingArea(x, y, region, name = '') {
   const errors = [];
   for (const profile of profiles) {
     try {
-      await api(`/v1/profiles/${encodeURIComponent(profile)}/map/training-area`, {
+      const plan = await api(`/v1/profiles/${encodeURIComponent(profile)}/map/training-area`, {
         method: 'POST',
         body: JSON.stringify({ x, y, region, name })
       });
       applied.push(profile);
+      window.dispatchEvent(
+        new CustomEvent('training-plan-changed', {
+          detail: { profile, plan }
+        })
+      );
     } catch (error) {
       errors.push(`${profile}: ${error.message}`);
     }
@@ -2713,7 +3303,7 @@ function showTrackedPlayerMenu(event, kindLabel, data, summaryItems, detailLoade
     {
       label: 'Open info',
       icon: 'info',
-      action: () => void openInspector(title, kindLabel, loader)
+      action: () => void openInspector(title, kindLabel, loader, data?.profile || state.selectedProfile)
     },
     {
       label: 'Copy info',
@@ -2787,6 +3377,11 @@ function showMapContextMenu(event) {
       );
       if (entity.category === 'return-point' && entity.returnPointId) {
         items.push({
+          label: 'Set as reverse scroll specified point',
+          icon: 'map-pin',
+          action: () => void setReverseScrollPoint(entity)
+        });
+        items.push({
           label: 'Teleport to return point',
           icon: 'door-open',
           action: () => void executeReturnPoint(entity)
@@ -2832,11 +3427,18 @@ function showMapContextMenu(event) {
     const name = String(partyMarker.getAttribute('data-player-name') || '');
     const member = partyMembers.find((item) => String(item.name || '').toLowerCase() === name.toLowerCase());
     if (member) {
-      showTrackedPlayerMenu(event, 'Party member', member, [
-        createInfoItem(`Party member · ${member.name}${member.isLeader ? ' · Leader' : ''}`, 'users'),
-        createInfoItem(`Level: ${member.level} · HP: ${member.hpPercent}% · MP: ${member.mpPercent}%`, 'heart-pulse'),
-        createInfoItem(`X: ${formatCoord(member.x)} · Y: ${formatCoord(member.y)} · ${formatRegion(member.regionName, member.region)}`, 'map-pin')
-      ]);
+      const partyLocal = localPlayers.find((item) => String(item.name || '').toLowerCase() === String(member.name || '').toLowerCase());
+      showTrackedPlayerMenu(
+        event,
+        'Party member',
+        member,
+        [
+          createInfoItem(`Party member · ${member.name}${member.isLeader ? ' · Leader' : ''}`, 'users'),
+          createInfoItem(`Level: ${member.level} · HP: ${member.hpPercent}% · MP: ${member.mpPercent}%`, 'heart-pulse'),
+          createInfoItem(`X: ${formatCoord(member.x)} · Y: ${formatCoord(member.y)} · ${formatRegion(member.regionName, member.region)}`, 'map-pin')
+        ],
+        getPartyMemberDetailLoader(member)
+      );
       return;
     }
   }
@@ -3031,6 +3633,12 @@ function bindControls() {
   inspectorPanel?.addEventListener('click', (event) => {
     if (event.target === inspectorPanel) closeInspector();
   });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && inspectorPanel && !inspectorPanel.hidden) {
+      closeInspector();
+      event.preventDefault();
+    }
+  });
   inspectorCopyButton?.addEventListener('click', () => {
     if (inspectorData) void copyJsonInfo(`${inspectorTitle?.textContent || 'Map'} info`, inspectorData);
   });
@@ -3114,6 +3722,30 @@ export function initMap() {
     input.checked = mapFilters.monsterTypes[type] !== false;
   }
   bindControls();
+  window.addEventListener('inventory-changed', (event) => {
+    if (!inspectorPanel || inspectorPanel.hidden || !inspectorLoader) return;
+    const changedProfile = String(event?.detail?.profile || state.selectedProfile || '').toLowerCase();
+    if (inspectorProfile && changedProfile && changedProfile !== inspectorProfile.toLowerCase()) return;
+    void refreshInspector();
+  });
+  window.addEventListener('reverse-scroll-point-selection', (event) => {
+    const detail = event?.detail || {};
+    const profile = String(detail.profile || state.selectedProfile || '');
+    if (profile && profile.toLowerCase() !== (state.selectedProfile || '').toLowerCase()) return;
+    const teleportId = Number(detail.teleportId) || 0;
+    setStatus(
+      'Select a reverse return point on the map, right-click it and choose "Set as reverse scroll specified point".',
+      true
+    );
+    if (!state.selectedProfile) return;
+    void loadStaticPoints().then(() => {
+      if (!teleportId || !player) return;
+      const point = staticPoints.returnPoints.find((item) => Number(item.id) === teleportId);
+      if (!point) return;
+      const target = toMapPoint(point.x, point.y);
+      centerOnPoint(target.x, target.y);
+    });
+  });
   playerGroup?.addEventListener('click', (event) => {
     if (!player) return;
     event.stopPropagation();

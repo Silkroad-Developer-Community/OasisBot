@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -8,7 +8,7 @@ using Microsoft.Data.Sqlite;
 
 namespace RSBot.Manager;
 
-internal static class SkillInfoService
+internal static partial class SkillInfoService
 {
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -169,6 +169,7 @@ internal static class SkillInfoService
                 };
 
             SkillRecord skill = null;
+            string clientTooltip = string.Empty;
             using (
                 var connection = new SqliteConnection(
                     new SqliteConnectionStringBuilder
@@ -181,12 +182,13 @@ internal static class SkillInfoService
             )
             {
                 connection.Open();
-                using var command = connection.CreateCommand();
-                command.CommandText = "SELECT \"Value\" FROM \"ref_skill\" WHERE \"Key\" = $key LIMIT 1;";
-                command.Parameters.AddWithValue("$key", skillId.ToString(CultureInfo.InvariantCulture));
-                var value = command.ExecuteScalar() as string;
-                if (!string.IsNullOrWhiteSpace(value))
-                    skill = JsonSerializer.Deserialize<SkillRecord>(value, JsonOptions);
+                skill = LoadSkillRecord(connection, skillId);
+                if (skill != null)
+                    clientTooltip = BuildClientSkillTooltip(
+                        profile,
+                        skill,
+                        id => LoadSkillRecord(connection, id)
+                    );
             }
 
             if (skill == null)
@@ -272,10 +274,16 @@ internal static class SkillInfoService
                 ("Casting time", skill.Action_CastingTime),
                 ("Action duration", skill.Action_ActionDuration),
                 ("Reuse delay", skill.Action_ReuseDelay),
+                ("Cool time", skill.Action_CoolTime),
+                ("Cooldown group", skill.CoolTimeGroup),
                 ("Overlap", skill.Action_Overlap),
                 ("Auto attack type", skill.Action_AutoAttackType),
                 ("Range", skill.Action_Range),
+                ("HP cost", skill.Consume_HP),
                 ("MP cost", skill.Consume_MP),
+                ("HP cost %", skill.Consume_HPRatio),
+                ("MP cost %", skill.Consume_MPRatio),
+                ("HWAN cost", skill.Consume_HWAN),
                 ("Params", string.Join(", ", paramsList))
             );
 
@@ -307,6 +315,8 @@ internal static class SkillInfoService
                 ("Learn skill 3 level", skill.ReqLearn_SkillLevel3),
                 ("Required SP", skill.ReqLearn_SP),
                 ("Required race", skill.ReqLearn_Race),
+                ("Restriction 1", skill.Req_Restriction1),
+                ("Restriction 2", skill.Req_Restriction2),
                 ("Cast weapon 1", skill.ReqCast_Weapon1),
                 ("Cast weapon 2", skill.ReqCast_Weapon2)
             );
@@ -319,6 +329,16 @@ internal static class SkillInfoService
                 ("Skill row", skill.UI_SkillRow)
             );
 
+            var tooltip = ResolveSkillText(profile, skill.UI_SkillToolTip);
+            var tooltipDescription = ResolveSkillText(profile, skill.UI_SkillToolTip_Desc);
+            var studyDescription = ResolveSkillText(profile, skill.UI_SkillStudy_Desc);
+            if (!string.IsNullOrWhiteSpace(tooltip))
+                AddSection("Description", ("Tooltip", tooltip));
+            if (!string.IsNullOrWhiteSpace(tooltipDescription))
+                AddSection("Tooltip description", ("Description", tooltipDescription));
+            if (!string.IsNullOrWhiteSpace(studyDescription))
+                AddSection("Study description", ("Description", studyDescription));
+
             return new SkillInfoResponse
             {
                 Available = true,
@@ -326,6 +346,10 @@ internal static class SkillInfoService
                 Code = skill.Basic_Code ?? string.Empty,
                 Name = name,
                 IconFile = skill.UI_IconFile ?? string.Empty,
+                ClientTooltip = clientTooltip,
+                Tooltip = tooltip,
+                Description = tooltipDescription,
+                StudyDescription = studyDescription,
                 Flags = flags.ToArray(),
                 Sections = sections.ToArray(),
             };
@@ -335,6 +359,24 @@ internal static class SkillInfoService
             ManagerLog.Error($"Could not load skill info for '{skillId}': {exception.Message}");
             return new SkillInfoResponse { Available = false, Error = exception.Message };
         }
+    }
+
+    private static SkillRecord LoadSkillRecord(SqliteConnection connection, uint skillId)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT \"Value\" FROM \"ref_skill\" WHERE \"Key\" = $key LIMIT 1;";
+        command.Parameters.AddWithValue("$key", skillId.ToString(CultureInfo.InvariantCulture));
+        var value = command.ExecuteScalar() as string;
+        if (string.IsNullOrWhiteSpace(value))
+            return null;
+        return JsonSerializer.Deserialize<SkillRecord>(value, JsonOptions);
+    }
+
+    private static string ResolveSkillText(string profile, string value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+            return string.Empty;
+        return ResolveSkillDisplayText(profile, value);
     }
 
     private static string FormatValue(object value)
@@ -365,7 +407,9 @@ internal static class SkillInfoService
         public int Action_CastingTime { get; set; }
         public int Action_ActionDuration { get; set; }
         public int Action_ReuseDelay { get; set; }
+        public int Action_CoolTime { get; set; }
         public int Action_Overlap { get; set; }
+        public byte CoolTimeGroup => (byte)(unchecked((uint)Action_Overlap) >> 24);
         public int Action_AutoAttackType { get; set; }
         public int Action_Range { get; set; }
         public bool Target_Required { get; set; }
@@ -390,15 +434,24 @@ internal static class SkillInfoService
         public byte ReqLearn_SkillLevel3 { get; set; }
         public int ReqLearn_SP { get; set; }
         public byte ReqLearn_Race { get; set; }
+        public int Req_Restriction1 { get; set; }
+        public int Req_Restriction2 { get; set; }
         public int ReqCast_Weapon1 { get; set; }
         public int ReqCast_Weapon2 { get; set; }
+        public int Consume_HP { get; set; }
         public int Consume_MP { get; set; }
+        public int Consume_HPRatio { get; set; }
+        public int Consume_MPRatio { get; set; }
+        public int Consume_HWAN { get; set; }
         public byte UI_SkillTab { get; set; }
         public byte UI_SkillPage { get; set; }
         public byte UI_SkillColumn { get; set; }
         public byte UI_SkillRow { get; set; }
         public string UI_SkillName { get; set; }
         public string UI_IconFile { get; set; }
+        public string UI_SkillToolTip { get; set; }
+        public string UI_SkillToolTip_Desc { get; set; }
+        public string UI_SkillStudy_Desc { get; set; }
         public int[] Params { get; set; }
     }
 }

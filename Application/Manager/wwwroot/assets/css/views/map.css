@@ -31,6 +31,74 @@
 .map-inspector-raw { margin-top: 4px; }
 .map-inspector-raw summary { cursor: pointer; color: var(--muted); font-size: 11px; }
 .map-inspector-raw pre { margin: 6px 0 0; padding: 8px; max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text); font-size: 10px; white-space: pre-wrap; word-break: break-word; }
+.map-info-render { display: grid; gap: 12px; }
+.map-info-hero { display: flex; align-items: center; gap: 14px; padding: 14px; border: 1px solid var(--border); border-radius: 12px; background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 10%, var(--surface-2)), var(--surface-2)); }
+.map-info-hero-icon { width: 54px; height: 54px; flex: 0 0 54px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); color: var(--accent-text); font-size: 22px; font-weight: 800; box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent); }
+.map-info-hero-icon.hero-player { color: #7dd3fc; border-color: color-mix(in srgb, #7dd3fc 45%, var(--border)); }
+.map-info-hero-icon.hero-monster { color: #ff7b72; border-color: color-mix(in srgb, #ff7b72 45%, var(--border)); }
+.map-info-hero-icon.hero-npc { color: #4fd1c5; border-color: color-mix(in srgb, #4fd1c5 45%, var(--border)); }
+.map-info-hero-icon.hero-teleporter { color: #ffce54; border-color: color-mix(in srgb, #ffce54 45%, var(--border)); }
+.map-info-hero-icon.hero-item { color: #ffd166; border-color: color-mix(in srgb, #ffd166 45%, var(--border)); }
+.map-info-hero-icon.hero-cos { color: #f472b6; border-color: color-mix(in srgb, #f472b6 45%, var(--border)); }
+.map-info-hero-body { display: grid; gap: 3px; min-width: 0; }
+.map-info-hero-title { font-size: 17px; font-weight: 750; color: var(--text); overflow-wrap: anywhere; }
+.map-info-hero-subtitle { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.map-info-chip-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.map-info-chip { display: inline-flex; align-items: center; padding: 2px 7px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-3); color: var(--muted); font-size: 10px; font-weight: 650; overflow-wrap: anywhere; }
+.map-info-chip.accent { border-color: var(--accent-border); background: var(--accent-bg); color: var(--accent-text); }
+.map-info-chip.target { border-color: #c084fc; background: color-mix(in srgb, #c084fc 16%, transparent); color: #e9d5ff; }
+.map-info-chip.unique { border-color: #c084fc; background: color-mix(in srgb, #c084fc 12%, transparent); color: #d8b4fe; }
+.map-info-chip.ok { border-color: color-mix(in srgb, #7ee787 45%, var(--border)); background: color-mix(in srgb, #7ee787 10%, transparent); color: #7ee787; }
+.map-info-chip.danger { border-color: color-mix(in srgb, #ff7b72 45%, var(--border)); background: color-mix(in srgb, #ff7b72 10%, transparent); color: #ff9b93; }
+.map-info-chip.party { border-color: color-mix(in srgb, #7ee787 40%, var(--border)); background: color-mix(in srgb, #7ee787 8%, transparent); color: #b7f7be; }
+.map-info-chip.item { border-color: color-mix(in srgb, #ffd166 45%, var(--border)); background: color-mix(in srgb, #ffd166 9%, transparent); color: #ffe29a; }
+.map-info-metric-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 7px; }
+.map-info-metric { display: grid; gap: 3px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-2); min-width: 0; }
+.map-info-metric-label { color: var(--muted); font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.035em; }
+.map-info-metric-value { color: var(--text); font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+.map-info-section { display: grid; gap: 8px; padding: 11px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
+.map-info-section-title { margin: 0; color: var(--text); font-size: 12px; font-weight: 700; letter-spacing: 0.01em; }
+.map-info-subsection { background: var(--surface); border-color: var(--border); }
+.map-info-subsection-title { color: var(--text); font-size: 11px; font-weight: 650; }
+.map-info-stack { display: grid; gap: 8px; }
+.map-info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px; }
+.map-info-row { display: grid; grid-template-columns: minmax(85px, 0.75fr) minmax(0, 1.25fr); gap: 6px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font-size: 11px; }
+.map-info-row-label { color: var(--muted); overflow-wrap: anywhere; }
+.map-info-row-value { color: var(--text); overflow-wrap: anywhere; font-weight: 550; }
+.map-info-item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 8px; }
+.map-info-item-card { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: start; gap: 9px; padding: 9px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); min-width: 0; }
+.map-info-item-card > .map-info-item-details { grid-column: 1 / -1; }
+.map-info-icon { width: 44px; height: 44px; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--border); border-radius: 9px; background: var(--surface-2); }
+.map-info-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.map-info-icon-fallback { color: var(--muted); font-size: 12px; font-weight: 700; }
+.map-info-item-icon { width: 46px; height: 46px; }
+.map-info-item-body { display: grid; gap: 4px; min-width: 0; }
+.map-info-item-name { color: var(--text); font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.map-info-item-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.map-info-equipment-wrap { display: flex; justify-content: flex-start; padding: 4px 0; }
+.map-info-gear-layout { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+.map-info-gear-panel { display: grid; gap: 6px; }
+.map-info-gear-panel-title { color: var(--muted); font-size: 10px; font-weight: 650; text-transform: uppercase; letter-spacing: 0.04em; }
+.map-info-inventory-grid { margin-top: 2px; }
+.map-info-equipment-grid { --inventory-columns: 2; }
+.map-info-equipment-slot { cursor: pointer; }
+.map-info-item-tooltip { grid-column: 1 / -1; display: grid; gap: 5px; padding: 7px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); font-size: 11px; line-height: 1.4; }
+.map-info-item-tooltip[hidden] { display: none; }
+.map-info-item-description { color: var(--text); }
+.map-info-item-lines { display: grid; gap: 2px; }
+.map-info-item-details { margin-top: 2px; }
+.map-info-item-details summary { cursor: pointer; color: var(--muted); font-size: 10px; }
+.map-info-item-details .map-info-grid { margin-top: 5px; }
+.map-info-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 6px; }
+.map-info-buff-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.map-info-buff { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px 3px 4px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: 11px; color: var(--text); }
+.map-info-buff-icon { width: 22px; height: 22px; border-radius: 50%; }
+.map-info-buff-name { font-weight: 600; }
+.map-info-buff-token { color: var(--muted); font-size: 10px; }
+.map-info-link-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 7px; }
+.map-info-link-card { display: grid; gap: 5px; padding: 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
+.map-info-link-title { color: var(--text); font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }
+.map-info-empty { font-size: 11px; }
 .map-npc-panel-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
 .map-npc-panel-heading { min-width: 0; }
 .map-npc-panel-title { font-size: 14px; font-weight: 650; color: var(--text); overflow-wrap: anywhere; }

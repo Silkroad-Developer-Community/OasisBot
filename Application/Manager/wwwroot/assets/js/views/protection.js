@@ -2,6 +2,7 @@ import { api, saveProfileConfig } from '../api.js';
 import { state } from '../state.js';
 import { refreshIcons, setMessage } from '../ui/dom.js';
 import { createIconSelect } from '../ui/icon-select.js';
+import { createInitials } from '../ui/format.js';
 import { showSkillInfo } from '../ui/skill-info.js';
 
 const protectionSection = document.getElementById('protection-section');
@@ -26,14 +27,6 @@ let configProfile = '';
 let knownSkills = [];
 let referenceSkills = [];
 let saveQueue = Promise.resolve();
-
-function createInitials(text) {
-  const clean = String(text || '?').trim();
-  if (!clean) return '?';
-  const words = clean.split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  return clean.slice(0, 2).toUpperCase();
-}
 
 function normaliseConfig(raw) {
   const source = raw || {};

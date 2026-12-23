@@ -117,6 +117,8 @@ internal static class SkillTreeService
         foreach (var masteryGroup in skills.GroupBy(skill => skill.ReqCommon_Mastery1).OrderBy(group => group.Key))
         {
             var masteryId = (uint)masteryGroup.Key;
+            var masterySkills = masteryGroup.ToArray();
+            var requiredRace = ResolveMasteryRequiredRace(masterySkills);
             var skillRows = new Dictionary<int, List<SkillTreeCell>>();
             foreach (
                 var rowGroup in masteryGroup.GroupBy(skill => (int)skill.UI_SkillColumn).OrderBy(group => group.Key)
@@ -215,6 +217,7 @@ internal static class SkillTreeService
                     Id = masteryId,
                     Name = masteryName,
                     NameCode = nameCode,
+                    RequiredRace = requiredRace,
                     TabId = masteryMeta?.TabId ?? masteryGroup.Min(skill => (int)skill.UI_SkillTab),
                     TabName = tabName,
                     GroupNum = masteryMeta?.GroupNum ?? rows.Count,
@@ -273,6 +276,23 @@ internal static class SkillTreeService
         }
 
         return result;
+    }
+
+    private static string ResolveMasteryRequiredRace(IEnumerable<CachedSkill> skills)
+    {
+        var races = skills
+            .Select(skill => (int)skill.ReqLearn_Race)
+            .Where(race => race != 3)
+            .Distinct()
+            .ToArray();
+        if (races.Length != 1)
+            return string.Empty;
+        return races[0] switch
+        {
+            0 => "Chinese",
+            1 => "European",
+            _ => string.Empty,
+        };
     }
 
     private static List<CachedSkill> LoadSkills(SqliteConnection connection)
@@ -567,6 +587,7 @@ internal static class SkillTreeService
         public byte ReqLearn_SkillLevel2 { get; set; }
         public byte ReqLearn_SkillLevel3 { get; set; }
         public int? ReqLearn_SP { get; set; }
+        public byte ReqLearn_Race { get; set; }
         public int Action_ActionDuration { get; set; }
         public int UI_SkillTab { get; set; }
         public int UI_SkillColumn { get; set; }

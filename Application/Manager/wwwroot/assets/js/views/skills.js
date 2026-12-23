@@ -3,7 +3,9 @@ import { state, findSessionForProfile } from '../state.js';
 import { createTextElement, refreshIcons, setMessage } from '../ui/dom.js';
 import { createContextMenu } from '../ui/context-menu.js';
 import { createIconSelect } from '../ui/icon-select.js';
+import { createInitials } from '../ui/format.js';
 import { showSkillInfo } from '../ui/skill-info.js';
+import { attachSkillTooltip } from '../ui/skill-tooltip.js';
 
 const skillsSection = document.getElementById('skills-section');
 const skillsStatus = document.getElementById('skills-status');
@@ -13,6 +15,8 @@ const buffList = document.getElementById('skills-buff-list');
 const attackSelectedList = document.getElementById('skills-attack-selected');
 const buffSelectedList = document.getElementById('skills-buff-selected');
 const monsterTypeSelect = document.getElementById('skills-monster-type');
+const clearAttackButton = document.getElementById('skills-clear-attack');
+const clearBuffButton = document.getElementById('skills-clear-buff');
 const showAttacksCheckbox = document.getElementById('skills-show-attacks');
 const showBuffsCheckbox = document.getElementById('skills-show-buffs');
 const latestOnlyCheckbox = document.getElementById('skills-latest-only');
@@ -41,6 +45,7 @@ let configProfile = '';
 let skillsError = '';
 let sessionRunning = false;
 let selectedMonsterType = 0;
+let draggedConfiguredSkill = null;
 const collapsedMasteries = new Set();
 let saveQueue = Promise.resolve();
 
@@ -89,14 +94,6 @@ function normalizeConfig(raw) {
   };
 }
 
-function createInitials(text) {
-  const clean = String(text || '?').trim();
-  if (!clean) return '?';
-  const words = clean.split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  return clean.slice(0, 2).toUpperCase();
-}
-
 function createSkillIcon(skill) {
   const profile = state.selectedProfile;
   if (!profile || !skill?.id) return createTextElement('span', 'skills-icon-fallback', createInitials(skill?.name));
@@ -138,8 +135,8 @@ function rowKey(skill) {
   return `${skill.masteryId}:i:${skill.id}`;
 }
 
-function filterLatestSkills(skills) {
-  if (!skillsConfig?.hideLowerLevelSkills) return skills;
+function filterLatestSkills(skills, force = false) {
+  if (!force && !skillsConfig?.hideLowerLevelSkills) return skills;
 
   const groups = new Map();
   for (const skill of skills) {
@@ -197,6 +194,50 @@ function createSkillRow(skill, kind, options = {}) {
   if (options.onContextMenu) {
     row.addEventListener('contextmenu', options.onContextMenu);
   }
+  if (options.dragInfo) {
+    row.draggable = true;
+    row.classList.add('draggable');
+    row.addEventListener('dragstart', (event) => {
+      draggedConfiguredSkill = options.dragInfo;
+      row.classList.add('dragging');
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', String(skill.id));
+      }
+    });
+    row.addEventListener('dragend', () => {
+      row.classList.remove('dragging');
+      draggedConfiguredSkill = null;
+      for (const node of document.querySelectorAll('.skills-row.drag-over')) node.classList.remove('drag-over');
+    });
+    row.addEventListener('dragover', (event) => {
+      if (!draggedConfiguredSkill) return;
+      const source = draggedConfiguredSkill;
+      const sameList = source.kind === kind && (kind !== 'attack' || Number(source.monsterTypeIndex) === Number(options.dragInfo.monsterTypeIndex));
+      if (!sameList || Number(source.skillId) === Number(skill.id)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+      row.classList.add('drag-over');
+    });
+    row.addEventListener('dragleave', (event) => {
+      if (!row.contains(event.relatedTarget)) row.classList.remove('drag-over');
+    });
+    row.addEventListener('drop', (event) => {
+      event.preventDefault();
+      row.classList.remove('drag-over');
+      const source = draggedConfiguredSkill;
+      if (!source) return;
+      const sameList = source.kind === kind && (kind !== 'attack' || Number(source.monsterTypeIndex) === Number(options.dragInfo.monsterTypeIndex));
+      if (!sameList || Number(source.skillId) === Number(skill.id)) return;
+      const moved = reorderConfiguredSkill(source.skillId, kind, options.dragInfo.monsterTypeIndex, skill.id);
+      draggedConfiguredSkill = null;
+      if (moved) {
+        renderSkills();
+        queueSave();
+      }
+    });
+  }
+  attachSkillTooltip(row, skill);
   return row;
 }
 
@@ -236,7 +277,23 @@ function renderAvailableList(container, skills, kind, emptyMessage) {
     const summary = document.createElement('summary');
     summary.className = 'skills-mastery-summary';
     summary.append(createTextElement('span', 'skills-mastery-name', masteryName));
-    summary.append(createTextElement('span', 'skills-mastery-meta', `${mastery ? `Lv. ${mastery.level} · ` : ''}${groupSkills.length} skill${groupSkills.length === 1 ? '' : 's'}`));
+    const summaryActions = document.createElement('span');
+    summaryActions.className = 'skills-mastery-actions';
+    summaryActions.append(createTextElement('span', 'skills-mastery-meta', `${mastery ? `Lv. ${mastery.level} · ` : ''}${groupSkills.length} skill${groupSkills.length === 1 ? '' : 's'}`));
+    const useAllButton = document.createElement('button');
+    useAllButton.type = 'button';
+    useAllButton.className = 'skills-mastery-use-all';
+    useAllButton.textContent = 'Use all latest';
+    useAllButton.title = kind === 'attack'
+      ? `Add all latest ${masteryName} attack skills to the configured attacks for the selected monster type`
+      : `Add all latest ${masteryName} buff skills to configured buffs`;
+    useAllButton.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      useAllLatestMasterySkills(groupSkills, kind);
+    });
+    summaryActions.append(useAllButton);
+    summary.append(summaryActions);
     details.append(summary);
 
     const list = document.createElement('div');
@@ -270,6 +327,7 @@ function renderSelectedList(container, skillIds, kind, typeIndex, emptyMessage) 
     const row = createSkillRow(skill, kind, {
       selected: true,
       meta: kind === 'attack' ? label : '',
+      dragInfo: { skillId, kind, monsterTypeIndex: typeIndex },
       onContextMenu: (event) => openSelectedSkillMenu(event, skillId, kind, typeIndex)
     });
     container.append(row);
@@ -387,6 +445,8 @@ function renderSkills() {
   const attackIds = skillsConfig.attackSkillsByRarity?.[selectedMonsterType] || [];
   renderSelectedList(attackSelectedList, attackIds, 'attack', selectedMonsterType, 'No attack skills configured for this monster type.');
   renderSelectedList(buffSelectedList, skillsConfig.buffSkills || [], 'buff', selectedMonsterType, 'No buff skills configured.');
+  if (clearAttackButton) clearAttackButton.disabled = attackIds.length === 0;
+  if (clearBuffButton) clearBuffButton.disabled = (skillsConfig.buffSkills || []).length === 0;
   refreshIcons();
 }
 
@@ -476,6 +536,53 @@ function moveConfiguredSkill(skillId, kind, monsterTypeIndex, direction) {
   const target = index + direction;
   if (index < 0 || target < 0 || target >= list.length) return;
   [list[index], list[target]] = [list[target], list[index]];
+  renderSkills();
+  queueSave();
+}
+
+function reorderConfiguredSkill(skillId, kind, monsterTypeIndex, targetSkillId) {
+  if (!skillsConfig) return false;
+  const list = kind === 'attack' ? skillsConfig.attackSkillsByRarity[monsterTypeIndex] || [] : skillsConfig.buffSkills;
+  const fromIndex = list.indexOf(Number(skillId));
+  const targetIndex = list.indexOf(Number(targetSkillId));
+  if (fromIndex < 0 || targetIndex < 0 || fromIndex === targetIndex) return false;
+  list.splice(fromIndex, 1);
+  list.splice(targetIndex, 0, Number(skillId));
+  return true;
+}
+
+function useAllLatestMasterySkills(groupSkills, kind) {
+  if (!skillsConfig) return;
+  const latest = filterLatestSkills(groupSkills, true);
+  if (!latest.length) return;
+  if (kind === 'attack') {
+    const list = skillsConfig.attackSkillsByRarity[selectedMonsterType] || (skillsConfig.attackSkillsByRarity[selectedMonsterType] = []);
+    for (const skill of latest) {
+      const id = Number(skill.id);
+      if (id > 0 && !list.includes(id)) list.push(id);
+    }
+  } else {
+    for (const skill of latest) {
+      const id = Number(skill.id);
+      if (id > 0 && !skillsConfig.buffSkills.includes(id)) skillsConfig.buffSkills.push(id);
+    }
+  }
+  renderSkills();
+  queueSave();
+}
+
+function clearConfiguredAttackSkills() {
+  if (!skillsConfig) return;
+  const list = skillsConfig.attackSkillsByRarity[selectedMonsterType] || [];
+  if (!list.length) return;
+  skillsConfig.attackSkillsByRarity[selectedMonsterType] = [];
+  renderSkills();
+  queueSave();
+}
+
+function clearConfiguredBuffSkills() {
+  if (!skillsConfig || !skillsConfig.buffSkills.length) return;
+  skillsConfig.buffSkills = [];
   renderSkills();
   queueSave();
 }
@@ -636,6 +743,8 @@ export function initSkills() {
     selectedMonsterType = Number(monsterTypeSelect.value) || 0;
     renderSkills();
   });
+  clearAttackButton?.addEventListener('click', clearConfiguredAttackSkills);
+  clearBuffButton?.addEventListener('click', clearConfiguredBuffSkills);
 }
 
 export async function refreshSkillsIfEmpty() {

@@ -47,7 +47,7 @@
 .icon-select-option { width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 5px 8px; border: 0; border-radius: 4px; background: transparent; text-align: left; }
 .icon-select-option:hover, .icon-select-option.selected { background: var(--surface-3); }
 .icon-select-option.selected { color: var(--accent-text); }
-.context-menu { position: fixed; z-index: 1000; min-width: 190px; padding: 6px; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45); }
+.context-menu { position: fixed; z-index: 5000; min-width: 190px; padding: 6px; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45); }
 .context-menu[hidden] { display: none; }
 .context-menu button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 4px; }
 .context-menu button .lucide { width: 15px; height: 15px; }
@@ -116,7 +116,7 @@
 .icon-select-option { width: 100%; display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; text-align: left; font-weight: 400; }
 .icon-select-option:hover, .icon-select-option.selected { background: var(--surface-3); }
 .icon-select-option.selected { color: var(--accent-text); }
-.context-menu { position: fixed; z-index: 1000; min-width: 195px; padding: 6px; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow); }
+.context-menu { position: fixed; z-index: 5000; min-width: 195px; padding: 6px; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow); }
 .context-menu[hidden] { display: none; }
 .context-menu button { display: flex; align-items: center; justify-content: flex-start; gap: 8px; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 6px; font-weight: 500; }
 .context-menu button .lucide { width: 15px; height: 15px; }
@@ -330,3 +330,19 @@
 @media (max-width: 700px) {
   .advanced-settings-field textarea { min-height: 240px; }
 }
+
+.item-hover-tooltip { position: fixed; z-index: 5000; width: min(380px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: hidden; display: grid; gap: 8px; padding: 10px 11px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: 11px; line-height: 1.45; pointer-events: none; }
+.item-hover-tooltip[hidden] { display: none; }
+.item-hover-header { display: flex; align-items: center; gap: 9px; padding-bottom: 7px; border-bottom: 1px solid var(--border); }
+.item-hover-icon { width: 38px; height: 38px; flex: 0 0 38px; display: inline-flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-2); color: var(--muted); }
+.item-hover-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.item-hover-heading { display: grid; gap: 1px; min-width: 0; }
+.item-hover-name { color: var(--text); font-size: 12px; font-weight: 700; overflow-wrap: anywhere; }
+.item-hover-code { color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
+.item-hover-body { display: grid; gap: 3px; overflow-y: auto; }
+.item-hover-description { margin-top: 2px; }
+.item-hover-loading { color: var(--muted); font-size: 11px; }
+.skill-hover-tooltip .item-hover-body { max-height: calc(100vh - 90px); }
+.skill-hover-tooltip .item-hover-study { margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--border); color: var(--muted); }
+
+.context-menu { z-index: 5000 !important; }

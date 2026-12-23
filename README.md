@@ -1,3 +1,274 @@
 # BEWARE
 
 This branch introduces many breaking features, breaks the previous usage flow, promises no migrations.
+
+## Web endpoints
+
+### Dashboard / assets
+
+- GET /
+- GET /favicon.ico
+- GET /assets/{file}
+- GET /assets/{folder}/{file}
+- GET /assets/{section}/{folder}/{file}
+
+### Clients / profiles / autologin
+
+- GET /v1/clients
+- POST /v1/clients
+- PUT /v1/clients/{name}
+- DELETE /v1/clients/{name}
+- GET /v1/profiles
+- GET /v1/profiles/{profile}/autologin
+- GET /v1/profiles/{profile}/logs
+- PUT /v1/profiles/{profile}/volume
+- POST /v1/profiles
+- PUT /v1/profiles/{profile}
+- DELETE /v1/profiles
+- POST /v1/autologin
+- PUT /v1/autologin
+
+### Sessions / manager control
+
+- GET /v1/sessions
+- POST /v1/sessions
+- GET /v1/profiles/{profile}/state
+- GET /v1/profiles/{profile}/character-portrait/{portrait}
+- POST /v1/sessions/{id}/actions/{action}
+- DELETE /v1/sessions/{id}
+- POST /v1/scripts/execute
+- GET /v1/settings/custom-css
+- PUT /v1/settings/custom-css
+- POST /v1/shutdown
+
+### Map
+
+- GET /v1/profiles/{profile}/map
+- GET /v1/profiles/{profile}/map/player-details
+- GET /v1/profiles/{profile}/map/entity/{uid}
+- POST /v1/profiles/{profile}/map/move
+- POST /v1/profiles/{profile}/map/path
+- POST /v1/profiles/{profile}/map/navmesh
+- POST /v1/profiles/{profile}/map/return-point
+- POST /v1/profiles/{profile}/map/training-area
+- POST /v1/profiles/{profile}/map/teleport
+- POST /v1/profiles/{profile}/map/stop
+- GET /v1/profiles/{profile}/map/static-points
+- GET /v1/profiles/{profile}/map/sector/{x}/{y}
+- GET /v1/profiles/{profile}/map/npc-shop/{code}
+- POST /v1/profiles/{profile}/map/npc-open
+- POST /v1/profiles/{profile}/map/npc-buy
+- POST /v1/profiles/{profile}/map/npc-storage
+
+### Skills / leveling / training
+
+- GET /v1/profiles/{profile}/skills
+- PUT /v1/profiles/{profile}/skills
+- POST /v1/profiles/{profile}/skills/cast
+- POST /v1/profiles/{profile}/skills/resolve
+- GET /v1/profiles/{profile}/skills/info/{skillId}
+- GET /v1/profiles/{profile}/skills/icon/{skillId}
+- GET /v1/profiles/{profile}/leveling
+- PUT /v1/profiles/{profile}/leveling
+- GET /v1/profiles/{profile}/leveling/tree
+- POST /v1/profiles/{profile}/leveling/skills/learn
+- POST /v1/profiles/{profile}/leveling/mastery/raise
+- GET /v1/profiles/{profile}/leveling/mastery-icon/{masteryId}
+- GET /v1/profiles/{profile}/leveling/group-icon/{masteryId}/{row}
+- GET /v1/profiles/{profile}/training
+- PUT /v1/profiles/{profile}/training
+- GET /v1/profiles/{profile}/training/position
+
+### Inventory / items / pets
+
+- GET /v1/profiles/{profile}/inventory
+- PUT /v1/profiles/{profile}/inventory
+- POST /v1/profiles/{profile}/inventory/action
+- GET /v1/profiles/{profile}/inventory/icon/{itemId}
+- GET /v1/profiles/{profile}/items
+- PUT /v1/profiles/{profile}/items
+- POST /v1/profiles/{profile}/items/search
+- GET /v1/profiles/{profile}/items/shop-catalog
+- GET /v1/profiles/{profile}/items/info/{itemId}
+- POST /v1/profiles/{profile}/items/info/{itemId}
+- GET /v1/profiles/{profile}/items/rare-edge
+- GET /v1/profiles/{profile}/pets
+- POST /v1/profiles/{profile}/pets/action
+
+### Party / protection / statistics / chat
+
+- GET /v1/profiles/{profile}/party
+- PUT /v1/profiles/{profile}/party/config/{section}
+- PUT /v1/profiles/{profile}/party/config
+- POST /v1/profiles/{profile}/party/invite
+- POST /v1/profiles/{profile}/party/invite/respond
+- POST /v1/profiles/{profile}/party/leave
+- POST /v1/profiles/{profile}/party/banish
+- POST /v1/profiles/{profile}/party/matching/create
+- POST /v1/profiles/{profile}/party/matching/change
+- POST /v1/profiles/{profile}/party/matching/delete
+- POST /v1/profiles/{profile}/party/matching/join
+- GET /v1/profiles/{profile}/party/matching/list
+- GET /v1/profiles/{profile}/protection
+- PUT /v1/profiles/{profile}/protection
+- GET /v1/profiles/{profile}/statistics
+- PUT /v1/profiles/{profile}/statistics
+- GET /v1/profiles/{profile}/chat
+- POST /v1/profiles/{profile}/chat/send
+
+### Plugin endpoints
+
+- GET /v1/manager/plugins
+- GET /plugins/{pluginId}/assets/{file}
+- GET /plugins/{pluginId}/assets/{folder}/{file}
+- GET /plugins/{pluginId}/assets/{section}/{folder}/{file}
+- GET /plugins/{pluginId}/assets/{section}/{folder}/{subfolder}/{file}
+- Plus dynamic routes registered by manager plugins.
+
+Worker command endpoints (C#)
+
+Handled by `Plugins/OasisBot.Python/MapWorkerPlugin`
+
+- map-state
+- map-player-details
+- map-entity-details {uid}
+- map-stop
+- map-move {mode} {x} {y} {region}
+- map-path {x} {y} {region} [no-teleport]
+- map-teleport {npcUid} {targetId}
+- map-navmesh ...
+- map-return-point ...
+- map-npc-open ...
+- map-npc-buy ...
+- map-npc-storage ...
+
+Other worker-side endpoints consumed by manager (not all Python-specific):
+
+- Inventory: inventory-use, inventory-use-item, inventory-drop, inventory-move, inventory-pet-deposit, inventory-pet-withdraw, inventory-sort, inventory-equip, inventory-unequip
+- Pets: pet-state, pet-action
+- Skills/leveling: learn-skill, raise-mastery, cast-skill
+- State/config: leveling-state, skills-state, training-position, training-report, reload-player-config, session-state
+
+## Python API (OasisBot module)
+
+All API functions are merged into a single `OasisBot` module:
+
+```python
+import OasisBot
+OasisBot.get_character()
+```
+
+The module is registered in `sys.modules["OasisBot"]`, and a stub is generated at:
+
+```text
+Data/Python/Plugins/OasisBot.pyi
+```
+
+Public methods from every `IPythonPlugin` are exported, excluding `Init` and property getters. Currently there are no name collisions.
+
+### Config
+
+- get_config_dir()
+- get_config_path()
+- get_log_dir()
+- get_log_path()
+- get_python_dir()
+- get_plugin_dir()
+
+### Core
+
+- start_bot()
+- stop_bot()
+- send_server(opcode, data, encrypted=False)
+- send_client(opcode, data, encrypted=False)
+- send_chat(type, message, receiver=None)
+- return_char()
+- log(\*args)
+
+### Entity
+
+- get_pets()
+- get_monsters()
+- get_party()
+- get_players()
+- get_npcs()
+- get_nearby_teleport_npc()
+- teleport_with_npc(npcUid, targetId)
+- get_character()
+- get_position()
+- get_active_skills()
+- get_skills()
+- get_mastery()
+
+### Game data
+
+- get_item_by_id(id)
+- get_item_by_str(name)
+- get_monster_by_id(id)
+- get_monster_by_str(name)
+
+### Inventory
+
+- get_inventory()
+- get_storage()
+- get_guild_storage()
+- get_pet_storage()
+- get_job_pouch()
+- GetFusingTranslation(magicOption, value) - exported public helper, not a normal scripting endpoint
+
+### Navigation
+
+- get_navlink_path(x, y, region)
+- move_to_navlink(x, y, region)
+- move_with_navlink(x, y, region)
+- stop_navlink_move()
+- is_navlink_moving()
+
+### Quest
+
+- get_quests()
+
+### Training
+
+- set_training_area(name)
+- set_training_position(x, y, region, radius=30)
+- set_training_script(path)
+- get_training_area(name)
+- get_training_areas()
+- get_active_training_area()
+- start_trace(name)
+- stop_trace()
+- move_to(x, y, region)
+- get_training_script()
+
+## Python global variables
+
+There are no injected application globals such as `player`, `bot`, `game`, or `config`.
+
+During `/v1/scripts/execute`, the runtime sets:
+
+- `sys.argv` -> `["oasisbot", ...args]`
+- `sys.stdout` / `sys.stderr` -> temporary `StringIO` buffer so `print()` output is captured
+
+After execution, `sys.argv`, `sys.stdout`, and `sys.stderr` are restored. Scripts execute in the normal Python `__main__` context, so standard Python builtins and imports are available. Top-level definitions can persist across scripts in the same worker process, but that is not a documented API.
+
+## Python plugin callbacks
+
+Loaded Python plugins can define these lifecycle/event functions:
+
+- on_load()
+- on_unload()
+- event_loop()
+- on_enter_game()
+- on_disconnect()
+- on_teleported(state) - `1` = teleport start, `2` = teleport complete
+- on_packet_from_client(opcode_hex, data_hex)
+- on_packet_from_server(opcode_hex, data_hex)
+- on_message_received(message, sender, type)
+
+Plugin metadata variables read from plugin files:
+
+- NAME
+- DESCRIPTION
+- AUTHOR
+- VERSION

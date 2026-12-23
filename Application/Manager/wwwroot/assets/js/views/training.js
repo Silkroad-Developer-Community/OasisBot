@@ -1,5 +1,6 @@
 import { api, saveProfileConfig } from '../api.js';
 import { state } from '../state.js';
+import { switchView } from './navigation.js';
 import { createTextElement, refreshIcons, setMessage } from '../ui/dom.js';
 
 const trainingSection = document.getElementById('training-section');
@@ -55,6 +56,7 @@ let draft = null;
 let inventoryConfig = null;
 let draftProfile = '';
 let draftDirty = false;
+let draftPlanSignature = '';
 let selectedAreaIndex = -1;
 let saveTimer = null;
 let editVersion = 0;
@@ -362,16 +364,62 @@ function updateSelectedAreaFromInputs() {
   renderAreaList();
 }
 
+function planSignature(plan) {
+  return JSON.stringify(plan || {});
+}
+
 function hydrateDraft(plan) {
   clearTimeout(saveTimer);
   saveTimer = null;
   draft = createDraft(plan);
   draftProfile = state.selectedProfile;
+  draftPlanSignature = planSignature(plan);
   draftDirty = false;
   editVersion++;
   savedVersion = editVersion;
   selectedAreaIndex = draft.areas.findIndex((area) => area.isActive);
   if (selectedAreaIndex < 0 && draft.areas.length > 0) selectedAreaIndex = 0;
+}
+
+function applyTrainingPlanChanged(plan, profile) {
+  if (!plan || !profile) return;
+  if (profile.toLowerCase() !== (state.selectedProfile || '').toLowerCase()) return;
+  if (state.training && (state.training.profile || '').toLowerCase() === profile.toLowerCase()) {
+    state.training.plan = plan;
+  }
+  if (!draft || draftProfile.toLowerCase() !== profile.toLowerCase()) return;
+
+  if (!draftDirty) {
+    hydrateDraft(plan);
+    renderTraining();
+    return;
+  }
+
+  if (plan.options) {
+    draft.options.useReverseScroll = Boolean(plan.options.useReverseScroll);
+    const reverseMode = Number(plan.options.reverseScrollMode);
+    if ([2, 3, 7].includes(reverseMode)) draft.options.reverseScrollMode = reverseMode;
+    const teleportId = Number(plan.options.reverseScrollTeleportId);
+    if (Number.isFinite(teleportId)) draft.options.reverseScrollTeleportId = Math.max(0, Math.trunc(teleportId));
+    if (state.activeView === 'training') renderOptions();
+  }
+
+  // Preserve unsaved local edits but keep the selected/active area in sync with the map.
+  const serverActive = (plan.areas || []).find((area) => area.isActive);
+  if (!serverActive) return;
+  const draftActive = draft.areas.find((area) => area.isActive);
+  if (!draftActive) {
+    hydrateDraft(plan);
+    renderTraining();
+    return;
+  }
+  draftActive.name = serverActive.name || draftActive.name;
+  draftActive.region = Number(serverActive.region) || 0;
+  draftActive.x = Number(serverActive.x) || 0;
+  draftActive.y = Number(serverActive.y) || 0;
+  draftActive.z = Number(serverActive.z) || 0;
+  selectedAreaIndex = draft.areas.indexOf(draftActive);
+  renderEditor();
 }
 
 const statisticIcons = {
@@ -502,7 +550,12 @@ export function renderTraining() {
   updateHeader();
   trainingCharacter.textContent = plan.hasConfig ? `${plan.character} · ${plan.configFile}` : plan.character ? `No character config found for ${plan.character}.` : 'No selected character found for this profile.';
 
-  if (!draft || draftProfile.toLowerCase() !== state.selectedProfile.toLowerCase()) {
+  const currentPlanSignature = planSignature(plan);
+  if (
+    !draft
+    || draftProfile.toLowerCase() !== state.selectedProfile.toLowerCase()
+    || (!draftDirty && draftPlanSignature && draftPlanSignature !== currentPlanSignature)
+  ) {
     hydrateDraft(plan);
     renderEditor();
   } else {
@@ -575,6 +628,7 @@ async function saveTraining() {
       } else {
         state.training = { profile, plan, sessionRunning: false };
       }
+      draftPlanSignature = planSignature(plan);
       state.trainingMessage = '';
       if (version >= savedVersion) {
         savedVersion = version;
@@ -703,13 +757,23 @@ function initOptionEditing() {
     markDirty();
   });
 
-  reverseScrollModeSelect?.addEventListener('change', () => {
+  reverseScrollModeSelect?.addEventListener('change', async () => {
     if (!draft) return;
     const value = Number(reverseScrollModeSelect.value);
     draft.options.reverseScrollMode = [2, 3, 7].includes(value) ? value : 3;
     applyReverseScrollOptionsState();
     markDirty();
-    void saveTraining();
+    await saveTraining();
+    if (draft?.options?.reverseScrollMode !== 7 || !state.selectedProfile) return;
+    switchView('map');
+    window.dispatchEvent(
+      new CustomEvent('reverse-scroll-point-selection', {
+        detail: {
+          profile: state.selectedProfile,
+          teleportId: draft.options.reverseScrollTeleportId
+        }
+      })
+    );
   });
 
   reverseScrollPointIdInput?.addEventListener('change', () => {
@@ -723,6 +787,10 @@ function initOptionEditing() {
 }
 
 export function initTraining() {
+  window.addEventListener('training-plan-changed', (event) => {
+    const detail = event?.detail || {};
+    applyTrainingPlanChanged(detail.plan, detail.profile);
+  });
   initAreaEditing();
   initOptionEditing();
 }

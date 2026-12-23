@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -124,6 +125,25 @@ internal static class WorkerHost
             if (!int.TryParse(commandText.Substring("inventory-use ".Length).Trim(), out var slot))
                 return Failure(request, "Invalid item slot.");
             return WorkerInventory.TryUse(slot, out var error) ? Success(request) : Failure(request, error);
+        }
+
+        if (commandText.StartsWith("inventory-use-reverse-scroll ", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = commandText
+                .Substring("inventory-use-reverse-scroll ".Length)
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (
+                parts.Length < 2
+                || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var reverseSlot)
+                || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var reverseMode)
+            )
+                return Failure(request, "Valid item slot and reverse scroll mode are required.");
+            var teleportId = 0;
+            if (parts.Length > 2 && !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out teleportId))
+                return Failure(request, "Invalid specified point ID.");
+            return WorkerInventory.TryUseReverseScroll(reverseSlot, reverseMode, teleportId, out var reverseScrollError)
+                ? Success(request)
+                : Failure(request, reverseScrollError);
         }
 
         if (commandText.StartsWith("inventory-use-item ", StringComparison.OrdinalIgnoreCase))

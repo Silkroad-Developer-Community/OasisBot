@@ -2,6 +2,11 @@ import { api, saveProfileConfig } from '../api.js';
 import { state, saveUiState } from '../state.js';
 import { createTextElement, refreshIcons, showViewLoading, hideViewLoading } from '../ui/dom.js';
 import { createContextMenu } from '../ui/context-menu.js';
+import { createInitials } from '../ui/format.js';
+import { createPlayerAvatar } from '../ui/player-avatar.js';
+import { copyInfoData } from '../ui/info-modal.js';
+import { openPlayerInspector } from './map.js';
+import { loadPlayerInfo, loadEntityInfo } from '../ui/info-loaders.js';
 
 const partySection = document.getElementById('party-section');
 const partySubviewButtons = Array.from(document.querySelectorAll('[data-party-subview]'));
@@ -58,6 +63,7 @@ const textInputs = Array.from(document.querySelectorAll('[data-party-text]'));
 const numberInputs = Array.from(document.querySelectorAll('[data-party-number]'));
 
 const skillMenu = createContextMenu();
+const playerMenu = createContextMenu();
 const playerPickers = {};
 
 let config = null;
@@ -95,14 +101,6 @@ function switchPartySubview(subview, { persist = true, refresh = true } = {}) {
     if (element) element.hidden = key !== name;
   }
   if (refresh && state.activeView === 'party' && state.selectedProfile) void refreshParty();
-}
-
-function createInitials(text) {
-  const clean = String(text || '?').trim();
-  if (!clean) return '?';
-  const words = clean.split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  return clean.slice(0, 2).toUpperCase();
 }
 
 function normalizeNameList(values) {
@@ -212,6 +210,7 @@ function getAvailablePlayers() {
       race: String(player.race || ''),
       portrait: player.portrait || '',
       isLocal: true,
+      profile: player.profile || state.selectedProfile,
       inParty: Boolean(player.inParty) || partyNames.has(key),
       distance: 0
     });
@@ -228,6 +227,7 @@ function getAvailablePlayers() {
       race: String(player.race || ''),
       portrait: player.portrait || '',
       isLocal: false,
+      profile: '',
       inParty: Boolean(player.inParty) || partyNames.has(key),
       distance: Number(player.distance) || 0
     });
@@ -250,40 +250,70 @@ function raceCode(race) {
   return '';
 }
 
-function portraitUrl(player) {
-  const profile = state.selectedProfile;
-  if (!profile || !player?.portrait) return '';
-  return `/v1/profiles/${encodeURIComponent(profile)}/character-portrait/${encodeURIComponent(player.portrait)}`;
+let partyInfoProfile = '';
+
+async function loadPartyPlayerDetails(player) {
+  if (!player) return {};
+  const profile = player.profile || (player.isSelf ? state.selectedProfile : '');
+  if (profile) {
+    try {
+      return await loadPlayerInfo(profile);
+    } catch {
+      // Fall back to entity/nearby data below.
+    }
+  }
+  if (player.uniqueId && state.selectedProfile) {
+    try {
+      return await loadEntityInfo(state.selectedProfile, player.uniqueId);
+    } catch {
+      // Fall back to party summary data.
+    }
+  }
+  return player;
 }
 
-function createPlayerPortrait(player) {
-  const box = document.createElement('span');
-  box.className = 'party-player-portrait';
-  const url = portraitUrl(player);
-  if (url) {
-    const image = document.createElement('img');
-    image.src = url;
-    image.alt = '';
-    image.draggable = false;
-    image.loading = 'lazy';
-    image.addEventListener('error', () => {
-      if (!image.parentNode) return;
-      const fallback = document.createElement('i');
-      fallback.setAttribute('data-lucide', 'user-round');
-      fallback.setAttribute('aria-hidden', 'true');
-      image.replaceWith(fallback);
-      refreshIcons();
+function showPartyPlayerMenu(event, player) {
+  if (!player?.name) return;
+  const profile = player.profile || state.selectedProfile;
+  const items = [
+    {
+      label: 'Info',
+      icon: 'info',
+      action: () =>
+        void openPlayerInspector(
+          player.name,
+          player.isLocal ? 'Local player' : 'Player',
+          () => loadPartyPlayerDetails(player),
+          profile
+        )
+    },
+    {
+      label: 'Copy info',
+      icon: 'copy',
+      action: () =>
+        void (async () => {
+          await copyInfoData(await loadPartyPlayerDetails(player), `${player.name} info`);
+        })()
+    }
+  ];
+  if (player.isLocal && player.uniqueId) {
+    items.push({ separator: true });
+    items.push({
+      label: player.inParty ? 'Invite again' : 'Invite to party',
+      icon: 'user-plus',
+      action: () => void runPartyAction('invite', { uniqueId: Number(player.uniqueId) })
     });
-    box.append(image);
-  } else {
-    const icon = document.createElement('i');
-    icon.setAttribute('data-lucide', 'user-round');
-    icon.setAttribute('aria-hidden', 'true');
-    box.append(icon);
   }
-  const code = raceCode(player.race);
-  if (code) box.append(createTextElement('span', 'party-player-race', code));
-  return box;
+  playerMenu.show(event.clientX, event.clientY, items);
+  refreshIcons();
+}
+
+function createPlayerPortrait(player, options = {}) {
+  return createPlayerAvatar(player, {
+    className: options.className || 'party-player-portrait',
+    profile: options.profile || state.selectedProfile,
+    onContextMenu: player?.name ? (event) => showPartyPlayerMenu(event, player) : null
+  });
 }
 
 function createPlayerPicker(host, options = {}) {
@@ -547,33 +577,25 @@ function renderPartyStatus() {
 }
 
 function createMemberAvatar(member) {
-  const box = document.createElement('span');
-  box.className = 'party-avatar';
   const player =
     member.isSelf && stateData?.character
       ? {
           portrait: stateData.character.portrait,
           race: stateData.character.race,
           level: stateData.character.level,
-          name: stateData.character.name
+          name: stateData.character.name,
+          profile: state.selectedProfile,
+          isLocal: true,
+          isSelf: true,
+          inParty: true
         }
-      : findPlayerByName(member.name);
-  const url = player ? portraitUrl(player) : '';
-  if (url) {
-    const image = document.createElement('img');
-    image.src = url;
-    image.alt = '';
-    image.draggable = false;
-    image.loading = 'lazy';
-    image.addEventListener('error', () => {
-      if (!image.parentNode) return;
-      image.replaceWith(document.createTextNode(createInitials(member.name)));
-    });
-    box.append(image);
-  } else {
-    box.textContent = createInitials(member.name);
-  }
-  return box;
+      : findPlayerByName(member.name) || { name: member.name, level: member.level, race: member.race, profile: '', inParty: true };
+  return createPlayerAvatar(player, {
+    className: 'party-avatar',
+    profile: player.profile || state.selectedProfile,
+    showRace: false,
+    onContextMenu: (event) => showPartyPlayerMenu(event, player)
+  });
 }
 
 function renderSummary() {

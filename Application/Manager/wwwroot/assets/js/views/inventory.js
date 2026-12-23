@@ -3,6 +3,10 @@ import { state, findSessionForProfile } from '../state.js';
 import { createRareGlow, createTextElement, isRareSoX, refreshIcons, setMessage, setRareEdgeUrl } from '../ui/dom.js';
 import { createContextMenu } from '../ui/context-menu.js';
 import { showItemInfo } from '../ui/item-info.js';
+import { attachItemTooltip } from '../ui/item-tooltip.js';
+import { openItemContextMenu } from '../ui/item-context-menu.js';
+import { createInitials } from '../ui/format.js';
+import { createItemIconElement } from '../ui/item-icon.js';
 
 const inventorySection = document.getElementById('inventory-section');
 const inventoryCharacter = document.getElementById('inventory-character');
@@ -25,14 +29,6 @@ let selectedKey = '';
 let searchText = '';
 let draggedItem = null;
 let saveQueue = Promise.resolve();
-
-function createInitials(text) {
-  const clean = String(text || '?').trim();
-  if (!clean) return '?';
-  const words = clean.split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  return clean.slice(0, 2).toUpperCase();
-}
 
 function normalizeConfig(raw) {
   const source = raw || {};
@@ -75,18 +71,12 @@ function getSelectedItem() {
 }
 
 function createItemIcon(item) {
-  const profile = state.selectedProfile;
-  if (!profile || !item?.itemId) return createTextElement('span', 'inventory-icon-fallback', createInitials(item?.name));
-  const image = document.createElement('img');
-  image.className = 'inventory-icon';
-  image.alt = '';
-  image.draggable = false;
-  image.loading = 'lazy';
-  image.src = `/v1/profiles/${encodeURIComponent(profile)}/inventory/icon/${item.itemId}`;
-  image.addEventListener('error', () => {
-    if (image.parentNode) image.replaceWith(createTextElement('span', 'inventory-icon-fallback', createInitials(item.name)));
+  if (!state.selectedProfile || !item?.itemId) return createTextElement('span', 'inventory-icon-fallback', createInitials(item?.name));
+  return createItemIconElement(item, {
+    className: 'inventory-icon',
+    fallbackClass: 'inventory-icon-fallback',
+    fallbackText: createInitials(item?.name)
   });
-  return image;
 }
 
 function renderTabs() {
@@ -287,6 +277,7 @@ function attachSlotInteractions(slotElement, entry, container) {
 
   const item = entry.item;
   const key = `${sourceContainer.id}:${item.slot}`;
+  attachItemTooltip(slotElement, item);
   const select = () => {
     selectedKey = key;
     renderItems();
@@ -476,6 +467,7 @@ async function runAction(action, payload = {}, container = selectedContainer) {
       method: 'POST',
       body: JSON.stringify({ action, container, ...payload })
     });
+    window.dispatchEvent(new CustomEvent('inventory-changed', { detail: { profile } }));
     await refreshInventory();
   } catch (error) {
     setMessage(error.message);
@@ -497,6 +489,7 @@ async function useItem(item) {
       errors.push(`${target}: ${error.message}`);
     }
   }
+  if (errors.length < targets.length) window.dispatchEvent(new CustomEvent('inventory-changed', { detail: { profile } }));
   await refreshInventory();
   if (errors.length) {
     setMessage(`Item use failed for ${errors.join('; ')}`);
@@ -518,93 +511,17 @@ async function sortInventory() {
       errors.push(`${target}: ${error.message}`);
     }
   }
+  if (errors.length < targets.length) window.dispatchEvent(new CustomEvent('inventory-changed', { detail: { profile } }));
   await refreshInventory();
   if (errors.length) setMessage(`Inventory sort failed for ${errors.join('; ')}`);
 }
 
 function openItemMenu(event, item, container) {
-  const isPlayerInventory = container.id === 'inventory';
-  const isEquipped = container.id === 'equipped';
-  const isAbilityPet = container.id === 'ability-pet';
-  const petContainer = getContainers().find((entry) => entry.id === 'ability-pet');
-  const petOpen = Boolean(petContainer && petContainer.available !== false);
-  const inventoryContainer = getContainers().find((entry) => entry.id === 'inventory');
-  const inventoryFull = Boolean(inventoryContainer && Number(inventoryContainer.freeSlots) <= 0);
-  const trainplace = new Set(inventoryConfig?.itemsAtTrainplace || []);
-  const purpose = new Set(inventoryConfig?.autoUseAccordingToPurpose || []);
-  const items = [
-    {
-      label: 'Info',
-      icon: 'info',
-      action: () => showItemInfo(item.itemId, item)
-    },
-    { separator: true }
-  ];
-
-  if (isPlayerInventory) {
-    items.push({
-      label: 'Use',
-      icon: 'play',
-      disabled: !sessionRunning || !item.canUse,
-      action: () => void useItem(item)
-    });
-    if (petOpen) {
-      items.push({
-        label: 'Move to pet storage',
-        icon: 'move',
-        disabled: !sessionRunning,
-        action: () => void runAction('move-to-pet', { slot: item.slot, destinationSlot: -1 }, 'inventory')
-      });
-    }
-    if (item.canEquip) {
-      items.push({
-        label: 'Equip',
-        icon: 'shield',
-        disabled: !sessionRunning,
-        action: () => void runAction('equip', { slot: item.slot }, 'inventory')
-      });
-    }
-    items.push({
-      label: 'Drop',
-      icon: 'trash-2',
-      danger: true,
-      disabled: !sessionRunning || !item.canDrop,
-      action: () => {
-        if (!window.confirm(`Drop "${item.name}" (x${item.amount})?`)) return;
-        void runAction('drop', { slot: item.slot });
-      }
-    });
-    items.push({ separator: true });
-    items.push({
-      label: trainplace.has(item.codeName) ? 'Remove from training place' : 'Use at training place',
-      icon: 'pill',
-      disabled: !inventoryConfig || !item.codeName || !item.canUse,
-      action: () => toggleConfigItem('itemsAtTrainplace', item.codeName)
-    });
-    items.push({
-      label: purpose.has(item.codeName) ? 'Remove auto-use by purpose' : 'Auto use according to purpose',
-      icon: 'sparkles',
-      disabled: !inventoryConfig || !item.codeName || !item.canUse,
-      action: () => toggleConfigItem('autoUseAccordingToPurpose', item.codeName)
-    });
-  } else if (isEquipped) {
-    items.push({
-      label: 'Unequip',
-      icon: 'archive',
-      disabled: !sessionRunning,
-      action: () => void runAction('unequip', { slot: item.slot }, 'equipped')
-    });
-  } else if (isAbilityPet) {
-    items.push({
-      label: 'Withdraw',
-      icon: 'archive',
-      disabled: !sessionRunning || inventoryFull,
-      action: () => void runAction('move-from-pet', { slot: item.slot, destinationSlot: -1 }, 'ability-pet')
-    });
-  }
-
-  contextMenu.show(event.clientX, event.clientY, items);
-  refreshIcons();
+  openItemContextMenu(event, {
+    item,
+    profile: state.selectedProfile,
+    container: container?.id || 'inventory'
+  });
 }
 
 export async function refreshInventory() {
@@ -642,6 +559,9 @@ export async function refreshInventory() {
 }
 
 export function initInventory() {
+  window.addEventListener('inventory-changed', () => {
+    if (state.activeView === 'inventory') void refreshInventory();
+  });
   inventorySearch.addEventListener('input', () => {
     searchText = inventorySearch.value;
     renderItems();

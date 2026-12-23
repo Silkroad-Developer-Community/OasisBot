@@ -171,17 +171,17 @@
                     <label
                       >Reverse scroll destination
                       <select id="training-reverse-mode">
-                        <option value="2">Last return point</option>
+                        <option value="2">Recall point</option>
                         <option value="3">Last death point</option>
                         <option value="7">Specified point</option>
                       </select>
                     </label>
                     <div id="training-reverse-point" class="training-reverse-point" hidden>
                       <label
-                        >Specified point teleport ID
-                        <input id="training-reverse-point-id" type="number" min="0" step="1" placeholder="RefOptionalTeleport ID" />
+                        >Specified point ID
+                        <input id="training-reverse-point-id" type="number" min="0" step="1" placeholder="Select a point on the map" />
                       </label>
-                      <span class="muted">Uses the client's refoptionalteleport point ID.</span>
+                      <span class="muted">Right-click a reverse return point on the map to choose it.</span>
                     </div>
                   </div>
                   <label>Walkback script<select id="training-walkback-script"></select></label>
@@ -251,13 +251,17 @@
               <article class="skills-card">
                 <div class="skills-card-header">
                   <h4>Configured attack skills</h4>
-                  <select id="skills-monster-type" aria-label="Monster type"></select>
+                  <div class="skills-card-actions">
+                    <select id="skills-monster-type" aria-label="Monster type"></select>
+                    <button id="skills-clear-attack" type="button" class="skills-clear-button" title="Clear configured attack skills for this monster type">Clear</button>
+                  </div>
                 </div>
                 <div id="skills-attack-selected" class="skills-list"></div>
               </article>
               <article class="skills-card">
                 <div class="skills-card-header">
                   <h4>Configured buff skills</h4>
+                  <button id="skills-clear-buff" type="button" class="skills-clear-button" title="Clear configured buff skills">Clear</button>
                 </div>
                 <div id="skills-buff-selected" class="skills-list"></div>
               </article>
@@ -341,6 +345,11 @@
                 <legend>Mastery learning</legend>
                 <label class="check-row"><input type="checkbox" data-leveling-option="autoLearnMastery" /> Auto learn mastery</label>
                 <label class="check-row"><input type="checkbox" data-leveling-option="learnMasteryWhenBotStopped" /> Learn mastery when bot is stopped</label>
+                <div class="leveling-mastery-actions">
+                  <label class="check-row" title="Automatically upgrade all available skills for the selected masteries when the bot is stopped. Stops when skill points are insufficient.">
+                    <input type="checkbox" data-leveling-option="learnMasterySkillsWhenBotStopped" /> Up selected mastery skills when bot is stopped
+                  </label>
+                </div>
                 <div class="leveling-mastery-field">
                   <span>Masteries to train</span>
                   <div id="leveling-mastery-list" class="leveling-mastery-list"></div>
@@ -453,7 +462,7 @@
                 <legend>Return to town</legend>
                 <div class="check-input-row">
                   <label class="check-row"><input type="checkbox" data-protection-option="checkDead" /> Dead timeout</label>
-                  <label class="inline-number-field">Seconds<input type="number" min="1" max="600" step="1" data-protection-number="deadTimeoutSeconds" /></label>
+                  <label class="inline-number-field">Seconds<input type="number" min="0" max="600" step="1" data-protection-number="deadTimeoutSeconds" /></label>
                 </div>
                 <label class="check-row"><input type="checkbox" data-protection-option="checkDurability" /> Equipment durability low</label>
                 <label class="check-row"><input type="checkbox" data-protection-option="checkInventoryFull" /> Inventory full</label>
@@ -1041,25 +1050,6 @@
                   <span class="muted">Left click selects · Middle drag pans · Right click menu · Wheel zooms</span>
                 </div>
               </article>
-              <div id="map-inspector-panel" class="modal-backdrop" hidden>
-                <div class="item-info-modal-card map-info-modal-card" role="dialog" aria-modal="true" aria-labelledby="map-inspector-title">
-                  <div class="item-info-modal-header">
-                    <div class="map-info-modal-heading">
-                      <h3 id="map-inspector-title">Map info</h3>
-                      <div id="map-inspector-subtitle" class="muted"></div>
-                    </div>
-                    <div class="map-inspector-header-actions">
-                      <button type="button" id="map-inspector-copy" class="icon-button" title="Copy JSON" aria-label="Copy info JSON">
-                        <i data-lucide="copy"></i>
-                      </button>
-                      <button type="button" id="map-inspector-close" class="icon-button" title="Close info" aria-label="Close info">
-                        <i data-lucide="x"></i>
-                      </button>
-                    </div>
-                  </div>
-                  <div id="map-inspector-content" class="item-info-modal-body map-inspector-content"></div>
-                </div>
-              </div>
               <aside id="map-npc-panel" class="map-npc-panel" hidden>
                 <div class="map-npc-panel-header">
                   <div class="map-npc-panel-heading">
@@ -1351,6 +1341,25 @@
         <div id="item-info-body" class="item-info-modal-body"></div>
       </div>
     </div>
+<div id="map-inspector-panel" class="modal-backdrop" hidden>
+  <div class="item-info-modal-card map-info-modal-card" role="dialog" aria-modal="true" aria-labelledby="map-inspector-title">
+    <div class="item-info-modal-header">
+      <div class="map-info-modal-heading">
+        <h3 id="map-inspector-title">Map info</h3>
+        <div id="map-inspector-subtitle" class="muted"></div>
+      </div>
+      <div class="map-inspector-header-actions">
+        <button type="button" id="map-inspector-copy" class="icon-button" title="Copy JSON" aria-label="Copy info JSON">
+          <i data-lucide="copy"></i>
+        </button>
+        <button type="button" id="map-inspector-close" class="icon-button" title="Close info" aria-label="Close info">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+    </div>
+    <div id="map-inspector-content" class="item-info-modal-body map-inspector-content"></div>
+  </div>
+</div>
     <script src="/assets/lucide.min.js"></script>
     <script type="module" src="/assets/js/main.js"></script>
   </body>

@@ -1,5 +1,6 @@
 import { refreshIcons } from './dom.js';
 import { createContextMenu } from './context-menu.js';
+import { attachSkillTooltip } from './skill-tooltip.js';
 
 function createFallbackIcon(option) {
   const fallback = document.createElement('span');
@@ -140,6 +141,9 @@ export function createIconSelect(container, { onChange, onInfo } = {}) {
       row.classList.toggle('selected', selected);
       row.append(createOptionContent(option));
       row.addEventListener('click', () => selectValue(option.value));
+      if (option.infoId) {
+        attachSkillTooltip(row, { skillId: option.infoId, name: option.label, code: option.code || '' });
+      }
       if (option.infoId && onInfo) {
         row.addEventListener('contextmenu', (event) => {
           event.preventDefault();
@@ -168,6 +172,11 @@ export function createIconSelect(container, { onChange, onInfo } = {}) {
     if (open) closeMenu();
     else openMenu();
   });
+  attachSkillTooltip(trigger, () => {
+    const selected = options.find((option) => String(option.value) === value);
+    if (!selected?.infoId) return null;
+    return { skillId: selected.infoId, name: selected.label || '' };
+  });
 
   render();
 
@@ -183,7 +192,8 @@ export function createIconSelect(container, { onChange, onInfo } = {}) {
         label: String(option.label ?? option.value ?? ''),
         iconUrl: option.iconUrl || '',
         iconText: option.iconText || '-',
-        infoId: option.infoId != null ? String(option.infoId) : ''
+        infoId: option.infoId != null ? String(option.infoId) : '',
+        code: option.code || ''
       }));
       value = String(nextValue ?? value ?? '');
       render();

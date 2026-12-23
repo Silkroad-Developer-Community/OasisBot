@@ -45,7 +45,12 @@ public class RefSkill : IReference<uint>
     public int Action_ActionDuration;
     public int Action_ReuseDelay;
 
-    //public int Action_CoolTime;
+    public int Action_CoolTime;
+
+    /// <summary>
+    ///     Shared cooldown group (high byte of Action_Overlap; 0 = none).
+    /// </summary>
+    public byte CoolTimeGroup => (byte)(unchecked((uint)Action_Overlap) >> 24);
     //public int Action_FlyingSpeed;
     //public byte Action_Interruptable;
     public int Action_Overlap;
@@ -87,17 +92,16 @@ public class RefSkill : IReference<uint>
 
     public byte ReqLearn_Race;
 
-    //public byte Req_Restriction1;
-    //public byte Req_Restriction2;
+    public int Req_Restriction1;
+    public int Req_Restriction2;
     public WeaponType ReqCast_Weapon1;
     public WeaponType ReqCast_Weapon2;
 
-    //public short Consume_HP;
+    public int Consume_HP;
     public short Consume_MP;
-
-    //public short Consume_HPRatio;
-    //public short Consume_MPRatio;
-    //public byte Consume_HWAN;
+    public int Consume_HPRatio;
+    public int Consume_MPRatio;
+    public int Consume_HWAN;
     public byte UI_SkillTab;
     public byte UI_SkillPage;
     public byte UI_SkillColumn;
@@ -105,10 +109,9 @@ public class RefSkill : IReference<uint>
     public string UI_IconFile;
 
     public string UI_SkillName;
-
-    //public string UI_SkillToolTip;
-    //public string UI_SkillToolTip_Desc;
-    //public string UI_SkillStudy_Desc;
+    public string UI_SkillToolTip;
+    public string UI_SkillToolTip_Desc;
+    public string UI_SkillStudy_Desc;
     //public short AI_AttackChance;
     //public byte AI_SkillType;
     public List<int> Params = new(50);
@@ -150,7 +153,7 @@ public class RefSkill : IReference<uint>
         parser.TryParse(12, out Action_CastingTime);
         parser.TryParse(13, out Action_ActionDuration);
         parser.TryParse(14, out Action_ReuseDelay);
-        //Action_CoolTime = int.Parse(data[15]);
+        parser.TryParse(15, out Action_CoolTime);
         //Action_FlyingSpeed = int.Parse(data[16]);
         //Action_Interruptable = byte.Parse(data[17]);
         parser.TryParse(18, out Action_Overlap);
@@ -186,16 +189,16 @@ public class RefSkill : IReference<uint>
         parser.TryParse(45, out ReqLearn_SkillLevel3);
         parser.TryParse(46, out ReqLearn_SP);
         parser.TryParse(47, out ReqLearn_Race);
-        //Req_Restriction1 = byte.Parse(data[48]);
-        //Req_Restriction2 = byte.Parse(data[49]);
+        parser.TryParse(48, out Req_Restriction1);
+        parser.TryParse(49, out Req_Restriction2);
         parser.TryParse(50, out ReqCast_Weapon1);
         parser.TryParse(51, out ReqCast_Weapon2);
 
-        //Consume_HP = short.Parse(data[52]);
+        parser.TryParse(52, out Consume_HP);
         parser.TryParse(53, out Consume_MP);
-        //Consume_HPRatio = short.Parse(data[54]);
-        //Consume_MPRatio = short.Parse(data[55]);
-        //Consume_HWAN = byte.Parse(data[56]);
+        parser.TryParse(54, out Consume_HPRatio);
+        parser.TryParse(55, out Consume_MPRatio);
+        parser.TryParse(56, out Consume_HWAN);
 
         parser.TryParse(57, out UI_SkillTab);
         parser.TryParse(58, out UI_SkillPage);
@@ -204,9 +207,9 @@ public class RefSkill : IReference<uint>
 
         parser.TryParse(61, out UI_IconFile);
         parser.TryParse(62, out UI_SkillName);
-        //UI_SkillToolTip = data[63];
-        //UI_SkillToolTip_Desc = data[64];
-        //UI_SkillStudy_Desc = data[65];
+        parser.TryParse(63, out UI_SkillToolTip);
+        parser.TryParse(64, out UI_SkillToolTip_Desc);
+        parser.TryParse(65, out UI_SkillStudy_Desc);
 
         //AI_AttackChance = short.Parse(data[66]);
         //AI_SkillType = byte.Parse(data[67]);

@@ -3,6 +3,9 @@ import { state } from '../state.js';
 import { createRareGlow, createTextElement, isRareSoX, refreshIcons, setMessage, setRareEdgeUrl } from '../ui/dom.js';
 import { createContextMenu } from '../ui/context-menu.js';
 import { showItemInfo } from '../ui/item-info.js';
+import { attachItemTooltip } from '../ui/item-tooltip.js';
+import { openItemContextMenu } from '../ui/item-context-menu.js';
+import { createInitials } from '../ui/format.js';
 
 const itemsSection = document.getElementById('items-section');
 const itemsStatus = document.getElementById('items-status');
@@ -66,14 +69,6 @@ let selectedShopTabId = '';
 let shopSearchText = '';
 let searchState = { available: false, total: 0, items: [], error: '' };
 let selectedCodes = new Set();
-
-function createInitials(text) {
-  const clean = String(text || '?').trim();
-  if (!clean) return '?';
-  const words = clean.split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  return clean.slice(0, 2).toUpperCase();
-}
 
 function normalizeGroupEntries(values) {
   const result = [];
@@ -171,17 +166,12 @@ function queueSave() {
 }
 
 function openItemInfoMenu(event, itemId) {
-  event.preventDefault();
-  event.stopPropagation();
   if (!itemId) return;
-  contextMenu.show(event.clientX, event.clientY, [
-    {
-      label: 'Info',
-      icon: 'info',
-      action: () => showItemInfo(itemId)
-    }
-  ]);
-  refreshIcons();
+  openItemContextMenu(event, {
+    item: { itemId },
+    profile: state.selectedProfile,
+    container: 'reference'
+  });
 }
 
 const categoryToGroupKey = {
@@ -371,6 +361,7 @@ function renderShoppingGroups() {
         renderShopCatalog();
       });
       row.addEventListener('contextmenu', (event) => openItemInfoMenu(event, itemInfo?.itemId));
+      if (itemInfo?.itemId) attachItemTooltip(row, { itemId: itemInfo.itemId, amount: entry.amount }, () => state.selectedProfile);
       row.append(iconWrap, name, amounts, removeButton);
       group.append(row);
     });
@@ -523,6 +514,7 @@ function renderShopCatalog() {
     qtyControls.append(stacksLabel, qtyLabel);
 
     card.addEventListener('contextmenu', (event) => openItemInfoMenu(event, item.itemId));
+    if (item.itemId) attachItemTooltip(card, { itemId: item.itemId }, () => state.selectedProfile);
     card.append(iconWrap, info, qtyControls);
     grid.append(card);
   }
@@ -631,6 +623,7 @@ function renderFilterTable() {
     row.append(createTextElement('td', '', sell.has(codeKey) ? '✓' : '•'));
     row.append(createTextElement('td', '', store.has(codeKey) ? '✓' : '•'));
     row.addEventListener('contextmenu', (event) => openItemInfoMenu(event, item.id));
+    if (item.id) attachItemTooltip(row, { itemId: item.id }, () => state.selectedProfile);
     filterBody.append(row);
   }
 

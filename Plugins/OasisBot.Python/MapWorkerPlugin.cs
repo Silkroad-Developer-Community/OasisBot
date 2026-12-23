@@ -607,6 +607,7 @@ namespace OasisBot.Python
             {
                 itemInfo = new
                 {
+                    ItemId = item.Id,
                     item.Amount,
                     item.OptLevel,
                     item.OwnerName,
@@ -833,6 +834,8 @@ namespace OasisBot.Python
                     equipment.Add(
                         new
                         {
+                            ItemId = entry.Key.ID,
+                            Slot = entry.Key.GetEquipSlot(),
                             entry.Key.CodeName,
                             Name = entry.Key.GetRealName(),
                             Plus = (byte)entry.Value,
@@ -849,6 +852,7 @@ namespace OasisBot.Python
                     avatars.Add(
                         new
                         {
+                            ItemId = entry.Key.ID,
                             entry.Key.CodeName,
                             Name = entry.Key.GetRealName(),
                             Plus = (byte)entry.Value,

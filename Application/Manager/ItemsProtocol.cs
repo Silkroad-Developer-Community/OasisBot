@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.Json;
 
@@ -28,6 +28,8 @@ internal sealed class InventoryActionRequest
     public int DestinationSlot { get; set; }
     public int Amount { get; set; }
     public uint ItemId { get; set; }
+    public int Mode { get; set; }
+    public int TeleportId { get; set; }
 }
 
 internal sealed class ItemsConfigResponse
@@ -276,6 +278,10 @@ internal sealed class SkillInfoResponse
     public string Code { get; set; }
     public string Name { get; set; }
     public string IconFile { get; set; }
+    public string ClientTooltip { get; set; }
+    public string Tooltip { get; set; }
+    public string Description { get; set; }
+    public string StudyDescription { get; set; }
     public ItemInfoFlag[] Flags { get; set; } = Array.Empty<ItemInfoFlag>();
     public ItemInfoSection[] Sections { get; set; } = Array.Empty<ItemInfoSection>();
 }

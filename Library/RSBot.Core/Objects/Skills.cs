@@ -38,6 +38,7 @@ public class Skills
     /// <returns></returns>
     internal static Skills FromPacket(Packet packet)
     {
+        SkillInfo.ClearGroupCooldowns();
         var result = new Skills { KnownSkills = new List<SkillInfo>(), Masteries = new List<MasteryInfo>() };
 
         packet.ReadByte(); //unknown

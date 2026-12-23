@@ -17,6 +17,7 @@ namespace OasisBot.Leveling
             EventManager.SubscribeEvent("OnLoadCharacterStats", OnRefreshRequested);
             EventManager.SubscribeEvent("OnSavePlayerConfig", OnRefreshRequested);
             EventManager.SubscribeEvent("OnStartBot", OnRefreshRequested);
+            EventManager.SubscribeEvent("OnStopBot", OnRefreshRequested);
         }
 
         private void OnLevelUp(byte oldLevel)

@@ -68,6 +68,7 @@ internal static partial class ManagerProfileStore
             SetLevelingProperty(leveling, "AllocateStatPointsWhenBotStopped", request.AllocateStatPointsWhenBotStopped);
             SetLevelingProperty(leveling, "AutoLearnMastery", request.AutoLearnMastery);
             SetLevelingProperty(leveling, "LearnMasteryWhenBotStopped", request.LearnMasteryWhenBotStopped);
+            SetLevelingProperty(leveling, "LearnMasterySkillsWhenBotStopped", request.LearnMasterySkillsWhenBotStopped);
             SetProperty(leveling, "SelectedMasteryIds", CreateUIntArray(request.SelectedMasteryIds));
             SetLevelingProperty(leveling, "MasteryGap", Math.Clamp(request.MasteryGap, 0, 255));
 
@@ -86,6 +87,7 @@ internal static partial class ManagerProfileStore
             AllocateStatPointsWhenBotStopped = ReadBooleanProperty(leveling, "AllocateStatPointsWhenBotStopped"),
             AutoLearnMastery = ReadBooleanProperty(leveling, "AutoLearnMastery"),
             LearnMasteryWhenBotStopped = ReadBooleanProperty(leveling, "LearnMasteryWhenBotStopped"),
+            LearnMasterySkillsWhenBotStopped = ReadBooleanProperty(leveling, "LearnMasterySkillsWhenBotStopped"),
             SelectedMasteryIds = ReadUIntArray(leveling, "SelectedMasteryIds"),
             MasteryGap = ReadIntProperty(leveling, "MasteryGap", 0),
         };

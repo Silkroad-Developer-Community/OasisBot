@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using RSBot.Core.Client.ReferenceObjects;
 using RSBot.Core.Components;
 using RSBot.Core.Network;
@@ -7,6 +8,9 @@ namespace RSBot.Core.Objects.Skill;
 
 public class SkillInfo
 {
+    private static readonly object GroupCooldownSync = new();
+    private static readonly Dictionary<byte, (int StartTick, int Duration)> GroupCooldowns = new();
+
     /// <summary>
     ///     Skill cool down environment tick
     /// </summary>
@@ -103,7 +107,50 @@ public class SkillInfo
     /// <value>
     ///     <c>true</c> if this instance has cooldown; otherwise, <c>false</c>.
     /// </value>
-    public bool HasCooldown => Kernel.TickCount - _cooldownTick < Record.Action_ReuseDelay;
+    public bool HasCooldown
+    {
+        get
+        {
+            if (Kernel.TickCount - _cooldownTick < Record.Action_ReuseDelay)
+                return true;
+
+            var group = Record.CoolTimeGroup;
+            return group != 0 && HasGroupCooldown(group);
+        }
+    }
+
+    private static bool HasGroupCooldown(byte group)
+    {
+        lock (GroupCooldownSync)
+        {
+            if (!GroupCooldowns.TryGetValue(group, out var entry))
+                return false;
+            return Kernel.TickCount - entry.StartTick < entry.Duration;
+        }
+    }
+
+    private static void StartGroupCooldown(byte group, int duration)
+    {
+        if (group == 0 || duration <= 0)
+            return;
+
+        lock (GroupCooldownSync)
+        {
+            var now = Kernel.TickCount;
+            if (
+                GroupCooldowns.TryGetValue(group, out var existing)
+                && existing.Duration - (now - existing.StartTick) >= duration
+            )
+                return;
+            GroupCooldowns[group] = (now, duration);
+        }
+    }
+
+    internal static void ClearGroupCooldowns()
+    {
+        lock (GroupCooldownSync)
+            GroupCooldowns.Clear();
+    }
 
     /// <summary>
     ///     Gets or sets a value indicating whether this instance can be used.
@@ -183,6 +230,10 @@ public class SkillInfo
         _cooldownTick = Kernel.TickCount;
         _lastCastTick = Kernel.TickCount;
         _testTick = Kernel.TickCount;
+
+        var record = Record;
+        if (record != null)
+            StartGroupCooldown(record.CoolTimeGroup, record.Action_ReuseDelay);
     }
 
     /// <summary>

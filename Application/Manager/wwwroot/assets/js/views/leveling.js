@@ -3,7 +3,9 @@ import { state, findSessionForProfile } from '../state.js';
 import { createTextElement, refreshIcons, setMessage } from '../ui/dom.js';
 import { createContextMenu } from '../ui/context-menu.js';
 import { createIconSelect } from '../ui/icon-select.js';
+import { createInitials } from '../ui/format.js';
 import { showSkillInfo } from '../ui/skill-info.js';
+import { attachSkillTooltip } from '../ui/skill-tooltip.js';
 
 const levelingSection = document.getElementById('leveling-section');
 const levelingStatus = document.getElementById('leveling-status');
@@ -86,14 +88,6 @@ function normalizeConfig(raw) {
   return config;
 }
 
-function createInitials(text) {
-  const clean = String(text || '?').trim();
-  if (!clean) return '?';
-  const words = clean.split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
-  return clean.slice(0, 2).toUpperCase();
-}
-
 function createSkillIcon(skill) {
   const profile = state.selectedProfile;
   if (!profile || !skill?.id) return createTextElement('span', 'skills-icon-fallback', createInitials(skill?.name));
@@ -112,6 +106,30 @@ function createSkillIcon(skill) {
 
 function readSelectedMasteryIds() {
   return Array.from(masteryList.querySelectorAll('input[type="checkbox"]:checked'), (input) => Number(input.value)).filter((value) => Number.isFinite(value) && value > 0);
+}
+
+let loadedCharacterRace = '';
+
+function getCurrentCharacterRace() {
+  const profile = state.selectedProfile || '';
+  const profileState = state.profileState;
+  if (profileState && (!profileState.profile || profileState.profile.toLowerCase() === profile.toLowerCase())) {
+    const resolved = String(profileState.characterRace || '').trim();
+    if (resolved) return resolved;
+  }
+  return loadedCharacterRace;
+}
+
+function isMasteryVisibleForCurrentRace(mastery) {
+  const required = String(mastery?.requiredRace || '').trim().toLowerCase();
+  if (!required || required === 'any' || required === 'all') return true;
+  const race = getCurrentCharacterRace().toLowerCase();
+  if (!race) return true;
+  return required === race;
+}
+
+function getVisibleTreeMasteries() {
+  return (levelingTree?.masteries || []).filter(isMasteryVisibleForCurrentRace);
 }
 
 function renderMasteryOptions() {
@@ -134,6 +152,22 @@ function renderMasteryOptions() {
 
     const label = document.createElement('label');
     label.className = 'check-row leveling-mastery-option';
+    const profile = state.selectedProfile;
+    const iconWrap = document.createElement('span');
+    iconWrap.className = 'leveling-mastery-icon-wrap';
+    if (profile && id) {
+      const image = document.createElement('img');
+      image.className = 'leveling-mastery-icon';
+      image.alt = '';
+      image.loading = 'lazy';
+      image.src = `/v1/profiles/${encodeURIComponent(profile)}/leveling/mastery-icon/${id}`;
+      image.addEventListener('error', () => {
+        if (image.parentNode) image.replaceWith(createTextElement('span', 'leveling-mastery-icon-fallback', createInitials(mastery.name || `Mastery #${id}`)));
+      });
+      iconWrap.append(image);
+    } else {
+      iconWrap.append(createTextElement('span', 'leveling-mastery-icon-fallback', createInitials(mastery.name || `Mastery #${id}`)));
+    }
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.value = String(id);
@@ -144,8 +178,9 @@ function renderMasteryOptions() {
       queueSave();
     });
     const name = document.createElement('span');
+    name.className = 'leveling-mastery-name';
     name.textContent = mastery.name || `Mastery #${id}`;
-    label.append(checkbox, name);
+    label.append(iconWrap, checkbox, name);
     if (mastery.level !== undefined && mastery.level !== null) {
       const level = document.createElement('span');
       level.className = 'muted';
@@ -156,9 +191,6 @@ function renderMasteryOptions() {
   };
 
   for (const mastery of knownMasteries) addMasteryOption(mastery);
-  for (const id of selectedIds) {
-    if (!shownIds.has(id)) addMasteryOption({ id, name: `Mastery #${id}` });
-  }
 }
 
 function renderCalculations() {
@@ -687,17 +719,21 @@ function renderSkillTree() {
     treeMasterySelect.setOptions([], '');
     return;
   }
-  if (!levelingTree || !levelingTree.available || !levelingTree.masteries?.length) {
+  const visibleMasteries = getVisibleTreeMasteries();
+  if (!levelingTree || !levelingTree.available || !visibleMasteries.length) {
     treeMasterySelect.setOptions([], '');
-    treeStatus.textContent = levelingTree?.error || 'Skill tree data is unavailable.';
+    treeStatus.textContent = levelingTree?.available
+      ? 'No masteries are available for this character race.'
+      : levelingTree?.error || 'Skill tree data is unavailable.';
     treeMeta.textContent = '';
     treeGrid.replaceChildren();
     treeRaiseButton.disabled = true;
+    selectedTreeMasteryId = 0;
     return;
   }
 
   const profile = state.selectedProfile;
-  const items = levelingTree.masteries.map((mastery) => {
+  const items = visibleMasteries.map((mastery) => {
     const tabName = mastery.tabName ? ` · ${mastery.tabName}` : '';
     return {
       value: String(mastery.id),
@@ -707,12 +743,12 @@ function renderSkillTree() {
     };
   });
 
-  if (!levelingTree.masteries.some((mastery) => Number(mastery.id) === Number(selectedTreeMasteryId))) {
-    selectedTreeMasteryId = Number(levelingTree.masteries[0].id);
+  if (!visibleMasteries.some((mastery) => Number(mastery.id) === Number(selectedTreeMasteryId))) {
+    selectedTreeMasteryId = Number(visibleMasteries[0].id);
   }
   treeMasterySelect.setOptions(items, String(selectedTreeMasteryId));
 
-  const mastery = levelingTree.masteries.find((item) => Number(item.id) === Number(selectedTreeMasteryId));
+  const mastery = visibleMasteries.find((item) => Number(item.id) === Number(selectedTreeMasteryId));
   if (!mastery) return;
 
   const currentMastery = (levelingSkillsData?.masteries || []).find((item) => Number(item.id) === Number(mastery.id));
@@ -772,6 +808,8 @@ function renderSkillTree() {
       button.append(createTextElement('span', 'leveling-tree-cell-level', learned ? `Lv. ${learned.level}/${maxLevel}` : `-/${maxLevel}`));
       button.addEventListener('click', (event) => openTreeCellMenu(event, mastery, cell, learned, evaluation));
       button.addEventListener('contextmenu', (event) => openTreeCellMenu(event, mastery, cell, learned, evaluation));
+      const hoverSkillId = learned?.id || evaluation.nextLevel?.id || cell.iconSkillId || cell.levels?.[0]?.id || 0;
+      if (hoverSkillId) attachSkillTooltip(button, { skillId: hoverSkillId, name: cell.name || '' });
       cellsElement.append(button);
     }
 
@@ -845,6 +883,7 @@ export async function refreshLeveling() {
     configProfile = '';
     knownMasteries = [];
     sessionRunning = false;
+    loadedCharacterRace = '';
     renderLeveling();
     return;
   }
@@ -856,6 +895,10 @@ export async function refreshLeveling() {
     if (!levelingConfig || configProfile.toLowerCase() !== profile.toLowerCase()) {
       levelingConfig = normalizeConfig(levelingResponse?.config || levelingResponse);
       configProfile = profile;
+      loadedCharacterRace = '';
+    }
+    if (state.profileState && (!state.profileState.profile || state.profileState.profile.toLowerCase() === profile.toLowerCase())) {
+      loadedCharacterRace = String(state.profileState.characterRace || '').trim();
     }
     sessionRunning = Boolean(levelingResponse?.sessionRunning);
     levelingState = levelingResponse?.state || null;
@@ -869,12 +912,27 @@ export async function refreshLeveling() {
       levelingTreeProfile = profile;
     }
 
+    if (!loadedCharacterRace) {
+      try {
+        const stateResponse = await api(`/v1/profiles/${encodeURIComponent(profile)}/state`);
+        if (profile === state.selectedProfile && stateResponse) {
+          state.profileState = stateResponse;
+          loadedCharacterRace = String(stateResponse.characterRace || '').trim();
+        }
+      } catch {
+        // Keep race filter permissive if character state is unavailable.
+      }
+    }
+
     const masteriesById = new Map();
     for (const mastery of levelingTree?.masteries || []) {
+      if (!isMasteryVisibleForCurrentRace(mastery)) continue;
       masteriesById.set(Number(mastery.id), {
         id: mastery.id,
         name: mastery.name,
         nameCode: mastery.nameCode,
+        requiredRace: mastery.requiredRace || '',
+        iconFile: mastery.iconFile || '',
         level: null
       });
     }
@@ -882,7 +940,9 @@ export async function refreshLeveling() {
       const existing = masteriesById.get(Number(mastery.id)) || {};
       masteriesById.set(Number(mastery.id), { ...existing, ...mastery });
     }
-    knownMasteries = Array.from(masteriesById.values()).sort((left, right) => String(left.name || left.id).localeCompare(String(right.name || right.id)));
+    knownMasteries = Array.from(masteriesById.values())
+      .filter(isMasteryVisibleForCurrentRace)
+      .sort((left, right) => String(left.name || left.id).localeCompare(String(right.name || right.id)));
   } catch (error) {
     if (profile !== state.selectedProfile) return;
     setMessage(error.message);
@@ -938,7 +998,7 @@ export function initLeveling() {
   }
 
   const openMasteryButtonMenu = (event) => {
-    const mastery = levelingTree?.masteries?.find((item) => Number(item.id) === Number(selectedTreeMasteryId));
+    const mastery = getVisibleTreeMasteries().find((item) => Number(item.id) === Number(selectedTreeMasteryId));
     if (!mastery) return;
     openMasteryMenu(event, mastery);
   };

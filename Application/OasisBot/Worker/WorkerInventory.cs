@@ -192,6 +192,65 @@ internal static class WorkerInventory
         return true;
     }
 
+    public static bool TryUseReverseScroll(int slot, int mode, int teleportId, out string error)
+    {
+        error = null;
+        if (!ValidatePlayer(out error))
+            return false;
+        if (!TryGetItem(slot, out var item, out error))
+            return false;
+        if (item.Record == null)
+        {
+            error = "The reverse scroll record is unavailable.";
+            return false;
+        }
+        var record = item.Record;
+        if (
+            record.TypeID1 != 3
+            || record.TypeID2 != 3
+            || record.TypeID3 != 3
+            || record.TypeID4 != 3
+        )
+        {
+            error = "This item is not a reverse scroll.";
+            return false;
+        }
+
+        bool used;
+        switch (mode)
+        {
+            case 2:
+                used = item.UseTo(2);
+                break;
+            case 3:
+                used = item.UseTo(3);
+                break;
+            case 7:
+                if (teleportId <= 0)
+                {
+                    error = "A valid specified reverse scroll point is required.";
+                    return false;
+                }
+                if (!Game.ReferenceManager.OptionalTeleports.ContainsKey(teleportId))
+                {
+                    error = "Return point was not found.";
+                    return false;
+                }
+                used = item.UseTo(7, teleportId);
+                break;
+            default:
+                error = "Invalid reverse scroll destination.";
+                return false;
+        }
+
+        if (!used)
+        {
+            error = "The reverse scroll could not be used.";
+            return false;
+        }
+        return true;
+    }
+
     public static bool TryDrop(int slot, out string error)
     {
         error = null;
@@ -456,6 +515,11 @@ internal static class WorkerInventory
             MaxStack = record?.MaxStack ?? 1,
             CanUse = record != null && record.CanUse != ObjectUseType.No,
             CanDrop = record != null && record.CanDrop != ObjectDropType.No,
+            IsReverseScroll = record != null
+                && record.TypeID1 == 3
+                && record.TypeID2 == 3
+                && record.TypeID3 == 3
+                && record.TypeID4 == 3,
             IsGold = record?.IsGold == true,
             Attributes = item.Attributes.Variance.ToString(CultureInfo.InvariantCulture),
             Durability = item.Durability,

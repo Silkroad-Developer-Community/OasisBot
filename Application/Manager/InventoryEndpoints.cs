@@ -103,6 +103,26 @@ internal static class InventoryEndpoints
                         return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "A valid item ID is required.");
                     command = $"inventory-use-item {request.ItemId}";
                     break;
+                case "use-reverse-scroll":
+                    if (!string.IsNullOrEmpty(container) && container != "inventory")
+                        return ManagerApiResponses.Error(
+                            HttpStatusCode.BadRequest,
+                            "Only player inventory actions are supported for this action."
+                        );
+                    if (request.Slot < 0 || request.Slot > byte.MaxValue)
+                        return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "A valid item slot is required.");
+                    if (request.Mode is not (2 or 3 or 7))
+                        return ManagerApiResponses.Error(
+                            HttpStatusCode.BadRequest,
+                            "Reverse scroll mode must be 2 (recall point), 3 (last death point), or 7 (specified point)."
+                        );
+                    if (request.Mode == 7 && request.TeleportId <= 0)
+                        return ManagerApiResponses.Error(
+                            HttpStatusCode.BadRequest,
+                            "A valid specified reverse scroll point ID is required."
+                        );
+                    command = $"inventory-use-reverse-scroll {request.Slot} {request.Mode} {request.TeleportId}";
+                    break;
                 case "drop":
                     if (!string.IsNullOrEmpty(container) && container != "inventory")
                         return ManagerApiResponses.Error(
