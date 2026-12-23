@@ -97,8 +97,8 @@ public partial class Main : DoubleBufferedControl
     {
         comboRouteList.Items.Clear();
 
-        foreach (var scriptList in TradeConfig.RouteScripts)
-            comboRouteList.Items.Add(scriptList.Key);
+        foreach (var listName in TradeConfig.RouteScriptList)
+            comboRouteList.Items.Add(listName);
 
         if (comboRouteList.Items.Count > TradeConfig.SelectedRouteListIndex)
             comboRouteList.SelectedIndex = TradeConfig.SelectedRouteListIndex;
@@ -143,7 +143,8 @@ public partial class Main : DoubleBufferedControl
 
     private void comboRouteList_SelectedIndexChanged(object sender, EventArgs e)
     {
-        buttonDeleteList.Enabled = comboRouteList.SelectedIndex != 0;
+        buttonDeleteList.Enabled =
+            comboRouteList.SelectedIndex >= 0 && (string)comboRouteList.SelectedItem != "Default";
 
         TradeConfig.SelectedRouteListIndex = comboRouteList.SelectedIndex;
         RefreshRoutes();
@@ -152,7 +153,8 @@ public partial class Main : DoubleBufferedControl
     private void buttonDeleteList_Click(object sender, EventArgs e)
     {
         //Can not delete Default
-        if (comboRouteList.SelectedIndex <= 0)
+        var selectedList = (string)comboRouteList.SelectedItem;
+        if (string.IsNullOrEmpty(selectedList) || selectedList == "Default")
             return;
 
         if (
@@ -164,12 +166,13 @@ public partial class Main : DoubleBufferedControl
         )
             return;
 
-        var selectedIndex = comboRouteList.SelectedIndex - 1; //- default
         var scripts = TradeConfig.RouteScriptList;
-        if (scripts.Count > selectedIndex)
-            scripts.RemoveAt(selectedIndex);
-
+        scripts.Remove(selectedList);
         TradeConfig.RouteScriptList = scripts;
+
+        var routeScripts = TradeConfig.RouteScripts;
+        if (routeScripts.Remove(selectedList))
+            TradeConfig.RouteScripts = routeScripts;
 
         PopulateRouteListComboBox();
         RefreshRoutes();
@@ -238,11 +241,12 @@ public partial class Main : DoubleBufferedControl
 
         var selectedRouteList = (string)comboRouteList.SelectedItem;
 
-        if (!TradeConfig.RouteScripts.ContainsKey(selectedRouteList))
+        if (string.IsNullOrEmpty(selectedRouteList))
             return;
 
         var newRouteList = TradeConfig.RouteScripts;
-        var routes = newRouteList[selectedRouteList];
+        if (!newRouteList.TryGetValue(selectedRouteList, out var routes))
+            routes = newRouteList[selectedRouteList] = new();
 
         foreach (var fileName in openFileDiag.FileNames)
         {
@@ -252,7 +256,6 @@ public partial class Main : DoubleBufferedControl
             routes.Add(fileName);
         }
 
-        newRouteList[selectedRouteList] = routes;
         TradeConfig.RouteScripts = newRouteList;
 
         RefreshRoutes();
@@ -281,16 +284,17 @@ public partial class Main : DoubleBufferedControl
             return;
 
         var selectedRouteList = (string)comboRouteList.SelectedItem;
-        if (!TradeConfig.RouteScripts.ContainsKey(selectedRouteList))
+        if (
+            string.IsNullOrEmpty(selectedRouteList)
+            || !TradeConfig.RouteScripts.ContainsKey(selectedRouteList)
+        )
             return;
 
         var routes = TradeConfig.RouteScripts;
-        var selectedIndex = lvRouteList.SelectedItems[0].Index;
+        var fileName = (string)lvRouteList.SelectedItems[0].Tag;
 
-        if (selectedIndex > routes[selectedRouteList].Count)
-            return;
-
-        routes[selectedRouteList].RemoveAt(selectedIndex);
+        if (fileName != null)
+            routes[selectedRouteList].Remove(fileName);
 
         TradeConfig.RouteScripts = routes;
 
