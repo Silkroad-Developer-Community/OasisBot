@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -263,6 +263,12 @@ internal sealed class WorkerRuntimeState
     public string CharacterRace { get; set; }
     public uint CharacterUniqueId { get; set; }
     public string CharacterPortrait { get; set; }
+    public string ServerName { get; set; }
+    public float X { get; set; }
+    public float Y { get; set; }
+    public float Z { get; set; }
+    public ushort Region { get; set; }
+    public JsonElement? PlayerDetails { get; set; }
 }
 
 internal sealed class ProfileStateResponse

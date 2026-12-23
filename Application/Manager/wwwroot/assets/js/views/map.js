@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { state } from '../state.js';
+import { state, findClientForProfile, findSessionForProfile } from '../state.js';
 import { createContextMenu } from '../ui/context-menu.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -12,6 +12,20 @@ const BASE_VIEW_HEIGHT = 420;
 const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 3.5;
 const POLL_INTERVAL_MS = 1000;
+const MAP_STATE_STORAGE_KEY = 'oasisbot.manager.mapState';
+
+function loadSavedMapState() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(MAP_STATE_STORAGE_KEY) || '{}');
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+const savedMapState = loadSavedMapState();
+let mapViews =
+  savedMapState.views && typeof savedMapState.views === 'object' ? { ...savedMapState.views } : {};
 
 const viewElement = document.getElementById('view-map');
 const mapSection = document.getElementById('map-section');
@@ -26,6 +40,8 @@ const routeGroup = document.getElementById('map-route');
 const entitiesGroup = document.getElementById('map-entities');
 const navmeshGroup = document.getElementById('map-navmesh');
 const playerGroup = document.getElementById('map-player');
+const partyGroup = document.getElementById('map-party');
+const localPlayersGroup = document.getElementById('map-local-players');
 const regionNameElement = document.getElementById('map-region-name');
 const zoomLabel = document.getElementById('map-zoom-label');
 const cursorCoords = document.getElementById('map-cursor-coords');
@@ -37,6 +53,12 @@ const npcPanelSubtitle = document.getElementById('map-npc-panel-subtitle');
 const npcPanelStatus = document.getElementById('map-npc-panel-status');
 const npcPanelContent = document.getElementById('map-npc-panel-content');
 const npcPanelCloseButton = document.getElementById('map-npc-panel-close');
+const inspectorPanel = document.getElementById('map-inspector-panel');
+const inspectorTitle = document.getElementById('map-inspector-title');
+const inspectorSubtitle = document.getElementById('map-inspector-subtitle');
+const inspectorContent = document.getElementById('map-inspector-content');
+const inspectorCloseButton = document.getElementById('map-inspector-close');
+const inspectorCopyButton = document.getElementById('map-inspector-copy');
 const NPC_INTERACT_RANGE = 25;
 const ACTIONABLE_NPC_SERVICES = new Set(['shop', 'storage', 'guild-storage']);
 
@@ -48,13 +70,44 @@ const zoomInButton = document.getElementById('map-zoom-in');
 const zoomOutButton = document.getElementById('map-zoom-out');
 const centerPlayerCheckbox = document.getElementById('map-center-player');
 const stopMoveButton = document.getElementById('map-stop-move');
+const mapFilterToggles = {
+  monster: document.getElementById('map-filter-monster'),
+  npc: document.getElementById('map-filter-npc'),
+  teleporter: document.getElementById('map-filter-teleporter'),
+  player: document.getElementById('map-filter-player'),
+  party: document.getElementById('map-filter-party'),
+  local: document.getElementById('map-filter-local'),
+  item: document.getElementById('map-filter-item'),
+  cos: document.getElementById('map-filter-cos')
+};
+const monsterTypeFilterInputs = Array.from(document.querySelectorAll('[data-monster-type]'));
+const monsterTypeOptions = monsterTypeFilterInputs.map((input) => input.dataset.monsterType || 'Unknown');
+const savedMapFilters = savedMapState.filters && typeof savedMapState.filters === 'object' ? savedMapState.filters : {};
+const savedMonsterTypes =
+  savedMapFilters.monsterTypes && typeof savedMapFilters.monsterTypes === 'object'
+    ? savedMapFilters.monsterTypes
+    : {};
+const mapFilters = {
+  monster: savedMapFilters.monster !== false,
+  npc: savedMapFilters.npc !== false,
+  teleporter: savedMapFilters.teleporter !== false,
+  player: savedMapFilters.player !== false,
+  party: savedMapFilters.party !== false,
+  local: savedMapFilters.local !== false,
+  item: savedMapFilters.item !== false,
+  cos: savedMapFilters.cos !== false,
+  monsterTypes: Object.fromEntries(monsterTypeOptions.map((type) => [type, savedMonsterTypes[type] !== false]))
+};
 
 let currentProfile = '';
 let liveState = null;
 let player = null;
 let entities = [];
+let partyMembers = [];
+let localPlayers = [];
 let trainingArea = null;
 let scriptRoute = [];
+let scriptRunning = false;
 let isDungeon = false;
 let dungeonName = '';
 let floorName = '';
@@ -62,11 +115,29 @@ let hasLoadedState = false;
 let entityElements = new Map();
 let selectedEntity = null;
 let movementMode = 'direct';
-let view = {
-  centerX: sectorCenterX(SECTOR_X_ORIGIN),
-  centerY: -sectorCenterY(SECTOR_Y_ORIGIN),
-  zoom: 1
-};
+function defaultMapView() {
+  return {
+    centerX: sectorCenterX(SECTOR_X_ORIGIN),
+    centerY: -sectorCenterY(SECTOR_Y_ORIGIN),
+    zoom: 1
+  };
+}
+
+function normalizeMapView(candidate) {
+  if (!candidate || typeof candidate !== 'object') return null;
+  const centerX = Number(candidate.centerX);
+  const centerY = Number(candidate.centerY);
+  const zoom = Number(candidate.zoom);
+  if (![centerX, centerY, zoom].every(Number.isFinite)) return null;
+  return {
+    centerX,
+    centerY,
+    zoom: clamp(zoom, MIN_ZOOM, MAX_ZOOM)
+  };
+}
+
+let view = normalizeMapView(savedMapState.lastView) || defaultMapView();
+let mapStateSaveTimer = null;
 let lastTileKey = '';
 let activeRoute = null;
 let pollTimer = null;
@@ -91,6 +162,8 @@ let npcServicesByCode = new Map();
 let pendingNpcAction = null;
 let activeNpcPanel = null;
 let npcPanelRequestId = 0;
+let inspectorData = null;
+let inspectorRequestId = 0;
 
 function sectorCenterX(sectorX) {
   return (sectorX - SECTOR_X_ORIGIN) * SECTOR_SIZE + SECTOR_SIZE / 2;
@@ -115,6 +188,41 @@ function createSvg(tag, attributes = {}, parent = null) {
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
+}
+
+function getStoredMapView(profile) {
+  if (!profile) return null;
+  return normalizeMapView(mapViews[String(profile).toLowerCase()]);
+}
+
+function persistMapState() {
+  clearTimeout(mapStateSaveTimer);
+  mapStateSaveTimer = null;
+  try {
+    const profile = String(currentProfile || state.selectedProfile || '').toLowerCase();
+    const snapshot = normalizeMapView(view);
+    if (profile && snapshot) mapViews[profile] = snapshot;
+    localStorage.setItem(
+      MAP_STATE_STORAGE_KEY,
+      JSON.stringify({
+        lastView: snapshot,
+        views: mapViews,
+        center: centerPlayerCheckbox ? centerPlayerCheckbox.checked : true,
+        labels: showLabelsToggle ? showLabelsToggle.checked : true,
+        grid: showGridToggle ? showGridToggle.checked : true,
+        navmesh: showNavmeshToggle ? showNavmeshToggle.checked : false,
+        filters: mapFilters
+      })
+    );
+  } catch {
+    // Ignore storage failures.
+  }
+}
+
+function scheduleMapStateSave() {
+  if (!currentProfile && !state.selectedProfile) return;
+  if (mapStateSaveTimer != null) return;
+  mapStateSaveTimer = setTimeout(persistMapState, 150);
 }
 
 function toMapPoint(x, y) {
@@ -146,6 +254,12 @@ function getEntityTypeLabel(entity) {
   if (entity.category === 'monster') {
     return `${entity.isUnique ? 'Unique' : entity.rarity || 'Monster'} · Lv.${entity.level}`;
   }
+  if (entity.category === 'player') {
+    const job = entity.playerInfo?.job ? ` · ${entity.playerInfo.job}` : '';
+    return `Player${job} · Lv.${entity.level}`;
+  }
+  if (entity.category === 'item') return entity.rarity || 'Item';
+  if (entity.category === 'cos') return 'COS';
   return entity.role || 'NPC';
 }
 
@@ -160,18 +274,29 @@ function createInfoItem(label, icon = 'info') {
 
 function createEntityInfoItems(entity) {
   const items = [
-    createInfoItem(`${getEntityTypeLabel(entity)} · UID ${entity.uid}`, 'tag'),
+    createInfoItem(`${entity.name || getEntityTypeLabel(entity)} · ${getEntityTypeLabel(entity)} · UID ${entity.uid}`, 'tag'),
     createInfoItem(`X: ${formatCoord(entity.x)} · Y: ${formatCoord(entity.y)} · ${formatDistance(entity.distance)}`, 'map-pin'),
     createInfoItem(`Region: ${entity.region}`, 'globe')
   ];
-  if (entity.category === 'monster') {
-    items.push(createInfoItem(`HP: ${entity.hp}/${entity.maxHp}`, 'heart-pulse'));
+  if (entity.category === 'monster' || entity.category === 'player' || entity.category === 'npc' || entity.category === 'teleporter') {
+    const hpPercent = entity.maxHp > 0 ? Math.round((entity.hp / entity.maxHp) * 100) : 0;
+    items.push(createInfoItem(`HP: ${entity.hp}/${entity.maxHp} (${hpPercent}%)`, 'heart-pulse'));
+  }
+  if (entity.category === 'player') {
+    const job = entity.playerInfo?.job ? `${entity.playerInfo.job} Lv.${entity.playerInfo.jobLevel}` : '—';
+    items.push(createInfoItem(`Job: ${job}${entity.guildName ? ` · Guild: ${entity.guildName}` : ''}`, 'users'));
   } else if (entity.category === 'return-point') {
     items.push(createInfoItem(`Return point ID: ${entity.returnPointId}`, 'door-open'));
   } else if (entity.category === 'ground-teleport') {
     items.push(createInfoItem(`Links: ${entity.links?.length || 0}`, 'door-open'));
   } else if (entity.category === 'teleporter') {
     items.push(createInfoItem(`Teleport links: ${entity.links?.length || 0}`, 'door-open'));
+  } else if (entity.category === 'item') {
+    items.push(createInfoItem(`Amount: ${entity.amount ?? 0}${entity.optLevel ? ` · Opt ${entity.optLevel}` : ''}${entity.ownerName ? ` · Owner: ${entity.ownerName}` : ''}`, 'package'));
+    items.push(createInfoItem(`Code: ${entity.servername || '—'}`, 'box'));
+  } else if (entity.category === 'cos') {
+    items.push(createInfoItem(`Owner: ${entity.ownerName || '—'}${entity.guildName ? ` · Guild: ${entity.guildName}` : ''}`, 'users'));
+    items.push(createInfoItem(`Code: ${entity.servername || '—'}`, 'box'));
   } else if (entity.servername) {
     items.push(createInfoItem(`Model: ${entity.servername}`, 'box'));
   }
@@ -180,6 +305,251 @@ function createEntityInfoItems(entity) {
     items.push(createInfoItem(`Services: ${services.map(getNpcServiceDisplayName).join(', ')}`, 'shield'));
   }
   return items;
+}
+
+function formatDumpValue(value) {
+  if (value === null || value === undefined || value === '') return '—';
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+  if (typeof value === 'number') return Number.isInteger(value) ? String(value) : value.toFixed(2);
+  if (Array.isArray(value)) {
+    if (!value.length) return 'None';
+    const text = value
+      .map((item) => (item && typeof item === 'object' ? JSON.stringify(item) : formatDumpValue(item)))
+      .join('; ');
+    return text.length > 220 ? `${text.slice(0, 217)}...` : text;
+  }
+  if (typeof value === 'object') {
+    const text = JSON.stringify(value);
+    return text.length > 220 ? `${text.slice(0, 217)}...` : text;
+  }
+  const text = String(value);
+  return text.length > 220 ? `${text.slice(0, 217)}...` : text;
+}
+
+function formatFieldName(value) {
+  return String(value || '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/^./, (character) => character.toUpperCase());
+}
+
+function flattenObjectRows(object, { skip = [] } = {}) {
+  const rows = [];
+  const skipped = new Set(skip);
+  const visit = (value, label, depth) => {
+    if (value === null || value === undefined) {
+      rows.push([label, '—']);
+      return;
+    }
+    const isObject = typeof value === 'object' && !Array.isArray(value);
+    if (!isObject || depth >= 2) {
+      rows.push([label, formatDumpValue(value)]);
+      return;
+    }
+    const entries = Object.entries(value);
+    if (!entries.length) {
+      rows.push([label, '—']);
+      return;
+    }
+    for (const [key, child] of entries) {
+      if (skipped.has(key) || child === undefined) continue;
+      const childLabel = label ? `${label} ${formatFieldName(key)}` : formatFieldName(key);
+      visit(child, childLabel, depth + 1);
+    }
+  };
+
+  for (const [key, value] of Object.entries(object || {})) {
+    if (skipped.has(key) || value === undefined) continue;
+    if (key === 'links' && Array.isArray(value)) {
+      rows.push(['Links', formatLinksSummary(value)]);
+      continue;
+    }
+    visit(value, formatFieldName(key), 0);
+  }
+  return rows;
+}
+
+function createObjectDetailItems(object, options = {}) {
+  return flattenObjectRows(object, options).map(([label, value]) => createInfoItem(`${label}: ${value}`, 'info'));
+}
+
+function closeInspector() {
+  inspectorRequestId++;
+  inspectorData = null;
+  if (inspectorPanel) inspectorPanel.hidden = true;
+  if (inspectorContent) inspectorContent.replaceChildren();
+}
+
+function createInspectorRow(label, value) {
+  const row = createElement('div', 'map-inspector-row');
+  row.append(createElement('span', 'map-inspector-row-label', label), createElement('span', 'map-inspector-row-value', value));
+  return row;
+}
+
+function renderInspectorValue(parent, label, value, depth = 0) {
+  if (value === null || value === undefined) {
+    parent.append(createInspectorRow(label, '—'));
+    return;
+  }
+
+  if (Array.isArray(value)) {
+    if (!value.length) {
+      parent.append(createInspectorRow(label, 'None'));
+      return;
+    }
+    if (value.every((item) => item === null || typeof item !== 'object')) {
+      parent.append(createInspectorRow(label, value.map(formatDumpValue).join(', ')));
+      return;
+    }
+    const section = createElement('section', 'map-inspector-section');
+    section.append(createElement('div', 'map-inspector-section-title', `${formatFieldName(label)} (${value.length})`));
+    value.forEach((item, index) => {
+      const card = createElement('div', 'map-inspector-item');
+      const isItemObject = item && typeof item === 'object' && !Array.isArray(item);
+      let title = `${formatFieldName(label)} #${index + 1}`;
+      if (isItemObject) {
+        if (item.name) title = item.name;
+        else if (item.slot !== undefined) title = `Slot ${item.slot}`;
+        else if (item.id !== undefined) title = `#${item.id}`;
+      }
+      card.append(createElement('div', 'map-inspector-item-title', title));
+      if (isItemObject) {
+        for (const [key, child] of Object.entries(item)) {
+          if (child === undefined) continue;
+          if (key === 'name' && item.name === title) continue;
+          renderInspectorValue(card, formatFieldName(key), child, depth + 1);
+        }
+      } else {
+        card.append(createInspectorRow('Value', formatDumpValue(item)));
+      }
+      section.append(card);
+    });
+    parent.append(section);
+    return;
+  }
+
+  if (typeof value === 'object') {
+    const entries = Object.entries(value).filter(([, child]) => child !== undefined);
+    if (!entries.length) {
+      parent.append(createInspectorRow(label, '—'));
+      return;
+    }
+    const section = createElement('section', 'map-inspector-section');
+    section.append(
+      createElement(
+        'div',
+        depth === 0 ? 'map-inspector-section-title' : 'map-inspector-subsection-title',
+        formatFieldName(label)
+      )
+    );
+    for (const [key, child] of entries) {
+      renderInspectorValue(section, formatFieldName(key), child, depth + 1);
+    }
+    parent.append(section);
+    return;
+  }
+
+  parent.append(createInspectorRow(label, formatDumpValue(value)));
+}
+
+function renderInspector() {
+  if (!inspectorContent) return;
+  inspectorContent.replaceChildren();
+  if (!inspectorData) return;
+
+  const sections = createElement('div', 'map-inspector-sections');
+  for (const [key, value] of Object.entries(inspectorData)) {
+    if (value === undefined) continue;
+    renderInspectorValue(sections, formatFieldName(key), value, 0);
+  }
+  inspectorContent.append(sections);
+
+  const raw = document.createElement('details');
+  raw.className = 'map-inspector-raw';
+  const summary = document.createElement('summary');
+  summary.textContent = 'Raw JSON';
+  const pre = document.createElement('pre');
+  pre.textContent = JSON.stringify(inspectorData, null, 2);
+  raw.append(summary, pre);
+  inspectorContent.append(raw);
+}
+
+async function openInspector(title, subtitle, dataOrLoader) {
+  if (!inspectorPanel) return;
+  closeNpcPanel();
+  const requestId = ++inspectorRequestId;
+  const loader = typeof dataOrLoader === 'function' ? dataOrLoader : null;
+  inspectorData = loader ? { Loading: true } : dataOrLoader || { Note: 'No data available.' };
+  if (inspectorTitle) inspectorTitle.textContent = String(title || 'Entity inspector');
+  if (inspectorSubtitle) inspectorSubtitle.textContent = String(subtitle || '');
+  inspectorPanel.hidden = false;
+  renderInspector();
+  if (!loader) return;
+  try {
+    const result = await loader();
+    if (requestId !== inspectorRequestId) return;
+    inspectorData = result || { Note: 'No data available.' };
+    renderInspector();
+  } catch (error) {
+    if (requestId !== inspectorRequestId) return;
+    inspectorData = { Error: error.message || 'Could not load details.' };
+    renderInspector();
+  }
+}
+
+async function fetchEntityDetails(entity) {
+  if (!entity) return null;
+  if (!state.selectedProfile || Number(entity.uid) <= 0) return createEntityDump(entity);
+  try {
+    return await api(`/v1/profiles/${encodeURIComponent(state.selectedProfile)}/map/entity/${Number(entity.uid)}`);
+  } catch {
+    return createEntityDump(entity);
+  }
+}
+
+async function fetchPlayerDetails(profile = state.selectedProfile) {
+  if (!profile) return null;
+  return await api(`/v1/profiles/${encodeURIComponent(profile)}/map/player-details`);
+}
+
+async function copyEntityDetails(entity) {
+  const details = await fetchEntityDetails(entity);
+  await copyJsonInfo(`${entity.name || entity.category} info`, details);
+}
+
+function formatLinksSummary(links) {
+  if (!Array.isArray(links) || !links.length) return 'None';
+  const text = links
+    .map((link) => `${link.zone || link.zoneCode || `Target ${link.targetId}`} -> ${link.regionName || `Region ${link.region}`} (${link.fee ?? 0}g)`)
+    .join('; ');
+  return text.length > 220 ? `${text.slice(0, 217)}...` : text;
+}
+
+function createEntityDump(entity) {
+  return {
+    ...entity,
+    targeted: Boolean(player?.targetId) && Number(player.targetId) === Number(entity.uid)
+  };
+}
+
+async function copyJsonInfo(label, data) {
+  const text = JSON.stringify(data, null, 2);
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.append(area);
+      area.select();
+      document.execCommand('copy');
+      area.remove();
+    }
+    setStatus(`Copied ${label}.`, true);
+  } catch (error) {
+    setStatus(error.message || `Could not copy ${label}.`, true);
+  }
 }
 
 function createLocationInfoItems(x, y, region) {
@@ -373,6 +743,7 @@ function applyViewBox() {
   renderTiles();
   renderGrid();
   scheduleNavmeshRefresh();
+  if (currentProfile) scheduleMapStateSave();
 }
 
 function screenToMap(clientX, clientY) {
@@ -541,8 +912,20 @@ function normalizeEntities(rawEntities, currentPlayer) {
     .filter((entity) => entity && entity.uid)
     .map((entity) => {
       const links = Array.isArray(entity.links) ? entity.links.filter((link) => link && link.targetId !== 0) : [];
-      const category = entity.category === 'teleporter' || links.length > 0 ? 'teleporter' : entity.category === 'monster' ? 'monster' : 'npc';
+      const category =
+        entity.category === 'player'
+          ? 'player'
+          : entity.category === 'item'
+            ? 'item'
+            : entity.category === 'cos'
+              ? 'cos'
+              : entity.category === 'teleporter' || links.length > 0
+                ? 'teleporter'
+                : entity.category === 'monster'
+                  ? 'monster'
+                  : 'npc';
       const normalized = {
+        ...entity,
         uid: Number(entity.uid),
         category,
         name: entity.name || `Entity ${entity.uid}`,
@@ -560,6 +943,19 @@ function normalizeEntities(rawEntities, currentPlayer) {
         rarity: entity.rarity || '',
         isUnique: Boolean(entity.isUnique),
         role: entity.role || '',
+        targetId: Number(entity.targetId || 0),
+        attackingPlayer: Boolean(entity.attackingPlayer),
+        lifeState: entity.lifeState || '',
+        motionState: entity.motionState || '',
+        bodyState: entity.bodyState || '',
+        battleState: entity.battleState || '',
+        badEffect: entity.badEffect || '',
+        actualSpeed: Number(entity.actualSpeed || 0),
+        moving: Boolean(entity.moving),
+        hasDestination: Boolean(entity.hasDestination),
+        race: entity.race || '',
+        gender: entity.gender || '',
+        guildName: entity.guildName || '',
         links,
         services: getNpcServicesForCode(entity.servername || ''),
         distance: 0
@@ -571,10 +967,138 @@ function normalizeEntities(rawEntities, currentPlayer) {
     });
 }
 
+function normalizeLocalPlayers(rawPlayers) {
+  const list = Array.isArray(rawPlayers) ? rawPlayers : [];
+  return list
+    .filter((item) => item && item.name)
+    .map((item) => ({
+      ...item,
+      profile: item.profile || '',
+      sessionId: item.sessionId || '',
+      name: item.name || '',
+      uniqueId: Number(item.uniqueId || 0),
+      level: Number(item.level || 0),
+      race: item.race || '',
+      serverName: item.serverName || '',
+      x: Number(item.x || 0),
+      y: Number(item.y || 0),
+      z: Number(item.z || 0),
+      region: Number(item.region || 0),
+      inParty: Boolean(item.inParty),
+      details: item.details || null
+    }))
+    .filter((item) => Number.isFinite(item.x) && Number.isFinite(item.y) && item.region !== 0);
+}
+
+function getEntityFilterKey(entity) {
+  if (!entity) return 'npc';
+  if (entity.category === 'teleporter' || entity.category === 'return-point' || entity.category === 'ground-teleport') return 'teleporter';
+  if (entity.category === 'unique-spawn') return 'monster';
+  return entity.category === 'monster' || entity.category === 'npc' || entity.category === 'player' || entity.category === 'item' || entity.category === 'cos'
+    ? entity.category
+    : 'npc';
+}
+
+function getMonsterType(entity) {
+  const rarity = String(entity?.rarity || 'General');
+  return Object.prototype.hasOwnProperty.call(mapFilters.monsterTypes, rarity) ? rarity : 'Unknown';
+}
+
+function isEntityFilterEnabled(entity) {
+  const filterKey = getEntityFilterKey(entity);
+  if (mapFilters[filterKey] === false) return false;
+  if (filterKey === 'monster') return mapFilters.monsterTypes[getMonsterType(entity)] !== false;
+  return true;
+}
+
+function renderMapPlayers() {
+  if (partyGroup) partyGroup.replaceChildren();
+  if (localPlayersGroup) localPlayersGroup.replaceChildren();
+  if (!player) return;
+
+  const invZoom = 1 / view.zoom;
+  const currentRegion = Number(player.region) || 0;
+  const playerName = String(player.name || '').toLowerCase();
+  const partyNames = new Set();
+
+  if (mapFilters.party === false) {
+    // party layer hidden
+  } else for (const member of partyMembers) {
+    if (!member || member.isSelf) continue;
+    const name = String(member.name || 'Party member');
+    if (playerName && name.toLowerCase() === playerName) continue;
+    if (isDungeon && Number(member.region) !== currentRegion) continue;
+    partyNames.add(name.toLowerCase());
+
+    const point = toMapPoint(member.x, member.y);
+    const targeted =
+      Boolean(player.targetId) && Boolean(member.uniqueId) && Number(player.targetId) === Number(member.uniqueId);
+    const group = createSvg(
+      'g',
+      {
+        class: `map-party-player${member.isLeader ? ' leader' : ''}${targeted ? ' targeted' : ''}`,
+        'data-player-kind': 'party',
+        'data-player-name': name,
+        transform: `translate(${point.x} ${point.y}) scale(${invZoom})`
+      },
+      partyGroup
+    );
+    group.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openInspector(name, member.isLeader ? 'Party member · Leader' : 'Party member', member);
+    });
+    createSvg('circle', { r: 9, class: 'map-party-player-ring' }, group);
+    createSvg('circle', { r: 5.5, class: 'map-party-player-body' }, group);
+    if (showLabelsToggle?.checked) {
+      const label = createSvg('text', { x: 0, y: -14, class: 'map-party-player-label' }, group);
+      label.textContent = member.isLeader ? `${name} (leader)` : name;
+    }
+  }
+
+  if (mapFilters.local === false) {
+    // local layer hidden
+  } else for (const local of localPlayers) {
+    if (!local) continue;
+    if (isDungeon && Number(local.region) !== currentRegion) continue;
+    const name = String(local.name || 'Local player');
+    const key = name.toLowerCase();
+    if (playerName && key === playerName) continue;
+    if (partyNames.has(key)) continue;
+
+    const point = toMapPoint(local.x, local.y);
+    const targeted =
+      Boolean(player.targetId) && Boolean(local.uniqueId) && Number(player.targetId) === Number(local.uniqueId);
+    const group = createSvg(
+      'g',
+      {
+        class: `map-local-player${targeted ? ' targeted' : ''}`,
+        'data-player-kind': 'local',
+        'data-player-name': name,
+        transform: `translate(${point.x} ${point.y}) scale(${invZoom})`
+      },
+      localPlayersGroup
+    );
+    group.addEventListener('click', (event) => {
+      event.stopPropagation();
+      void openInspector(name, 'Local player', () => fetchPlayerDetails(local.profile));
+    });
+    createSvg('circle', { r: 9, class: 'map-local-player-ring' }, group);
+    createSvg('circle', { r: 5.5, class: 'map-local-player-body' }, group);
+    if (showLabelsToggle?.checked) {
+      const label = createSvg('text', { x: 0, y: -14, class: 'map-local-player-label' }, group);
+      label.textContent = name;
+    }
+  }
+}
+
 function renderPlayer() {
   if (!playerGroup) return;
+  playerGroup.setAttribute('data-player-kind', 'self');
   playerGroup.replaceChildren();
-  if (!player) return;
+  if (!player) {
+    renderMapPlayers();
+    return;
+  }
   const point = toMapPoint(player.x, player.y);
   const destination = player.destination ? toMapPoint(player.destination.x, player.destination.y) : null;
   let angle = 0;
@@ -636,6 +1160,7 @@ function renderPlayer() {
     );
     label.textContent = player.name;
   }
+  renderMapPlayers();
 }
 
 function renderEntities() {
@@ -647,15 +1172,23 @@ function renderEntities() {
   const invZoom = 1 / view.zoom;
   const bounds = getVisibleWorldBounds();
   const margin = 80;
+  const trackedPlayerNames = new Set(
+    [player.name, ...partyMembers.map((member) => member.name), ...localPlayers.map((local) => local.name)]
+      .filter(Boolean)
+      .map((name) => String(name).toLowerCase())
+  );
   for (const entity of entities) {
+    if (!isEntityFilterEnabled(entity)) continue;
     if (entity.static && (entity.x < bounds.minX - margin || entity.x > bounds.maxX + margin || entity.y < bounds.minY - margin || entity.y > bounds.maxY + margin)) continue;
+    if (entity.category === 'player' && trackedPlayerNames.has(String(entity.name || '').toLowerCase())) continue;
     const key = getEntityKey(entity);
     const selected = selectedEntity === key;
+    const targeted = Boolean(player.targetId) && Number(player.targetId) === Number(entity.uid);
     const point = toMapPoint(entity.x, entity.y);
     const group = createSvg(
       'g',
       {
-        class: `map-entity${selected ? ' selected' : ''}${entity.static ? ' static-npc' : ''}`,
+        class: `map-entity${selected ? ' selected' : ''}${targeted ? ' targeted' : ''}${entity.static ? ' static-npc' : ''}`,
         'data-kind': entity.category,
         'data-uid': entity.uid,
         transform: `translate(${point.x} ${point.y}) scale(${invZoom})`
@@ -765,6 +1298,55 @@ function renderEntities() {
         group
       );
       createSvg('circle', { cx: 0, cy: 0, r: 2.2, fill: '#1a222c' }, group);
+    } else if (entity.category === 'item') {
+      createSvg(
+        'rect',
+        {
+          x: -4.5,
+          y: -4.5,
+          width: 9,
+          height: 9,
+          rx: 1.5,
+          transform: 'rotate(45)',
+          fill: '#ffd166',
+          stroke: '#3a2a05',
+          'stroke-width': 1.4,
+          class: 'map-entity-body'
+        },
+        group
+      );
+    } else if (entity.category === 'cos') {
+      createSvg(
+        'circle',
+        {
+          cx: 0,
+          cy: 0,
+          r: 6,
+          fill: '#f472b6',
+          stroke: '#3a1027',
+          'stroke-width': 1.5,
+          class: 'map-entity-body'
+        },
+        group
+      );
+      const letter = createSvg('text', { x: 0, y: 2.5, 'font-size': 7, 'text-anchor': 'middle', fill: '#3a1027', 'font-weight': 700 }, group);
+      letter.textContent = 'C';
+    } else if (entity.category === 'player') {
+      createSvg(
+        'circle',
+        {
+          cx: 0,
+          cy: 0,
+          r: 6.5,
+          fill: '#7dd3fc',
+          stroke: '#0b2533',
+          'stroke-width': 1.6,
+          class: 'map-entity-body'
+        },
+        group
+      );
+      const letter = createSvg('text', { x: 0, y: 2.5, 'font-size': 7, 'text-anchor': 'middle', fill: '#0b2533', 'font-weight': 700 }, group);
+      letter.textContent = 'P';
     } else if (entity.category === 'monster') {
       createSvg(
         'circle',
@@ -812,7 +1394,7 @@ function renderEntities() {
         entity.category === 'return-point' ||
         entity.category === 'unique-spawn' ||
         entity.category === 'ground-teleport' ||
-        (!entity.static && (entity.category === 'teleporter' || unique || entity.category === 'npc')) ||
+        (!entity.static && (entity.category === 'teleporter' || entity.category === 'player' || entity.category === 'cos' || unique || entity.category === 'npc')) ||
         (entity.static && entity.category === 'teleporter' && entity.distance < 160) ||
         (player && entity.distance < 90);
       if (showLabel) {
@@ -823,7 +1405,7 @@ function renderEntities() {
 
     group.addEventListener('click', (event) => {
       event.stopPropagation();
-      selectEntity(entity.uid, entity.category, { center: false });
+      selectEntity(entity.uid, entity.category, { center: false, inspect: true });
     });
     group.addEventListener('pointerenter', (event) => showTooltip(entity, event));
     group.addEventListener('pointermove', (event) => showTooltip(entity, event));
@@ -837,6 +1419,13 @@ function showTooltip(entity, event) {
   let subtitle;
   if (entity.category === 'monster') {
     subtitle = `${entity.isUnique ? 'Unique' : entity.rarity || 'Monster'} · Lv.${entity.level} · ${formatDistance(entity.distance)}`;
+  } else if (entity.category === 'player') {
+    const job = entity.playerInfo?.job ? ` · ${entity.playerInfo.job}` : '';
+    subtitle = `Player${job} · Lv.${entity.level} · ${entity.hp}/${entity.maxHp} HP · ${formatDistance(entity.distance)}`;
+  } else if (entity.category === 'item') {
+    subtitle = `${entity.rarity || 'Item'} · Amount ${entity.amount ?? 0}${entity.optLevel ? ` · Opt ${entity.optLevel}` : ''} · ${formatDistance(entity.distance)}`;
+  } else if (entity.category === 'cos') {
+    subtitle = `COS${entity.ownerName ? ` · Owner ${entity.ownerName}` : ''} · ${formatDistance(entity.distance)}`;
   } else if (entity.category === 'return-point') {
     subtitle = `Reverse return point #${entity.returnPointId} · ${formatDistance(entity.distance)}`;
   } else if (entity.category === 'ground-teleport') {
@@ -861,13 +1450,16 @@ function hideTooltip() {
   if (tooltip) tooltip.hidden = true;
 }
 
-function selectEntity(uid, category, { center = false } = {}) {
+function selectEntity(uid, category, { center = false, inspect = false } = {}) {
   selectedEntity = `${category}:${uid}`;
   renderEntities();
   const entity = getSelectedEntity();
   if (entity && center) {
     const point = toMapPoint(entity.x, entity.y);
     centerOnPoint(point.x, point.y);
+  }
+  if (entity && inspect) {
+    void openInspector(entity.name || getEntityTypeLabel(entity), getEntityTypeLabel(entity), () => fetchEntityDetails(entity));
   }
 }
 
@@ -906,6 +1498,7 @@ function isNpcInRange(entity) {
 
 function clearSelection() {
   selectedEntity = null;
+  closeInspector();
   renderEntities();
 }
 
@@ -947,6 +1540,7 @@ function createNpcItemIcon(itemId) {
 
 function showNpcPanel(code, service, name) {
   if (!npcPanel) return;
+  closeInspector();
   activeNpcPanel = { code, service, name: name || code };
   npcPanel.hidden = false;
   if (mapLayout) mapLayout.classList.add('has-npc-panel');
@@ -1318,7 +1912,7 @@ function redrawActiveRoute() {
     }
   }
 
-  if (scriptRoute.length) {
+  if (scriptRunning && scriptRoute.length) {
     const scriptPoints = scriptRoute.map((point) => toMapPoint(point.x, point.y));
     appendRoutePolyline([playerPoint, ...scriptPoints], 'map-route-line script');
     appendDestinationMarker(scriptPoints[scriptPoints.length - 1]);
@@ -1459,6 +2053,7 @@ function applyState(rawState) {
   const previousPlayer = player;
   const rawPlayer = rawState.player;
   player = {
+    ...rawPlayer,
     uid: Number(rawPlayer.uid || 0),
     name: rawPlayer.name || '',
     x: Number(rawPlayer.x || 0),
@@ -1480,11 +2075,34 @@ function applyState(rawState) {
           y: Number(rawPlayer.destination.y || 0),
           region: Number(rawPlayer.destination.region || 0)
         }
-      : null
+      : null,
+    targetId: Number(rawPlayer.targetId || 0),
+    details: rawPlayer.details || null
   };
 
   liveState = rawState;
   entities = mergeStaticEntities(normalizeEntities(rawState.entities, player));
+  partyMembers = Array.isArray(rawState.partyMembers)
+    ? rawState.partyMembers
+        .filter((member) => member && member.name && Number.isFinite(Number(member.x)) && Number.isFinite(Number(member.y)))
+        .map((member) => ({
+          ...member,
+          memberId: Number(member.memberId || 0),
+          uniqueId: Number(member.uniqueId || 0),
+          name: member.name || '',
+          level: Number(member.level || 0),
+          x: Number(member.x || 0),
+          y: Number(member.y || 0),
+          z: Number(member.z || 0),
+          region: Number(member.region || 0),
+          regionName: member.regionName || '',
+          isLeader: Boolean(member.isLeader),
+          isSelf: Boolean(member.isSelf),
+          hpPercent: Number(member.hpPercent || 0),
+          mpPercent: Number(member.mpPercent || 0),
+          spawned: Boolean(member.spawned)
+        }))
+    : [];
   if (selectedEntity && !getSelectedEntity()) selectedEntity = null;
 
   trainingArea = rawState.trainingArea
@@ -1497,16 +2115,18 @@ function applyState(rawState) {
         radius: Number(rawState.trainingArea.radius || 0)
       }
     : null;
-  scriptRoute = Array.isArray(rawState.scriptRoute)
-    ? rawState.scriptRoute
-        .filter((point) => point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y)))
-        .map((point) => ({
-          x: Number(point.x),
-          y: Number(point.y),
-          z: Number(point.z || 0),
-          region: Number(point.region || 0)
-        }))
-    : [];
+  scriptRunning = Boolean(rawState.scriptRunning);
+  scriptRoute =
+    scriptRunning && Array.isArray(rawState.scriptRoute)
+      ? rawState.scriptRoute
+          .filter((point) => point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y)))
+          .map((point) => ({
+            x: Number(point.x),
+            y: Number(point.y),
+            z: Number(point.z || 0),
+            region: Number(point.region || 0)
+          }))
+      : [];
 
   const nextIsDungeon = Boolean(rawState.isDungeon);
   const nextDungeonName = rawState.dungeonName || '';
@@ -1556,13 +2176,18 @@ async function fetchMapState() {
     const response = await api(`/v1/profiles/${encodeURIComponent(profile)}/map`);
     if (profile !== state.selectedProfile) return;
 
+    localPlayers = normalizeLocalPlayers(response.localPlayers);
+
     if (!response.sessionRunning) {
       lastSessionError = 'Start a worker for this profile to view the live map.';
       clearPendingNpcAction();
       closeNpcPanel();
       player = null;
       entities = [];
+      partyMembers = [];
+      localPlayers = [];
       trainingArea = null;
+      scriptRunning = false;
       scriptRoute = [];
       isDungeon = false;
       dungeonName = '';
@@ -1613,7 +2238,10 @@ export async function refreshMap() {
     liveState = null;
     player = null;
     entities = [];
+    partyMembers = [];
+    localPlayers = [];
     trainingArea = null;
+    scriptRunning = false;
     scriptRoute = [];
     isDungeon = false;
     dungeonName = '';
@@ -1631,13 +2259,18 @@ export async function refreshMap() {
 
   updateMapCharacter();
   if (profile !== currentProfile) {
+    if (currentProfile) persistMapState();
+    const previousView = normalizeMapView(view);
     currentProfile = profile;
     clearPendingNpcAction();
     closeNpcPanel();
     liveState = null;
     player = null;
     entities = [];
+    partyMembers = [];
+    localPlayers = [];
     trainingArea = null;
+    scriptRunning = false;
     scriptRoute = [];
     isDungeon = false;
     dungeonName = '';
@@ -1646,17 +2279,36 @@ export async function refreshMap() {
     selectedEntity = null;
     lastTileKey = '';
     clearRoute();
-    view = {
-      centerX: sectorCenterX(SECTOR_X_ORIGIN),
-      centerY: -sectorCenterY(SECTOR_Y_ORIGIN),
-      zoom: 1
-    };
+    view = getStoredMapView(profile) || previousView || defaultMapView();
+    if (previousView) view.zoom = previousView.zoom;
     updateRegionChip('', DEFAULT_REGION_ID);
     applyViewBox();
     refreshMapPresentation();
   }
 
   await fetchMapState();
+}
+
+function getMoveProfiles() {
+  const active = state.selectedProfile;
+  if (!active) return { profiles: [], skipped: 0 };
+
+  const activeLower = active.toLowerCase();
+  const client = findClientForProfile(active);
+  const selected = new Set(
+    [active, ...(state.selectedProfiles || [])]
+      .filter(Boolean)
+      .map((profile) => String(profile).toLowerCase())
+  );
+  const candidates = (client?.profiles || [active]).filter((profile) =>
+    selected.has(profile.toLowerCase())
+  );
+  if (!candidates.some((profile) => profile.toLowerCase() === activeLower)) candidates.unshift(active);
+
+  const profiles = candidates.filter(
+    (profile) => profile.toLowerCase() === activeLower || findSessionForProfile(profile)
+  );
+  return { profiles, skipped: candidates.length - profiles.length };
 }
 
 async function issueMove(target, requestedMode) {
@@ -1676,38 +2328,115 @@ async function issueMove(target, requestedMode) {
   if (!Number.isFinite(destination.x) || !Number.isFinite(destination.y)) return;
 
   const mode = requestedMode || movementMode;
-  try {
-    if (mode === 'navlink' || mode === 'no-teleport') {
-      await moveWithNavlink(destination, mode);
-    } else {
-      await moveDirect(destination);
-    }
-  } catch (error) {
-    setStatus(error.message, true);
+  const { profiles, skipped } = getMoveProfiles();
+  if (!profiles.length) {
+    setStatus('Start a worker and connect a character before moving.', true);
+    return;
   }
+
+  const applied = [];
+  const errors = [];
+  let activeSteps = 0;
+  for (const profile of profiles) {
+    const updateView = profile.toLowerCase() === state.selectedProfile.toLowerCase();
+    try {
+      let result;
+      if (mode === 'navlink' || mode === 'no-teleport') {
+        result = await moveWithNavlink(destination, mode, profile, { updateView, notify: false });
+      } else {
+        result = await moveDirect(destination, profile, { updateView, notify: false });
+      }
+      applied.push(profile);
+      if (updateView) activeSteps = result?.steps || 0;
+    } catch (error) {
+      errors.push(`${profile}: ${error.message}`);
+    }
+  }
+
+  if (applied.some((profile) => profile.toLowerCase() === state.selectedProfile.toLowerCase())) {
+    void fetchMapState();
+  }
+
+  const label = destination.name ? `${destination.name} ` : '';
+  const modeLabel =
+    mode === 'navlink' ? 'navlink' : mode === 'no-teleport' ? 'walk-only navlink' : 'direct';
+  if (profiles.length === 1 && applied.length === 1) {
+    if (mode === 'navlink' || mode === 'no-teleport') {
+      setStatus(
+        `Following ${mode === 'no-teleport' ? 'walk-only ' : ''}navlink route to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) · ${activeSteps} step${activeSteps === 1 ? '' : 's'}`,
+        true
+      );
+    } else {
+      setStatus(
+        `Moving directly to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) in region ${destination.region}`,
+        true
+      );
+    }
+    return;
+  }
+
+  if (applied.length) {
+    const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
+    const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
+    setStatus(
+      `Moving ${applied.length} profile${applied.length === 1 ? '' : 's'} ${modeLabel} to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) in region ${destination.region}${skippedText}${errorText}`,
+      true
+    );
+    return;
+  }
+
+  setStatus(errors.join('; ') || 'Movement failed.', true);
 }
 
 async function setTrainingArea(x, y, region, name = '') {
   if (!state.selectedProfile) return;
-  const profile = state.selectedProfile;
-  try {
-    await api(`/v1/profiles/${encodeURIComponent(profile)}/map/training-area`, {
-      method: 'POST',
-      body: JSON.stringify({ x, y, region, name })
-    });
-  } catch (error) {
-    setStatus(error.message, true);
+  const { profiles, skipped } = getMoveProfiles();
+  if (!profiles.length) {
+    setStatus('Start a worker before setting a training area.', true);
     return;
   }
-  setStatus(`Training area set to X: ${formatCoord(x)} · Y: ${formatCoord(y)} · Region ${region}`, true);
-  void fetchMapState();
+
+  const applied = [];
+  const errors = [];
+  for (const profile of profiles) {
+    try {
+      await api(`/v1/profiles/${encodeURIComponent(profile)}/map/training-area`, {
+        method: 'POST',
+        body: JSON.stringify({ x, y, region, name })
+      });
+      applied.push(profile);
+    } catch (error) {
+      errors.push(`${profile}: ${error.message}`);
+    }
+  }
+
+  if (applied.some((profile) => profile.toLowerCase() === state.selectedProfile.toLowerCase())) {
+    void fetchMapState();
+  }
+
+  const target = `X: ${formatCoord(x)} · Y: ${formatCoord(y)} · Region ${region}`;
+  if (profiles.length === 1 && applied.length === 1) {
+    setStatus(`Training area set to ${target}`, true);
+    return;
+  }
+  if (applied.length) {
+    const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
+    const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
+    setStatus(
+      `Training area set on ${applied.length} profile${applied.length === 1 ? '' : 's'} (${target})${skippedText}${errorText}`,
+      true
+    );
+    return;
+  }
+  setStatus(errors.join('; ') || 'Could not set training area.', true);
 }
 
-async function moveDirect(target) {
-  const profile = state.selectedProfile;
+async function moveDirect(
+  target,
+  profile = state.selectedProfile,
+  { updateView = profile.toLowerCase() === state.selectedProfile.toLowerCase(), notify = updateView } = {}
+) {
   const endpoint = `/v1/profiles/${encodeURIComponent(profile)}/map/move`;
-  const startPoint = player ? toMapPoint(player.x, player.y) : null;
-  const destinationPoint = toMapPoint(target.x, target.y);
   try {
     await api(endpoint, {
       method: 'POST',
@@ -1722,18 +2451,27 @@ async function moveDirect(target) {
     throw new Error(error.message || 'Direct movement was rejected.');
   }
 
-  activeRoute = {
-    type: 'direct',
-    target
-  };
-  redrawActiveRoute();
-  const label = target.name ? `${target.name} ` : '';
-  setStatus(`Moving directly to ${label}(${formatCoord(target.x)}, ${formatCoord(target.y)}) in region ${target.region}`, true);
-  void fetchMapState();
+  if (updateView) {
+    activeRoute = {
+      type: 'direct',
+      target
+    };
+    redrawActiveRoute();
+  }
+  if (notify) {
+    const label = target.name ? `${target.name} ` : '';
+    setStatus(`Moving directly to ${label}(${formatCoord(target.x)}, ${formatCoord(target.y)}) in region ${target.region}`, true);
+    void fetchMapState();
+  }
+  return { steps: 0 };
 }
 
-async function moveWithNavlink(target, mode = 'navlink') {
-  const profile = state.selectedProfile;
+async function moveWithNavlink(
+  target,
+  mode = 'navlink',
+  profile = state.selectedProfile,
+  { updateView = profile.toLowerCase() === state.selectedProfile.toLowerCase(), notify = updateView } = {}
+) {
   const prefix = `/v1/profiles/${encodeURIComponent(profile)}/map`;
   const noTeleport = mode === 'no-teleport';
   let pathResponse;
@@ -1754,19 +2492,21 @@ async function moveWithNavlink(target, mode = 'navlink') {
   const steps = Array.isArray(pathResponse?.data?.steps) ? pathResponse.data.steps : [];
   const points = [];
   const teleportSegments = [];
-  if (player) points.push(toMapPoint(player.x, player.y));
+  if (updateView && player) points.push(toMapPoint(player.x, player.y));
   let previousPoint = points[0] || null;
-  for (const step of steps) {
-    const point = toMapPoint(step.x, step.y);
-    if (step.type === 'teleport') {
-      if (previousPoint) teleportSegments.push({ from: previousPoint, to: point });
-    } else {
-      points.push(point);
+  if (updateView) {
+    for (const step of steps) {
+      const point = toMapPoint(step.x, step.y);
+      if (step.type === 'teleport') {
+        if (previousPoint) teleportSegments.push({ from: previousPoint, to: point });
+      } else {
+        points.push(point);
+      }
+      previousPoint = point;
     }
-    previousPoint = point;
   }
   const destinationPoint = toMapPoint(target.x, target.y);
-  if (!points.length || distance(points[points.length - 1], destinationPoint) > 0.5) {
+  if (updateView && (!points.length || distance(points[points.length - 1], destinationPoint) > 0.5)) {
     points.push(destinationPoint);
   }
 
@@ -1781,77 +2521,163 @@ async function moveWithNavlink(target, mode = 'navlink') {
       })
     });
   } catch (error) {
-    clearRoute();
+    if (updateView) clearRoute();
     throw new Error(error.message || 'Navlink movement was rejected.');
   }
 
-  activeRoute = {
-    type: 'navlink',
-    target,
-    points,
-    teleportSegments,
-    destination: destinationPoint
-  };
-  wasNavigationMoving = true;
-  redrawActiveRoute();
-  const label = target.name ? `${target.name} ` : '';
-  setStatus(`Following ${noTeleport ? 'walk-only ' : ''}navlink route to ${label}(${formatCoord(target.x)}, ${formatCoord(target.y)}) · ${steps.length} step${steps.length === 1 ? '' : 's'}`, true);
-  void fetchMapState();
+  if (updateView) {
+    activeRoute = {
+      type: 'navlink',
+      target,
+      points,
+      teleportSegments,
+      destination: destinationPoint
+    };
+    wasNavigationMoving = true;
+    redrawActiveRoute();
+  }
+  if (notify) {
+    const label = target.name ? `${target.name} ` : '';
+    setStatus(`Following ${noTeleport ? 'walk-only ' : ''}navlink route to ${label}(${formatCoord(target.x)}, ${formatCoord(target.y)}) · ${steps.length} step${steps.length === 1 ? '' : 's'}`, true);
+    void fetchMapState();
+  }
+  return { steps: steps.length };
 }
 
 async function executeReturnPoint(point) {
   if (!state.selectedProfile || !point?.returnPointId) return;
   clearPendingNpcAction();
-  const profile = state.selectedProfile;
-  try {
-    await api(`/v1/profiles/${encodeURIComponent(profile)}/map/return-point`, {
-      method: 'POST',
-      body: JSON.stringify({ id: point.returnPointId })
-    });
-  } catch (error) {
-    setStatus(error.message, true);
+  const { profiles, skipped } = getMoveProfiles();
+  if (!profiles.length) {
+    setStatus('Start a worker before using a return point.', true);
     return;
   }
-  clearRoute();
-  setStatus(`Teleport request sent to reverse return point: ${point.name}`, true);
-  void fetchMapState();
+
+  const applied = [];
+  const errors = [];
+  for (const profile of profiles) {
+    try {
+      await api(`/v1/profiles/${encodeURIComponent(profile)}/map/return-point`, {
+        method: 'POST',
+        body: JSON.stringify({ id: point.returnPointId })
+      });
+      applied.push(profile);
+    } catch (error) {
+      errors.push(`${profile}: ${error.message}`);
+    }
+  }
+
+  if (applied.some((profile) => profile.toLowerCase() === state.selectedProfile.toLowerCase())) {
+    clearRoute();
+    void fetchMapState();
+  }
+
+  if (profiles.length === 1 && applied.length === 1) {
+    setStatus(`Teleport request sent to reverse return point: ${point.name}`, true);
+    return;
+  }
+  if (applied.length) {
+    const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
+    const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
+    setStatus(
+      `Return point teleport sent on ${applied.length} profile${applied.length === 1 ? '' : 's'}: ${point.name}${skippedText}${errorText}`,
+      true
+    );
+    return;
+  }
+  setStatus(errors.join('; ') || 'Return point teleport failed.', true);
 }
 
 async function executeTeleport(npc, link) {
   if (!state.selectedProfile) return;
   clearPendingNpcAction();
-  const profile = state.selectedProfile;
-  try {
-    await api(`/v1/profiles/${encodeURIComponent(profile)}/map/teleport`, {
-      method: 'POST',
-      body: JSON.stringify({
-        npcUid: npc.uid,
-        targetId: link.targetId
-      })
-    });
-  } catch (error) {
-    setStatus(error.message, true);
+  const { profiles, skipped } = getMoveProfiles();
+  if (!profiles.length) {
+    setStatus('Start a worker before using a teleporter.', true);
     return;
   }
-  clearRoute();
-  setStatus(`Teleport request sent via ${npc.name} → ${link.zone || `destination ${link.targetId}`} (${link.regionName || `region ${link.region}`})`, true);
-  void fetchMapState();
+
+  const applied = [];
+  const errors = [];
+  for (const profile of profiles) {
+    try {
+      await api(`/v1/profiles/${encodeURIComponent(profile)}/map/teleport`, {
+        method: 'POST',
+        body: JSON.stringify({
+          npcUid: npc.uid,
+          targetId: link.targetId
+        })
+      });
+      applied.push(profile);
+    } catch (error) {
+      errors.push(`${profile}: ${error.message}`);
+    }
+  }
+
+  if (applied.some((profile) => profile.toLowerCase() === state.selectedProfile.toLowerCase())) {
+    clearRoute();
+    void fetchMapState();
+  }
+
+  const destination = `${link.zone || `destination ${link.targetId}`} (${link.regionName || `region ${link.region}`})`;
+  if (profiles.length === 1 && applied.length === 1) {
+    setStatus(`Teleport request sent via ${npc.name} → ${destination}`, true);
+    return;
+  }
+  if (applied.length) {
+    const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
+    const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
+    setStatus(
+      `Teleport via ${npc.name} sent on ${applied.length} profile${applied.length === 1 ? '' : 's'} → ${destination}${skippedText}${errorText}`,
+      true
+    );
+    return;
+  }
+  setStatus(errors.join('; ') || 'Teleport request failed.', true);
 }
 
 async function stopMovement() {
   if (!state.selectedProfile) return;
   clearPendingNpcAction();
-  try {
-    await api(`/v1/profiles/${encodeURIComponent(state.selectedProfile)}/map/stop`, {
-      method: 'POST',
-      body: JSON.stringify({})
-    });
-  } catch (error) {
-    setStatus(error.message, true);
+  const { profiles, skipped } = getMoveProfiles();
+  if (!profiles.length) {
+    setStatus('Start a worker before stopping movement.', true);
     return;
   }
-  clearRoute();
-  setStatus('Stopped navlink movement.', true);
+
+  const applied = [];
+  const errors = [];
+  for (const profile of profiles) {
+    try {
+      await api(`/v1/profiles/${encodeURIComponent(profile)}/map/stop`, {
+        method: 'POST',
+        body: JSON.stringify({})
+      });
+      applied.push(profile);
+    } catch (error) {
+      errors.push(`${profile}: ${error.message}`);
+    }
+  }
+
+  if (applied.some((profile) => profile.toLowerCase() === state.selectedProfile.toLowerCase())) {
+    clearRoute();
+    void fetchMapState();
+  }
+
+  if (profiles.length === 1 && applied.length === 1) {
+    setStatus('Stopped navlink movement.', true);
+    return;
+  }
+  if (applied.length) {
+    const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
+    const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
+    setStatus(
+      `Stopped movement on ${applied.length} profile${applied.length === 1 ? '' : 's'}${skippedText}${errorText}`,
+      true
+    );
+    return;
+  }
+  setStatus(errors.join('; ') || 'Stop movement failed.', true);
 }
 
 function handleMapClick(event) {
@@ -1862,6 +2688,47 @@ function handleMapClick(event) {
   const entityTarget = event.target.closest?.('.map-entity');
   if (entityTarget) return;
   clearSelection();
+}
+
+function formatRegion(regionName, region) {
+  return regionName ? `${regionName} (${region})` : `Region ${region}`;
+}
+
+function showTrackedPlayerMenu(event, kindLabel, data, summaryItems, detailLoader = null) {
+  const title = String(data?.name || kindLabel);
+  const loader = detailLoader || (() => data);
+  const items = [...summaryItems];
+  if (Number.isFinite(Number(data?.x)) && Number.isFinite(Number(data?.y))) {
+    items.push({
+      label: 'Center on player',
+      icon: 'crosshair',
+      action: () => {
+        const point = toMapPoint(data.x, data.y);
+        centerOnPoint(point.x, point.y);
+      }
+    });
+  }
+  items.push(
+    { separator: true },
+    {
+      label: 'Open info',
+      icon: 'info',
+      action: () => void openInspector(title, kindLabel, loader)
+    },
+    {
+      label: 'Copy info',
+      icon: 'copy',
+      action: () =>
+        void (async () => {
+          try {
+            await copyJsonInfo(`${title} info`, await loader());
+          } catch (error) {
+            setStatus(error.message || `Could not copy ${title} info.`, true);
+          }
+        })()
+    }
+  );
+  mapContextMenu.show(event.clientX, event.clientY, items);
 }
 
 function showMapContextMenu(event) {
@@ -1875,6 +2742,19 @@ function showMapContextMenu(event) {
     if (entity) {
       selectEntity(entity.uid, entity.category, { center: false });
       const items = [...createEntityInfoItems(entity)];
+      items.push(
+        { separator: true },
+        {
+          label: 'Open info',
+          icon: 'info',
+          action: () => void openInspector(entity.name || getEntityTypeLabel(entity), getEntityTypeLabel(entity), () => fetchEntityDetails(entity))
+        },
+        {
+          label: 'Copy info',
+          icon: 'copy',
+          action: () => void copyEntityDetails(entity)
+        }
+      );
       const npcServices = getNpcServices(entity).filter((service) => ACTIONABLE_NPC_SERVICES.has(service));
       if (npcServices.length) {
         const inRange = isNpcInRange(entity);
@@ -1945,6 +2825,56 @@ function showMapContextMenu(event) {
       mapContextMenu.show(event.clientX, event.clientY, items);
       return;
     }
+  }
+
+  const partyMarker = event.target.closest?.('.map-party-player');
+  if (partyMarker) {
+    const name = String(partyMarker.getAttribute('data-player-name') || '');
+    const member = partyMembers.find((item) => String(item.name || '').toLowerCase() === name.toLowerCase());
+    if (member) {
+      showTrackedPlayerMenu(event, 'Party member', member, [
+        createInfoItem(`Party member · ${member.name}${member.isLeader ? ' · Leader' : ''}`, 'users'),
+        createInfoItem(`Level: ${member.level} · HP: ${member.hpPercent}% · MP: ${member.mpPercent}%`, 'heart-pulse'),
+        createInfoItem(`X: ${formatCoord(member.x)} · Y: ${formatCoord(member.y)} · ${formatRegion(member.regionName, member.region)}`, 'map-pin')
+      ]);
+      return;
+    }
+  }
+
+  const localMarker = event.target.closest?.('.map-local-player');
+  if (localMarker) {
+    const name = String(localMarker.getAttribute('data-player-name') || '');
+    const local = localPlayers.find((item) => String(item.name || '').toLowerCase() === name.toLowerCase());
+    if (local) {
+      showTrackedPlayerMenu(
+        event,
+        'Local player',
+        local,
+        [
+          createInfoItem(`Local player · ${local.name}`, 'user-round'),
+          createInfoItem(`Profile: ${local.profile || '—'} · Session: ${local.sessionId || '—'}`, 'server'),
+          createInfoItem(`Level: ${local.level}${local.race ? ` · ${local.race}` : ''} · In party: ${local.inParty ? 'Yes' : 'No'}`, 'star'),
+          createInfoItem(`X: ${formatCoord(local.x)} · Y: ${formatCoord(local.y)} · Region: ${local.region}`, 'map-pin')
+        ],
+        () => fetchPlayerDetails(local.profile)
+      );
+      return;
+    }
+  }
+
+  if (event.target.closest?.('#map-player') && player) {
+    showTrackedPlayerMenu(
+      event,
+      'You',
+      player,
+      [
+        createInfoItem(`You · ${player.name || state.selectedProfile}`, 'user-round'),
+        createInfoItem(`Level: ${player.level} · HP: ${player.hp}/${player.maxHp}`, 'heart-pulse'),
+        createInfoItem(`X: ${formatCoord(player.x)} · Y: ${formatCoord(player.y)} · ${formatRegion(player.regionName, player.region)}`, 'map-pin')
+      ],
+      () => fetchPlayerDetails(state.selectedProfile)
+    );
+    return;
   }
 
   if (!player) {
@@ -2097,6 +3027,13 @@ function initViewportInteractions() {
 
 function bindControls() {
   npcPanelCloseButton?.addEventListener('click', closeNpcPanel);
+  inspectorCloseButton?.addEventListener('click', closeInspector);
+  inspectorPanel?.addEventListener('click', (event) => {
+    if (event.target === inspectorPanel) closeInspector();
+  });
+  inspectorCopyButton?.addEventListener('click', () => {
+    if (inspectorData) void copyJsonInfo(`${inspectorTitle?.textContent || 'Map'} info`, inspectorData);
+  });
   for (const button of modeButtons) {
     button.addEventListener('click', () => setMovementMode(button.dataset.mapMode));
   }
@@ -2104,13 +3041,18 @@ function bindControls() {
     renderPlayer();
     renderEntities();
     renderOverlay();
+    persistMapState();
   });
-  showGridToggle?.addEventListener('change', renderGrid);
+  showGridToggle?.addEventListener('change', () => {
+    renderGrid();
+    persistMapState();
+  });
   showNavmeshToggle?.addEventListener('change', () => {
     navmeshKey = '';
     navmeshCells = [];
     renderNavmesh();
     if (showNavmeshToggle.checked) scheduleNavmeshRefresh();
+    persistMapState();
   });
   zoomInButton?.addEventListener('click', () => {
     const rect = viewport.getBoundingClientRect();
@@ -2136,13 +3078,49 @@ function bindControls() {
     renderEntities();
     renderOverlay();
     redrawActiveRoute();
+    persistMapState();
   });
   stopMoveButton?.addEventListener('click', () => void stopMovement());
+  for (const [key, checkbox] of Object.entries(mapFilterToggles)) {
+    checkbox?.addEventListener('change', () => {
+      mapFilters[key] = checkbox.checked;
+      persistMapState();
+      renderPlayer();
+      renderEntities();
+    });
+  }
+  for (const input of monsterTypeFilterInputs) {
+    input.addEventListener('change', () => {
+      const type = input.dataset.monsterType || 'Unknown';
+      mapFilters.monsterTypes[type] = input.checked;
+      persistMapState();
+      renderPlayer();
+      renderEntities();
+    });
+  }
 }
 
 export function initMap() {
   if (!mapSection || !canvas) return;
+  if (centerPlayerCheckbox) centerPlayerCheckbox.checked = savedMapState.center !== false;
+  if (showLabelsToggle) showLabelsToggle.checked = savedMapState.labels !== false;
+  if (showGridToggle) showGridToggle.checked = savedMapState.grid !== false;
+  if (showNavmeshToggle) showNavmeshToggle.checked = Boolean(savedMapState.navmesh);
+  for (const [key, checkbox] of Object.entries(mapFilterToggles)) {
+    if (checkbox) checkbox.checked = mapFilters[key] !== false;
+  }
+  for (const input of monsterTypeFilterInputs) {
+    const type = input.dataset.monsterType || 'Unknown';
+    input.checked = mapFilters.monsterTypes[type] !== false;
+  }
   bindControls();
+  playerGroup?.addEventListener('click', (event) => {
+    if (!player) return;
+    event.stopPropagation();
+    void openInspector(player.name || state.selectedProfile || 'You', 'You', () =>
+      fetchPlayerDetails(state.selectedProfile)
+    );
+  });
   if (state.selectedProfile) void loadStaticPoints();
   initViewportInteractions();
   updateRegionChip('', DEFAULT_REGION_ID);

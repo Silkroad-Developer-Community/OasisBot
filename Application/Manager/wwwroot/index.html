@@ -961,6 +961,36 @@
                     <label class="check-row"><input id="map-show-grid" type="checkbox" checked /> Grid</label>
                     <label class="check-row"><input id="map-show-navmesh" type="checkbox" /> Navmesh</label>
                   </div>
+                  <div class="map-toolbar-group map-type-filters" aria-label="Entity filters">
+                    <label class="check-row"><input id="map-filter-monster" type="checkbox" checked /> Monsters</label>
+                    <details id="map-monster-type-filter" class="map-filter-dropdown">
+                      <summary>Types</summary>
+                      <div class="map-filter-menu">
+                        <label class="check-row"><input type="checkbox" data-monster-type="General" checked /> General</label>
+                        <label class="check-row"><input type="checkbox" data-monster-type="Champion" checked /> Champion</label>
+                        <label class="check-row"><input type="checkbox" data-monster-type="Unique" checked /> Unique</label>
+                        <label class="check-row"><input type="checkbox" data-monster-type="Giant" checked /> Giant</label>
+                        <label class="check-row"><input type="checkbox" data-monster-type="Titan" checked /> Titan</label>
+                        <label class="check-row"><input type="checkbox" data-monster-type="Elite" checked /> Elite</label>
+                        <label class="check-row"><input type="checkbox" data-monster-type="Elite (Strong)" checked /> Elite (Strong)</label>
+                        <label class="check-row"><input type="checkbox" data-monster-type="Event" checked /> Event</label>
+                        <label class="check-row"><input type="checkbox" data-monster-type="General (Party)" checked /> General (Party)</label>
+                        <label class="check-row"><input type="checkbox" data-monster-type="Champion (Party)" checked /> Champion (Party)</label>
+                        <label class="check-row"><input type="checkbox" data-monster-type="Unique (Party)" checked /> Unique (Party)</label>
+                        <label class="check-row"><input type="checkbox" data-monster-type="Giant (Party)" checked /> Giant (Party)</label>
+                        <label class="check-row"><input type="checkbox" data-monster-type="Titan (Party)" checked /> Titan (Party)</label>
+                        <label class="check-row"><input type="checkbox" data-monster-type="Elite (Party)" checked /> Elite (Party)</label>
+                        <label class="check-row"><input type="checkbox" data-monster-type="Unknown" checked /> Unknown</label>
+                      </div>
+                    </details>
+                    <label class="check-row"><input id="map-filter-npc" type="checkbox" checked /> NPCs</label>
+                    <label class="check-row"><input id="map-filter-teleporter" type="checkbox" checked /> Teleports</label>
+                    <label class="check-row"><input id="map-filter-player" type="checkbox" checked /> Players</label>
+                    <label class="check-row"><input id="map-filter-party" type="checkbox" checked /> Party</label>
+                    <label class="check-row"><input id="map-filter-local" type="checkbox" checked /> Local</label>
+                    <label class="check-row"><input id="map-filter-item" type="checkbox" checked /> Items</label>
+                    <label class="check-row"><input id="map-filter-cos" type="checkbox" checked /> COS</label>
+                  </div>
                 </div>
                 <div id="map-viewport" class="map-viewport" tabindex="0" aria-label="Region map mockup">
                   <svg id="map-canvas" class="map-canvas" viewBox="0 0 1000 700" role="img" aria-label="Interactive mock region map">
@@ -981,6 +1011,8 @@
                       <g id="map-grid"></g>
                       <g id="map-navlinks"></g>
                       <g id="map-route"></g>
+                      <g id="map-party"></g>
+                      <g id="map-local-players"></g>
                       <g id="map-player"></g>
                       <g id="map-entities"></g>
                     </g>
@@ -991,9 +1023,14 @@
                   </div>
                   <div class="map-legend" aria-label="Map legend">
                     <span><i class="map-legend-dot player"></i>You</span>
+                    <span><i class="map-legend-dot party"></i>Party</span>
+                    <span><i class="map-legend-dot local"></i>Local player</span>
+                    <span><i class="map-legend-dot other-player"></i>Player</span>
                     <span><i class="map-legend-dot npc"></i>NPC</span>
                     <span><i class="map-legend-dot teleporter"></i>Teleporter</span>
                     <span><i class="map-legend-dot monster"></i>Monster</span>
+                    <span><i class="map-legend-dot item"></i>Item</span>
+                    <span><i class="map-legend-dot cos"></i>COS</span>
                     <span><i class="map-legend-line"></i>Route</span>
                     <span><i class="map-legend-ring"></i>Training area</span>
                   </div>
@@ -1004,6 +1041,25 @@
                   <span class="muted">Left click selects · Middle drag pans · Right click menu · Wheel zooms</span>
                 </div>
               </article>
+              <div id="map-inspector-panel" class="modal-backdrop" hidden>
+                <div class="item-info-modal-card map-info-modal-card" role="dialog" aria-modal="true" aria-labelledby="map-inspector-title">
+                  <div class="item-info-modal-header">
+                    <div class="map-info-modal-heading">
+                      <h3 id="map-inspector-title">Map info</h3>
+                      <div id="map-inspector-subtitle" class="muted"></div>
+                    </div>
+                    <div class="map-inspector-header-actions">
+                      <button type="button" id="map-inspector-copy" class="icon-button" title="Copy JSON" aria-label="Copy info JSON">
+                        <i data-lucide="copy"></i>
+                      </button>
+                      <button type="button" id="map-inspector-close" class="icon-button" title="Close info" aria-label="Close info">
+                        <i data-lucide="x"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <div id="map-inspector-content" class="item-info-modal-body map-inspector-content"></div>
+                </div>
+              </div>
               <aside id="map-npc-panel" class="map-npc-panel" hidden>
                 <div class="map-npc-panel-header">
                   <div class="map-npc-panel-heading">

@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -14,6 +15,25 @@ internal sealed class MapViewResponse
     public bool SessionRunning { get; set; }
     public JsonElement? State { get; set; }
     public string Error { get; set; }
+    public MapLocalPlayerResponse[] LocalPlayers { get; set; } = Array.Empty<MapLocalPlayerResponse>();
+}
+
+internal sealed class MapLocalPlayerResponse
+{
+    public string Profile { get; set; }
+    public string SessionId { get; set; }
+    public string Name { get; set; }
+    public uint UniqueId { get; set; }
+    public int Level { get; set; }
+    public string Race { get; set; }
+    public string Portrait { get; set; }
+    public string ServerName { get; set; }
+    public float X { get; set; }
+    public float Y { get; set; }
+    public float Z { get; set; }
+    public ushort Region { get; set; }
+    public bool InParty { get; set; }
+    public JsonElement? Details { get; set; }
 }
 
 internal sealed class MapMoveRequest
@@ -98,7 +118,19 @@ internal static class MapEndpoints
                         .Services.SendAsync(session.Id, "map-state")
                         .ConfigureAwait(false);
                     if (workerResponse.Success)
+                    {
                         response.State = workerResponse.Data;
+                        var serverName = ReadStateString(response.State, "serverName");
+                        var partyMemberNames = ReadPartyMemberNames(response.State);
+                        response.LocalPlayers = await BuildLocalPlayersAsync(
+                                context,
+                                profile,
+                                session.Id,
+                                serverName,
+                                partyMemberNames
+                            )
+                            .ConfigureAwait(false);
+                    }
                     else
                         response.Error = workerResponse.Error ?? "The worker did not return map data.";
                 }
@@ -109,6 +141,45 @@ internal static class MapEndpoints
             }
 
             return ManagerApiResponses.Json(HttpStatusCode.OK, response);
+        });
+
+        router.MapGet("/v1/profiles/{profile}/map/player-details", async context =>
+        {
+            var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            var session = FindSession(context, profile);
+            if (session == null)
+                throw new InvalidOperationException("Start a worker to inspect the player.");
+
+            var workerResponse = await context
+                .Services.SendAsync(session.Id, "map-player-details")
+                .ConfigureAwait(false);
+            if (!workerResponse.Success)
+                return ManagerApiResponses.Error(
+                    HttpStatusCode.Conflict,
+                    workerResponse.Error ?? "The worker did not return player details."
+                );
+            return ManagerApiResponses.Json(HttpStatusCode.OK, workerResponse.Data);
+        });
+
+        router.MapGet("/v1/profiles/{profile}/map/entity/{uid}", async context =>
+        {
+            var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            if (!uint.TryParse(context.RouteValue("uid"), out var uid) || uid == 0)
+                return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "A valid entity UID is required.");
+
+            var session = FindSession(context, profile);
+            if (session == null)
+                throw new InvalidOperationException("Start a worker to inspect entities.");
+
+            var workerResponse = await context
+                .Services.SendAsync(session.Id, $"map-entity-details {uid}")
+                .ConfigureAwait(false);
+            if (!workerResponse.Success)
+                return ManagerApiResponses.Error(
+                    HttpStatusCode.Conflict,
+                    workerResponse.Error ?? "The worker did not return entity details."
+                );
+            return ManagerApiResponses.Json(HttpStatusCode.OK, workerResponse.Data);
         });
 
         router.MapPost("/v1/profiles/{profile}/map/move", async context =>
@@ -396,6 +467,159 @@ internal static class MapEndpoints
             var workerResponse = await context.Services.SendAsync(session.Id, command).ConfigureAwait(false);
             return ManagerApiResponses.Worker(workerResponse);
         });
+    }
+
+    private static async Task<MapLocalPlayerResponse[]> BuildLocalPlayersAsync(
+        ManagerRouteContext<SessionManager> context,
+        string currentProfile,
+        string currentSessionId,
+        string currentServer,
+        HashSet<string> partyMemberNames
+    )
+    {
+        string currentClient;
+        try
+        {
+            currentClient = ManagerProfileStore.GetProfileClientName(currentProfile);
+        }
+        catch (Exception exception)
+        {
+            ManagerLog.Error($"Could not resolve client for profile '{currentProfile}': {exception.Message}");
+            return Array.Empty<MapLocalPlayerResponse>();
+        }
+
+        var sessions = new List<SessionResponse>();
+        foreach (var session in context.Services.List())
+        {
+            if (
+                !session.Running
+                || session.Profile.Equals(currentProfile, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(session.Id, currentSessionId, StringComparison.Ordinal)
+            )
+                continue;
+
+            try
+            {
+                if (
+                    ManagerProfileStore
+                        .GetProfileClientName(session.Profile)
+                        .Equals(currentClient, StringComparison.OrdinalIgnoreCase)
+                )
+                    sessions.Add(session);
+            }
+            catch (Exception exception)
+            {
+                ManagerLog.Error($"Could not resolve client for session '{session.Id}': {exception.Message}");
+            }
+        }
+
+        var results = await Task.WhenAll(
+                sessions.Select(async session =>
+                {
+                    try
+                    {
+                        var workerResponse = await context
+                            .Services.SendAsync(session.Id, "session-state")
+                            .ConfigureAwait(false);
+                        if (!workerResponse.Success || !workerResponse.Data.HasValue)
+                            return null;
+
+                        var state = workerResponse.Data.Value.Deserialize<WorkerRuntimeState>(
+                            ManagerProtocol.JsonOptions
+                        );
+                        if (
+                            state == null
+                            || !state.PlayerConnected
+                            || string.IsNullOrWhiteSpace(state.Character)
+                            || state.Region == 0
+                            || !ServersMatch(currentServer, state.ServerName)
+                        )
+                            return null;
+
+                        return new MapLocalPlayerResponse
+                        {
+                            Profile = session.Profile,
+                            SessionId = session.Id,
+                            Name = state.Character,
+                            UniqueId = state.CharacterUniqueId,
+                            Level = state.CharacterLevel,
+                            Race = state.CharacterRace ?? string.Empty,
+                            Portrait = state.CharacterPortrait,
+                            ServerName = state.ServerName ?? string.Empty,
+                            X = state.X,
+                            Y = state.Y,
+                            Z = state.Z,
+                            Region = state.Region,
+                            InParty = partyMemberNames.Contains(state.Character),
+                            Details = state.PlayerDetails,
+                        };
+                    }
+                    catch (Exception exception)
+                    {
+                        ManagerLog.Error(
+                            $"Could not read local player state for session '{session.Id}': {exception.Message}"
+                        );
+                        return null;
+                    }
+                })
+            )
+            .ConfigureAwait(false);
+
+        return results
+            .Where(player => player != null)
+            .GroupBy(player => player.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(group => group.First())
+            .OrderBy(player => player.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private static bool ServersMatch(string first, string second)
+    {
+        var left = (first ?? string.Empty).Trim();
+        var right = (second ?? string.Empty).Trim();
+        if (left.Length == 0 && right.Length == 0)
+            return true;
+        if (left.Length == 0 || right.Length == 0)
+            return false;
+        return left.Equals(right, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ReadStateString(JsonElement? state, string propertyName)
+    {
+        if (
+            !state.HasValue
+            || state.Value.ValueKind != JsonValueKind.Object
+            || !state.Value.TryGetProperty(propertyName, out var value)
+            || value.ValueKind != JsonValueKind.String
+        )
+            return string.Empty;
+        return value.GetString() ?? string.Empty;
+    }
+
+    private static HashSet<string> ReadPartyMemberNames(JsonElement? state)
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (
+            !state.HasValue
+            || state.Value.ValueKind != JsonValueKind.Object
+            || !state.Value.TryGetProperty("partyMembers", out var members)
+            || members.ValueKind != JsonValueKind.Array
+        )
+            return names;
+
+        foreach (var member in members.EnumerateArray())
+        {
+            if (member.ValueKind != JsonValueKind.Object)
+                continue;
+            if (member.TryGetProperty("name", out var name) && name.ValueKind == JsonValueKind.String)
+            {
+                var value = name.GetString();
+                if (!string.IsNullOrWhiteSpace(value))
+                    names.Add(value);
+            }
+        }
+
+        return names;
     }
 
     private static string ReadQueryString(string query, string name)

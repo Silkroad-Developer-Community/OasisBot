@@ -20,6 +20,16 @@ public sealed class SpawnedMonster : SpawnedNpc
     public MonsterRarity Rarity { get; set; }
 
     /// <summary>
+    ///     Gets or sets the high-nibble marker byte sent with the rarity byte.
+    /// </summary>
+    public byte Marker { get; set; }
+
+    /// <summary>
+    ///     Gets or sets the thief/hunter disguise avatar index sent in the spawn packet.
+    /// </summary>
+    public byte AvatarIndex { get; set; }
+
+    /// <summary>
     ///     Gets the maximum health.
     /// </summary>
     /// <value>
@@ -69,7 +79,9 @@ public sealed class SpawnedMonster : SpawnedNpc
 
         base.Deserialize(packet);
 
-        Rarity = (MonsterRarity)packet.ReadByte();
+        var rarityByte = packet.ReadByte();
+        Rarity = (MonsterRarity)(rarityByte & 0x0F);
+        Marker = (byte)(rarityByte >> 4);
 
         if (Record.IsEventMob)
             Rarity = MonsterRarity.Event;
@@ -78,6 +90,6 @@ public sealed class SpawnedMonster : SpawnedNpc
             packet.ReadUInt();
 
         if (Record.TypeID4 == 2 || Record.TypeID4 == 3) //NPC_MOB_TIEF, NPC_MOB_HUNTER
-            packet.ReadByte(); //Appeareance
+            AvatarIndex = packet.ReadByte(); //Appeareance
     }
 }

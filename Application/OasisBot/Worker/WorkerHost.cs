@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -11,6 +11,7 @@ using RSBot.Core;
 using RSBot.Core.Components;
 using RSBot.Core.Components.Command;
 using RSBot.Core.Event;
+using RSBot.Core.Objects;
 using RSBot.Core.Objects.Skill;
 using RSBot.Core.Plugins;
 
@@ -407,6 +408,7 @@ internal static class WorkerHost
 
             case "session-state":
                 var currentPlayer = Game.Player;
+                var currentPosition = currentPlayer?.Position;
                 return new WorkerResponse
                 {
                     Id = request.Id,
@@ -425,6 +427,11 @@ internal static class WorkerHost
                         CharacterRace = CharacterAppearance.GetRace(currentPlayer?.Id ?? 0),
                         CharacterUniqueId = currentPlayer?.UniqueId ?? 0,
                         CharacterPortrait = CharacterAppearance.GetPortraitFile(currentPlayer?.Id ?? 0),
+                        ServerName = Game.JoinedServer ?? string.Empty,
+                        X = currentPosition?.X ?? 0,
+                        Y = currentPosition?.Y ?? 0,
+                        Z = currentPosition?.ZOffset ?? 0,
+                        Region = currentPosition?.Region.Id ?? 0,
                     },
                 };
 

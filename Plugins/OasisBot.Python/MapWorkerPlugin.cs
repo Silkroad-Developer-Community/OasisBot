@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -12,6 +12,7 @@ using RSBot.Core.Components;
 using RSBot.Core.Extensions;
 using RSBot.Core.Network;
 using RSBot.Core.Objects;
+using RSBot.Core.Objects.Party;
 using RSBot.Core.Objects.Spawn;
 using RSBot.Core.Plugins;
 using RSBot.NavMeshApi;
@@ -36,6 +37,8 @@ namespace OasisBot.Python
         {
             var text = (command ?? string.Empty).Trim();
             return text.Equals("map-state", StringComparison.OrdinalIgnoreCase)
+                || text.Equals("map-player-details", StringComparison.OrdinalIgnoreCase)
+                || text.StartsWith("map-entity-details ", StringComparison.OrdinalIgnoreCase)
                 || text.StartsWith("map-move ", StringComparison.OrdinalIgnoreCase)
                 || text.StartsWith("map-path ", StringComparison.OrdinalIgnoreCase)
                 || text.StartsWith("map-teleport ", StringComparison.OrdinalIgnoreCase)
@@ -57,6 +60,12 @@ namespace OasisBot.Python
             var text = (command ?? string.Empty).Trim();
             if (text.Equals("map-state", StringComparison.OrdinalIgnoreCase))
                 return HandleState();
+
+            if (text.Equals("map-player-details", StringComparison.OrdinalIgnoreCase))
+                return HandlePlayerDetails();
+
+            if (text.StartsWith("map-entity-details ", StringComparison.OrdinalIgnoreCase))
+                return HandleEntityDetails(text);
 
             if (text.Equals("map-stop", StringComparison.OrdinalIgnoreCase))
             {
@@ -130,11 +139,73 @@ namespace OasisBot.Python
                             Hp = monster.Health,
                             MaxHp = monster.MaxHealth,
                             Rarity = monster.Rarity.GetName(),
+                            Marker = monster.Marker,
+                            AvatarIndex = monster.AvatarIndex,
                             IsUnique = monster.Rarity == MonsterRarity.Unique
                                 || monster.Rarity == MonsterRarity.Unique2
                                 || monster.Rarity == MonsterRarity.UniqueParty
                                 || monster.Rarity == MonsterRarity.Unique2Party,
                             Distance = distance,
+                            TargetId = monster.TargetId,
+                            AttackingPlayer = monster.AttackingPlayer,
+                            LifeState = monster.State.LifeState.ToString(),
+                            MotionState = monster.State.MotionState.ToString(),
+                            BodyState = monster.State.BodyState.ToString(),
+                            BattleState = monster.State.BattleState.ToString(),
+                            BadEffect = monster.BadEffect.ToString(),
+                            ActualSpeed = monster.ActualSpeed,
+                            Moving = monster.Movement.Moving,
+                            HasDestination = monster.Movement.HasDestination,
+                            Race = monster.Race.ToString(),
+                            Gender = monster.Gender.ToString(),
+                            GuildName = monster.GuildName ?? string.Empty,
+                        }
+                    );
+                }
+            }
+
+            if (SpawnManager.TryGetEntities<SpawnedPlayer>(out var players))
+            {
+                foreach (var spawnedPlayer in players)
+                {
+                    if (spawnedPlayer?.Record == null)
+                        continue;
+                    var distance = spawnedPlayer.DistanceToPlayer;
+                    if (distance > MaxEntityDistance)
+                        continue;
+                    entities.Add(
+                        new
+                        {
+                            Uid = spawnedPlayer.UniqueId,
+                            Category = "player",
+                            Name = spawnedPlayer.Name ?? spawnedPlayer.Record.GetRealName(),
+                            Servername = spawnedPlayer.Record.CodeName,
+                            Model = spawnedPlayer.Id,
+                            X = spawnedPlayer.Position.X,
+                            Y = spawnedPlayer.Position.Y,
+                            Z = spawnedPlayer.Position.ZOffset,
+                            Region = spawnedPlayer.Position.Region.Id,
+                            SectorX = spawnedPlayer.Position.Region.X,
+                            SectorY = spawnedPlayer.Position.Region.Y,
+                            Level = spawnedPlayer.Record.Level,
+                            Hp = spawnedPlayer.Health,
+                            MaxHp = spawnedPlayer.Record.MaxHealth,
+                            Rarity = string.Empty,
+                            IsUnique = false,
+                            Distance = distance,
+                            Role = "Player",
+                            Race = spawnedPlayer.Race.ToString(),
+                            Gender = spawnedPlayer.Gender.ToString(),
+                            GuildName = spawnedPlayer.Guild?.Name ?? spawnedPlayer.GuildName ?? string.Empty,
+                            TargetId = spawnedPlayer.TargetId,
+                            LifeState = spawnedPlayer.State.LifeState.ToString(),
+                            MotionState = spawnedPlayer.State.MotionState.ToString(),
+                            BodyState = spawnedPlayer.State.BodyState.ToString(),
+                            BattleState = spawnedPlayer.State.BattleState.ToString(),
+                            BadEffect = spawnedPlayer.BadEffect.ToString(),
+                            ActualSpeed = spawnedPlayer.ActualSpeed,
+                            Moving = spawnedPlayer.Movement.Moving,
+                            HasDestination = spawnedPlayer.Movement.HasDestination,
                         }
                     );
                 }
@@ -210,6 +281,92 @@ namespace OasisBot.Python
                             Distance = distance,
                             Role = "Portal",
                             Links = links,
+                            OwnerName = portal.OwnerName ?? string.Empty,
+                            OwnerUniqueId = portal.OwnerUniqueId,
+                        }
+                    );
+                }
+            }
+
+            if (SpawnManager.TryGetEntities<SpawnedItem>(out var items))
+            {
+                foreach (var item in items)
+                {
+                    if (item?.Record == null)
+                        continue;
+                    var distance = item.Position.DistanceTo(player.Position);
+                    if (distance > MaxEntityDistance)
+                        continue;
+                    entities.Add(
+                        new
+                        {
+                            Uid = item.UniqueId,
+                            Category = "item",
+                            Name = item.Record.GetRealName(),
+                            Servername = item.Record.CodeName,
+                            Model = item.Id,
+                            X = item.Position.X,
+                            Y = item.Position.Y,
+                            Z = item.Position.ZOffset,
+                            Region = item.Position.Region.Id,
+                            SectorX = item.Position.Region.X,
+                            SectorY = item.Position.Region.Y,
+                            Level = 0,
+                            Hp = 0,
+                            MaxHp = 0,
+                            Rarity = item.Rarity.ToString(),
+                            IsUnique = false,
+                            Distance = distance,
+                            Role = "Item",
+                            Amount = item.Amount,
+                            OptLevel = item.OptLevel,
+                            OwnerName = item.OwnerName ?? string.Empty,
+                            OwnerJid = item.OwnerJID,
+                            HasOwner = item.HasOwner,
+                        }
+                    );
+                }
+            }
+
+            if (SpawnManager.TryGetEntities<SpawnedCos>(out var cosEntities))
+            {
+                foreach (var cos in cosEntities)
+                {
+                    if (cos?.Record == null)
+                        continue;
+                    var distance = cos.DistanceToPlayer;
+                    if (distance > MaxEntityDistance)
+                        continue;
+                    entities.Add(
+                        new
+                        {
+                            Uid = cos.UniqueId,
+                            Category = "cos",
+                            Name = cos.Name ?? cos.Record.GetRealName(),
+                            Servername = cos.Record.CodeName,
+                            Model = cos.Id,
+                            X = cos.Position.X,
+                            Y = cos.Position.Y,
+                            Z = cos.Position.ZOffset,
+                            Region = cos.Position.Region.Id,
+                            SectorX = cos.Position.Region.X,
+                            SectorY = cos.Position.Region.Y,
+                            Level = cos.Record.Level,
+                            Hp = cos.Health,
+                            MaxHp = cos.Record.MaxHealth,
+                            Rarity = string.Empty,
+                            IsUnique = false,
+                            Distance = distance,
+                            Role = "COS",
+                            OwnerName = cos.OwnerName ?? string.Empty,
+                            OwnerUniqueId = cos.OwnerUniqueId,
+                            GuildName = cos.GuildName ?? string.Empty,
+                            TargetId = cos.TargetId,
+                            BadEffect = cos.BadEffect.ToString(),
+                            LifeState = cos.State.LifeState.ToString(),
+                            MotionState = cos.State.MotionState.ToString(),
+                            BattleState = cos.State.BattleState.ToString(),
+                            Moving = cos.Movement.Moving,
                         }
                     );
                 }
@@ -264,18 +421,77 @@ namespace OasisBot.Python
                 };
             }
 
+            var scriptRunning = ScriptManager.Running;
             var scriptRoute = new List<object>();
-            if (ScriptManager.Running && ScriptManager.Commands != null)
+            if (scriptRunning && ScriptManager.Commands != null)
             {
-                foreach (var scriptPosition in ScriptManager.GetWalkScript())
+                var walkScript = ScriptManager.GetWalkScript();
+                if (walkScript != null && walkScript.Count > 0)
                 {
-                    scriptRoute.Add(
+                    foreach (var scriptPosition in walkScript)
+                    {
+                        scriptRoute.Add(
+                            new
+                            {
+                                X = scriptPosition.X,
+                                Y = scriptPosition.Y,
+                                Z = scriptPosition.ZOffset,
+                                Region = scriptPosition.Region.Id,
+                            }
+                        );
+                    }
+                }
+            }
+
+            var partyMembers = new List<object>();
+            var party = Game.Party;
+            if (party != null && party.IsInParty && party.Members != null)
+            {
+                List<PartyMember> memberList;
+                lock (party.Members)
+                    memberList = party.Members.ToList();
+
+                foreach (var member in memberList)
+                {
+                    if (member == null)
+                        continue;
+
+                    var spawnedMember = member.Player;
+                    var memberPosition =
+                        member.Position.Region.Id != 0
+                            ? member.Position
+                            : spawnedMember?.Position ?? default;
+                    if (memberPosition.Region.Id == 0)
+                        continue;
+
+                    var hpPercent = ((member.HealthMana >> 4) & 0x0F) * 10;
+                    var mpPercent = (member.HealthMana & 0x0F) * 10;
+                    var isSelf =
+                        !string.IsNullOrWhiteSpace(player.Name)
+                        && string.Equals(member.Name, player.Name, StringComparison.OrdinalIgnoreCase);
+
+                    partyMembers.Add(
                         new
                         {
-                            X = scriptPosition.X,
-                            Y = scriptPosition.Y,
-                            Z = scriptPosition.ZOffset,
-                            Region = scriptPosition.Region.Id,
+                            member.MemberId,
+                            UniqueId = spawnedMember?.UniqueId ?? 0,
+                            Name = member.Name ?? spawnedMember?.Name ?? string.Empty,
+                            member.Level,
+                            Guild = member.Guild ?? string.Empty,
+                            MasteryId1 = member.MasteryId1,
+                            MasteryId2 = member.MasteryId2,
+                            Mastery1Name = GetMasteryName(member.MasteryId1),
+                            Mastery2Name = GetMasteryName(member.MasteryId2),
+                            X = memberPosition.X,
+                            Y = memberPosition.Y,
+                            Z = memberPosition.ZOffset,
+                            Region = memberPosition.Region.Id,
+                            RegionName = GetRegionName(memberPosition.Region.Id),
+                            IsLeader = party.Leader != null && party.Leader.MemberId == member.MemberId,
+                            IsSelf = isSelf,
+                            HpPercent = hpPercent,
+                            MpPercent = mpPercent,
+                            Spawned = spawnedMember != null,
                         }
                     );
                 }
@@ -304,17 +520,408 @@ namespace OasisBot.Python
                         InAction = player.InAction,
                         Moving = player.Movement.Moving,
                         Destination = destination,
+                        TargetId = Game.SelectedEntity?.UniqueId ?? 0,
                     },
                     Entities = entities,
+                    PartyMembers = partyMembers,
+                    ServerName = Game.JoinedServer ?? string.Empty,
                     NavigationMoving = NavigationMover.IsMoving,
                     IsDungeon = position.Region.IsDungeon,
                     DungeonName = dungeonName,
                     FloorName = floorName,
                     TrainingArea = trainingArea,
                     ScriptRoute = scriptRoute,
-                    ScriptRunning = ScriptManager.Running,
+                    ScriptRunning = scriptRunning,
                 },
             };
+        }
+
+        private static WorkerCommandResult HandlePlayerDetails()
+        {
+            if (!Game.Ready || Game.Player == null)
+                return Failure("The session is not connected to a character.");
+
+            return new WorkerCommandResult
+            {
+                Success = true,
+                Data = PlayerSnapshotBuilder.Build(Game.Player),
+            };
+        }
+
+        private static WorkerCommandResult HandleEntityDetails(string command)
+        {
+            if (!Game.Ready || Game.Player == null)
+                return Failure("The session is not connected to a character.");
+
+            var parts = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2 || !uint.TryParse(parts[1], out var uid))
+                return Failure("A valid entity UID is required.");
+
+            if (!SpawnManager.TryGetEntityIncludingMe(uid, out var entity) || entity == null)
+                return Failure("The entity was not found nearby.");
+
+            return new WorkerCommandResult
+            {
+                Success = true,
+                Data = BuildEntityDetails(entity),
+            };
+        }
+
+        private static object BuildEntityDetails(SpawnedEntity entity)
+        {
+            object playerInfo = null;
+            if (entity is SpawnedPlayer player)
+                playerInfo = BuildPlayerInfo(player);
+
+            object talkInfo = null;
+            if (entity is SpawnedNpc npc)
+                talkInfo = BuildTalkInfo(npc.Talk);
+
+            object bionicInfo = null;
+            if (entity is SpawnedBionic bionic)
+                bionicInfo = BuildBionicInfo(bionic);
+
+            object monsterInfo = null;
+            if (entity is SpawnedMonster monster)
+            {
+                monsterInfo = new
+                {
+                    Rarity = monster.Rarity.ToString(),
+                    RarityName = monster.Rarity.GetName(),
+                    monster.Marker,
+                    monster.AvatarIndex,
+                    monster.MaxHealth,
+                    IsUnique = monster.Rarity == MonsterRarity.Unique
+                        || monster.Rarity == MonsterRarity.Unique2
+                        || monster.Rarity == MonsterRarity.UniqueParty
+                        || monster.Rarity == MonsterRarity.Unique2Party,
+                };
+            }
+
+            object links = null;
+            if (entity is SpawnedBionic bionicEntity)
+                links = GetTeleportLinks(bionicEntity);
+
+            object itemInfo = null;
+            if (entity is SpawnedItem item)
+            {
+                itemInfo = new
+                {
+                    item.Amount,
+                    item.OptLevel,
+                    item.OwnerName,
+                    item.OwnerJID,
+                    item.HasOwner,
+                    Rarity = item.Rarity.ToString(),
+                };
+            }
+
+            object cosInfo = null;
+            if (entity is SpawnedCos cos)
+            {
+                cosInfo = new
+                {
+                    cos.Name,
+                    cos.OwnerName,
+                    cos.OwnerUniqueId,
+                    cos.GuildName,
+                };
+            }
+
+            var codeName =
+                entity is SpawnedItem itemEntity
+                    ? itemEntity.Record?.CodeName ?? string.Empty
+                    : entity.Record?.CodeName ?? string.Empty;
+
+            return new
+            {
+                entity.UniqueId,
+                Category = GetEntityCategory(entity),
+                Name = GetEntityName(entity),
+                entity.Id,
+                Servername = codeName,
+                X = entity.Position.X,
+                Y = entity.Position.Y,
+                Z = entity.Position.ZOffset,
+                Region = entity.Position.Region.Id,
+                SectorX = entity.Position.Region.X,
+                SectorY = entity.Position.Region.Y,
+                RegionName = GetRegionName(entity.Position.Region.Id),
+                Distance = entity.Position.DistanceTo(Game.Player.Position),
+                RecordInfo = BuildRecordInfo(entity),
+                BionicInfo = bionicInfo,
+                TalkInfo = talkInfo,
+                PlayerInfo = playerInfo,
+                MonsterInfo = monsterInfo,
+                Links = links,
+                ItemInfo = itemInfo,
+                CosInfo = cosInfo,
+            };
+        }
+
+        private static string GetEntityCategory(SpawnedEntity entity)
+        {
+            return entity switch
+            {
+                SpawnedPlayer => "player",
+                SpawnedMonster => "monster",
+                SpawnedPortal => "teleporter",
+                SpawnedItem => "item",
+                SpawnedCos => "cos",
+                SpawnedNpc npc when GetTeleportLinks(npc).Count > 0 => "teleporter",
+                SpawnedNpc => "npc",
+                _ => "entity",
+            };
+        }
+
+        private static string GetEntityName(SpawnedEntity entity)
+        {
+            return entity switch
+            {
+                SpawnedPlayer player => player.Name ?? player.Record?.GetRealName() ?? string.Empty,
+                SpawnedCos cos => cos.Name ?? cos.Record?.GetRealName() ?? string.Empty,
+                SpawnedItem item => item.Record?.GetRealName() ?? entity.UniqueId.ToString(),
+                _ => entity.Record?.GetRealName() ?? entity.UniqueId.ToString(),
+            };
+        }
+
+        private static object BuildTalkInfo(NpcTalk talk)
+        {
+            if (talk == null)
+                return null;
+
+            return new
+            {
+                talk.Flag,
+                CustomName = talk.CustomName ?? string.Empty,
+                Options = talk.Options?.Select(value => (int)value).ToArray() ?? Array.Empty<int>(),
+                OptionsRaw = talk.Options ?? Array.Empty<byte>(),
+                talk.OptionFlags,
+                talk.CustomType,
+                talk.CustomId,
+            };
+        }
+
+        private static object BuildBionicInfo(SpawnedBionic entity)
+        {
+            if (entity == null)
+                return null;
+
+            var buffs = new List<object>();
+            foreach (var buff in entity.State.ActiveBuffs)
+            {
+                buffs.Add(
+                    new
+                    {
+                        buff.Id,
+                        buff.Token,
+                        Name = buff.Record?.GetRealName() ?? buff.Id.ToString(),
+                    }
+                );
+            }
+
+            var attackers = new List<object>();
+            try
+            {
+                var list = entity.GetAttackers();
+                if (list != null)
+                {
+                    foreach (var attacker in list.Take(20))
+                    {
+                        if (attacker == null)
+                            continue;
+                        attackers.Add(
+                            new
+                            {
+                                attacker.UniqueId,
+                                Name = attacker.Record?.GetRealName() ?? string.Empty,
+                            }
+                        );
+                    }
+                }
+            }
+            catch
+            {
+                // Attackers are best effort while entities despawn.
+            }
+
+            object destination = null;
+            if (entity.Movement.HasDestination)
+            {
+                var position = entity.Movement.Destination;
+                destination = new
+                {
+                    X = position.X,
+                    Y = position.Y,
+                    Z = position.ZOffset,
+                    Region = position.Region.Id,
+                };
+            }
+
+            var sourcePosition = entity.Movement.Source;
+            return new
+            {
+                TargetId = entity.TargetId,
+                BadEffect = entity.BadEffect.ToString(),
+                LifeState = entity.State.LifeState.ToString(),
+                MotionState = entity.State.MotionState.ToString(),
+                BodyState = entity.State.BodyState.ToString(),
+                BattleState = entity.State.BattleState.ToString(),
+                PvpState = entity.State.PvpState.ToString(),
+                ScrollState = entity.State.ScrollState.ToString(),
+                WalkSpeed = entity.State.WalkSpeed,
+                RunSpeed = entity.State.RunSpeed,
+                BerzerkSpeed = entity.State.BerzerkSpeed,
+                ActualSpeed = entity.ActualSpeed,
+                Moving = entity.Movement.Moving,
+                HasDestination = entity.Movement.HasDestination,
+                Destination = destination,
+                HasSource = entity.Movement.HasSource,
+                Source = new
+                {
+                    X = sourcePosition.X,
+                    Y = sourcePosition.Y,
+                    Z = sourcePosition.ZOffset,
+                    Region = sourcePosition.Region.Id,
+                },
+                HasAngle = entity.Movement.HasAngle,
+                Angle = entity.Movement.Angle,
+                MovementType = entity.Movement.Type.ToString(),
+                IsBehindObstacle = entity.IsBehindObstacle,
+                IsInDungeon = entity.IsInDungeon,
+                Attackers = attackers,
+                Buffs = buffs,
+            };
+        }
+
+        private static object BuildRecordInfo(SpawnedEntity entity)
+        {
+            var record = entity.Record;
+            if (record == null)
+                return null;
+
+            return new
+            {
+                record.CodeName,
+                Name = record.GetRealName(),
+                record.TypeID1,
+                record.TypeID2,
+                record.TypeID3,
+                record.TypeID4,
+                record.Level,
+                record.MaxHealth,
+                record.MaxMP,
+                Race = entity.Race.ToString(),
+                Gender = entity.Gender.ToString(),
+                record.IsEventMob,
+                record.IsPandora,
+                record.IsDimensionPillar,
+                record.IsSummonFlower,
+            };
+        }
+
+        private static object BuildPlayerInfo(SpawnedPlayer player)
+        {
+            if (player == null)
+                return null;
+
+            var equipment = new List<object>();
+            if (player.Inventory != null)
+            {
+                foreach (var entry in player.Inventory)
+                {
+                    equipment.Add(
+                        new
+                        {
+                            entry.Key.CodeName,
+                            Name = entry.Key.GetRealName(),
+                            Plus = (byte)entry.Value,
+                        }
+                    );
+                }
+            }
+
+            var avatars = new List<object>();
+            if (player.Avatars != null)
+            {
+                foreach (var entry in player.Avatars)
+                {
+                    avatars.Add(
+                        new
+                        {
+                            entry.Key.CodeName,
+                            Name = entry.Key.GetRealName(),
+                            Plus = (byte)entry.Value,
+                        }
+                    );
+                }
+            }
+
+            object guild = null;
+            if (player.Guild != null)
+            {
+                guild = new
+                {
+                    player.Guild.Name,
+                    player.Guild.Id,
+                    player.Guild.LastCrestRev,
+                    player.Guild.IsFriendly,
+                    Nickname = player.Guild.Member?.Nickname ?? string.Empty,
+                    FortSiegeAuthority = player.Guild.Member?.FortSiegeAuthority.ToString() ?? string.Empty,
+                    UnionId = player.Guild.Union?.Id ?? 0,
+                    UnionLastCrestRev = player.Guild.Union?.LastCrestRev ?? 0,
+                };
+            }
+
+            object stall = null;
+            if (player.Stall != null)
+            {
+                stall = new
+                {
+                    player.Stall.Name,
+                    player.Stall.DecorationId,
+                    Decoration = player.Stall.Decoration?.GetRealName() ?? string.Empty,
+                };
+            }
+
+            return new
+            {
+                Job = player.Job.ToString(),
+                player.JobLevel,
+                PvpState = player.PvpState.ToString(),
+                PvpCape = player.PvpCape.ToString(),
+                player.PKFlag,
+                player.HwanLevel,
+                player.Scale,
+                AutoInvestExp = player.AutoInverstExp.ToString(),
+                player.InCombat,
+                player.OnTransport,
+                player.TransportUniqueId,
+                ScrollMode = player.ScrollMode.ToString(),
+                InteractMode = player.InteractMode.ToString(),
+                player.WearsJobSuite,
+                player.InventorySize,
+                player.AvatarInventorySize,
+                Guild = guild,
+                Stall = stall,
+                Equipment = equipment,
+                Avatars = avatars,
+            };
+        }
+
+        private static string GetMasteryName(uint masteryId)
+        {
+            if (masteryId == 0)
+                return string.Empty;
+
+            try
+            {
+                return Game.ReferenceManager?.GetRefSkillMastery(masteryId)?.Name ?? masteryId.ToString();
+            }
+            catch
+            {
+                return masteryId.ToString();
+            }
         }
 
         private static List<object> GetTeleportLinks(SpawnedBionic entity)

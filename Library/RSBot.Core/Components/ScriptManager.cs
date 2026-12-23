@@ -241,7 +241,11 @@ public class ScriptManager
     /// <returns></returns>
     public static List<Position> GetWalkScript()
     {
-        var walkCommands = Commands.Where(c => c.Trim().StartsWith("move"));
+        var commands = Commands;
+        if (commands == null)
+            return new List<Position>();
+
+        var walkCommands = commands.Where(c => c.Trim().StartsWith("move"));
 
         return walkCommands
             .Select(command => command.Split(ArgumentSeparator).Skip(1).ToArray())
