@@ -139,7 +139,10 @@ internal static class WorkerHost
             )
                 return Failure(request, "Valid item slot and reverse scroll mode are required.");
             var teleportId = 0;
-            if (parts.Length > 2 && !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out teleportId))
+            if (
+                parts.Length > 2
+                && !int.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out teleportId)
+            )
                 return Failure(request, "Invalid specified point ID.");
             return WorkerInventory.TryUseReverseScroll(reverseSlot, reverseMode, teleportId, out var reverseScrollError)
                 ? Success(request)

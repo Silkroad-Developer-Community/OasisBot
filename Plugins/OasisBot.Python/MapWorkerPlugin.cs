@@ -458,9 +458,7 @@ namespace OasisBot.Python
 
                     var spawnedMember = member.Player;
                     var memberPosition =
-                        member.Position.Region.Id != 0
-                            ? member.Position
-                            : spawnedMember?.Position ?? default;
+                        member.Position.Region.Id != 0 ? member.Position : spawnedMember?.Position ?? default;
                     if (memberPosition.Region.Id == 0)
                         continue;
 
@@ -541,11 +539,7 @@ namespace OasisBot.Python
             if (!Game.Ready || Game.Player == null)
                 return Failure("The session is not connected to a character.");
 
-            return new WorkerCommandResult
-            {
-                Success = true,
-                Data = PlayerSnapshotBuilder.Build(Game.Player),
-            };
+            return new WorkerCommandResult { Success = true, Data = PlayerSnapshotBuilder.Build(Game.Player) };
         }
 
         private static WorkerCommandResult HandleEntityDetails(string command)
@@ -560,11 +554,7 @@ namespace OasisBot.Python
             if (!SpawnManager.TryGetEntityIncludingMe(uid, out var entity) || entity == null)
                 return Failure("The entity was not found nearby.");
 
-            return new WorkerCommandResult
-            {
-                Success = true,
-                Data = BuildEntityDetails(entity),
-            };
+            return new WorkerCommandResult { Success = true, Data = BuildEntityDetails(entity) };
         }
 
         private static object BuildEntityDetails(SpawnedEntity entity)
@@ -629,10 +619,9 @@ namespace OasisBot.Python
                 };
             }
 
-            var codeName =
-                entity is SpawnedItem itemEntity
-                    ? itemEntity.Record?.CodeName ?? string.Empty
-                    : entity.Record?.CodeName ?? string.Empty;
+            var codeName = entity is SpawnedItem itemEntity
+                ? itemEntity.Record?.CodeName ?? string.Empty
+                : entity.Record?.CodeName ?? string.Empty;
 
             return new
             {
@@ -731,13 +720,7 @@ namespace OasisBot.Python
                     {
                         if (attacker == null)
                             continue;
-                        attackers.Add(
-                            new
-                            {
-                                attacker.UniqueId,
-                                Name = attacker.Record?.GetRealName() ?? string.Empty,
-                            }
-                        );
+                        attackers.Add(new { attacker.UniqueId, Name = attacker.Record?.GetRealName() ?? string.Empty });
                     }
                 }
             }

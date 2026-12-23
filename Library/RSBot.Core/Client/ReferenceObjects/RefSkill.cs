@@ -51,6 +51,7 @@ public class RefSkill : IReference<uint>
     ///     Shared cooldown group (high byte of Action_Overlap; 0 = none).
     /// </summary>
     public byte CoolTimeGroup => (byte)(unchecked((uint)Action_Overlap) >> 24);
+
     //public int Action_FlyingSpeed;
     //public byte Action_Interruptable;
     public int Action_Overlap;
@@ -112,6 +113,7 @@ public class RefSkill : IReference<uint>
     public string UI_SkillToolTip;
     public string UI_SkillToolTip_Desc;
     public string UI_SkillStudy_Desc;
+
     //public short AI_AttackChance;
     //public byte AI_SkillType;
     public List<int> Params = new(50);

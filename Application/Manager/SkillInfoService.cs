@@ -184,11 +184,7 @@ internal static partial class SkillInfoService
                 connection.Open();
                 skill = LoadSkillRecord(connection, skillId);
                 if (skill != null)
-                    clientTooltip = BuildClientSkillTooltip(
-                        profile,
-                        skill,
-                        id => LoadSkillRecord(connection, id)
-                    );
+                    clientTooltip = BuildClientSkillTooltip(profile, skill, id => LoadSkillRecord(connection, id));
             }
 
             if (skill == null)

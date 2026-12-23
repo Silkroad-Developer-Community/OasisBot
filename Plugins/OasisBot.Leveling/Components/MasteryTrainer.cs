@@ -193,23 +193,26 @@ internal sealed class MasteryTrainer
 
         var selected = new HashSet<uint>(selectedIds);
         var characterRace = CharacterAppearance.GetRace(player.Id);
-        var characterRaceValue = string.Equals(characterRace, "Chinese", StringComparison.OrdinalIgnoreCase) ? 0
+        var characterRaceValue =
+            string.Equals(characterRace, "Chinese", StringComparison.OrdinalIgnoreCase) ? 0
             : string.Equals(characterRace, "European", StringComparison.OrdinalIgnoreCase) ? 1
             : -1;
 
         var cells = new List<SkillTreeCellState>();
-        foreach (var masteryGroup in skillData.Values
-                     .Where(skill =>
-                         skill != null
-                         && skill.ReqCommon_Mastery1 > 0
-                         && selected.Contains((uint)skill.ReqCommon_Mastery1)
-                         && skill.UI_SkillTab != byte.MaxValue
-                         && skill.UI_SkillColumn != byte.MaxValue
-                         && skill.UI_SkillRow != byte.MaxValue
-                         && skill.Basic_Level > 0
-                         && skill.ReqLearn_SP > 0
-                     )
-                     .GroupBy(skill => skill.ReqCommon_Mastery1))
+        foreach (
+            var masteryGroup in skillData
+                .Values.Where(skill =>
+                    skill != null
+                    && skill.ReqCommon_Mastery1 > 0
+                    && selected.Contains((uint)skill.ReqCommon_Mastery1)
+                    && skill.UI_SkillTab != byte.MaxValue
+                    && skill.UI_SkillColumn != byte.MaxValue
+                    && skill.UI_SkillRow != byte.MaxValue
+                    && skill.Basic_Level > 0
+                    && skill.ReqLearn_SP > 0
+                )
+                .GroupBy(skill => skill.ReqCommon_Mastery1)
+        )
         {
             var masteryId = (uint)masteryGroup.Key;
             var skills = masteryGroup.ToArray();
@@ -244,14 +247,16 @@ internal sealed class MasteryTrainer
                         learnedLevel = Math.Max(learnedLevel, (int)knownRecord.Basic_Level);
                     }
 
-                    cells.Add(new SkillTreeCellState
-                    {
-                        MasteryId = masteryId,
-                        GroupId = groupId,
-                        Race = ResolveCellRace(levels),
-                        Levels = levels,
-                        LearnedLevel = learnedLevel,
-                    });
+                    cells.Add(
+                        new SkillTreeCellState
+                        {
+                            MasteryId = masteryId,
+                            GroupId = groupId,
+                            Race = ResolveCellRace(levels),
+                            Levels = levels,
+                            LearnedLevel = learnedLevel,
+                        }
+                    );
                 }
             }
         }
@@ -266,10 +271,7 @@ internal sealed class MasteryTrainer
             var record = skill?.Record;
             if (record == null || record.GroupID <= 0)
                 continue;
-            if (
-                !knownByGroup.TryGetValue(record.GroupID, out var existing)
-                || record.Basic_Level > existing.Level
-            )
+            if (!knownByGroup.TryGetValue(record.GroupID, out var existing) || record.Basic_Level > existing.Level)
                 knownByGroup[record.GroupID] = (skill.Id, record.Basic_Level);
         }
 
@@ -284,7 +286,17 @@ internal sealed class MasteryTrainer
                 if (!ReferenceEquals(Game.Player, player) || Kernel.Bot?.Running == true)
                     return (learnedAny, true);
 
-                if (!EvaluateLevel(player, cell, level, availableSkillPoints, knownByGroup, out var reason, out var spMissing))
+                if (
+                    !EvaluateLevel(
+                        player,
+                        cell,
+                        level,
+                        availableSkillPoints,
+                        knownByGroup,
+                        out var reason,
+                        out var spMissing
+                    )
+                )
                 {
                     if (string.IsNullOrEmpty(stopReason) && !string.IsNullOrEmpty(reason))
                         stopReason = reason;
@@ -297,18 +309,18 @@ internal sealed class MasteryTrainer
                 if (!SkillProgression.LearnSkill(level.ID, out var errorCode))
                 {
                     if (string.IsNullOrEmpty(stopReason))
-                        stopReason = errorCode != 0
-                            ? $"server rejected {skillName} lv.{level.Basic_Level} (0x{errorCode:X4})"
-                            : $"server rejected {skillName} lv.{level.Basic_Level}";
+                        stopReason =
+                            errorCode != 0
+                                ? $"server rejected {skillName} lv.{level.Basic_Level} (0x{errorCode:X4})"
+                                : $"server rejected {skillName} lv.{level.Basic_Level}";
                     return (learnedAny, false);
                 }
 
                 Log.Notify($"[Leveling] Learned mastery skill [{skillName}] lv.{level.Basic_Level}.");
                 cell.LearnedLevel = level.Basic_Level;
                 knownByGroup[cell.GroupId] = (level.ID, level.Basic_Level);
-                availableSkillPoints = availableSkillPoints > (uint)level.ReqLearn_SP
-                    ? availableSkillPoints - (uint)level.ReqLearn_SP
-                    : 0;
+                availableSkillPoints =
+                    availableSkillPoints > (uint)level.ReqLearn_SP ? availableSkillPoints - (uint)level.ReqLearn_SP : 0;
                 learnedAny = true;
                 await Task.Delay(StepDelay).ConfigureAwait(false);
             }
@@ -344,15 +356,7 @@ internal sealed class MasteryTrainer
                 if (nextLevel == null)
                     continue;
                 if (
-                    EvaluateLevel(
-                        player,
-                        cell,
-                        nextLevel,
-                        availableSkillPoints,
-                        knownByGroup,
-                        out _,
-                        out var spMissing
-                    )
+                    EvaluateLevel(player, cell, nextLevel, availableSkillPoints, knownByGroup, out _, out var spMissing)
                 )
                     continue;
                 if (spMissing)
@@ -371,10 +375,7 @@ internal sealed class MasteryTrainer
                 {
                     if (requiredGroup <= 0)
                         continue;
-                    if (
-                        !knownByGroup.TryGetValue(requiredGroup, out var known)
-                        || known.Level < requiredLevel
-                    )
+                    if (!knownByGroup.TryGetValue(requiredGroup, out var known) || known.Level < requiredLevel)
                         neededGroups.Add(requiredGroup);
                 }
             }

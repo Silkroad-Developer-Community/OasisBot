@@ -205,12 +205,7 @@ internal static class WorkerInventory
             return false;
         }
         var record = item.Record;
-        if (
-            record.TypeID1 != 3
-            || record.TypeID2 != 3
-            || record.TypeID3 != 3
-            || record.TypeID4 != 3
-        )
+        if (record.TypeID1 != 3 || record.TypeID2 != 3 || record.TypeID3 != 3 || record.TypeID4 != 3)
         {
             error = "This item is not a reverse scroll.";
             return false;

@@ -280,11 +280,7 @@ internal static class SkillTreeService
 
     private static string ResolveMasteryRequiredRace(IEnumerable<CachedSkill> skills)
     {
-        var races = skills
-            .Select(skill => (int)skill.ReqLearn_Race)
-            .Where(race => race != 3)
-            .Distinct()
-            .ToArray();
+        var races = skills.Select(skill => (int)skill.ReqLearn_Race).Where(race => race != 3).Distinct().ToArray();
         if (races.Length != 1)
             return string.Empty;
         return races[0] switch

@@ -223,11 +223,7 @@ internal static partial class SkillInfoService
         return code;
     }
 
-    private static string BuildClientSkillTooltip(
-        string profile,
-        SkillRecord skill,
-        Func<uint, SkillRecord> loadSkill
-    )
+    private static string BuildClientSkillTooltip(string profile, SkillRecord skill, Func<uint, SkillRecord> loadSkill)
     {
         if (skill == null)
             return string.Empty;
@@ -243,7 +239,11 @@ internal static partial class SkillInfoService
         if (IsNoLevelSkill(skill.UI_SkillName))
             sb.Append(displayName);
         else
-            sb.Append(displayName).Append(' ').Append(ctx.Text("UIIT_STT_LEVEL_LV")).Append(' ').Append(skill.Basic_Level);
+            sb.Append(displayName)
+                .Append(' ')
+                .Append(ctx.Text("UIIT_STT_LEVEL_LV"))
+                .Append(' ')
+                .Append(skill.Basic_Level);
         sb.Append('\n');
         sb.Append(skill.Basic_Activity != 0 ? ctx.Text("PARAM_ACTIVE_SKILL") : ctx.Text("PARAM_PASSIVE_SKILL"));
         sb.Append('\n');
@@ -359,7 +359,12 @@ internal static partial class SkillInfoService
                 var start = i;
                 i++;
                 var left = false;
-                while (i < format.Length && (format[i] == '-' || format[i] == '+' || format[i] == ' ' || format[i] == '#' || format[i] == '0'))
+                while (
+                    i < format.Length
+                    && (
+                        format[i] == '-' || format[i] == '+' || format[i] == ' ' || format[i] == '#' || format[i] == '0'
+                    )
+                )
                 {
                     if (format[i] == '-')
                         left = true;
@@ -368,7 +373,8 @@ internal static partial class SkillInfoService
                 var widthStart = i;
                 while (i < format.Length && char.IsDigit(format[i]))
                     i++;
-                var width = widthStart < i && int.TryParse(format.Substring(widthStart, i - widthStart), out var w) ? w : 0;
+                var width =
+                    widthStart < i && int.TryParse(format.Substring(widthStart, i - widthStart), out var w) ? w : 0;
                 var precision = -1;
                 if (i < format.Length && format[i] == '.')
                 {
@@ -376,7 +382,10 @@ internal static partial class SkillInfoService
                     var precisionStart = i;
                     while (i < format.Length && char.IsDigit(format[i]))
                         i++;
-                    if (precisionStart < i && int.TryParse(format.Substring(precisionStart, i - precisionStart), out var p))
+                    if (
+                        precisionStart < i
+                        && int.TryParse(format.Substring(precisionStart, i - precisionStart), out var p)
+                    )
                         precision = p;
                 }
                 if (i >= format.Length)
@@ -395,14 +404,20 @@ internal static partial class SkillInfoService
                     case 'd':
                     case 'i':
                     case 'u':
-                        value = Convert.ToInt64(arg ?? 0, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture);
+                        value = Convert
+                            .ToInt64(arg ?? 0, CultureInfo.InvariantCulture)
+                            .ToString(CultureInfo.InvariantCulture);
                         break;
                     case 'f':
                     {
                         var d = Convert.ToDouble(arg ?? 0, CultureInfo.InvariantCulture);
-                        value = precision >= 0
-                            ? d.ToString("F" + precision.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
-                            : d.ToString(CultureInfo.InvariantCulture);
+                        value =
+                            precision >= 0
+                                ? d.ToString(
+                                    "F" + precision.ToString(CultureInfo.InvariantCulture),
+                                    CultureInfo.InvariantCulture
+                                )
+                                : d.ToString(CultureInfo.InvariantCulture);
                         break;
                     }
                     default:
@@ -425,21 +440,36 @@ internal static partial class SkillInfoService
         {
             switch (weaponType)
             {
-                case 2: return "PARAM_WEAPON_SWORD";
-                case 3: return "PARAM_WEAPON_BLADE";
-                case 4: return "PARAM_WEAPON_SPEAR";
-                case 5: return "PARAM_WEAPON_TBLADE";
-                case 6: return "PARAM_WEAPON_BOW";
-                case 7: return "UIO_NEWCHAR_STT_EU_ONEHANDSWORD";
-                case 8: return "UIO_NEWCHAR_STT_EU_TWOHANDSWORD";
-                case 9: return "UIO_NEWCHAR_STT_EU_DUELAXE";
-                case 10: return "UIO_NEWCHAR_STT_EU_DARKSTAFF";
-                case 11: return "UIO_NEWCHAR_STT_EU_TWOHANDSTAFF";
-                case 12: return "UIO_NEWCHAR_STT_EU_CROSSBOW";
-                case 13: return "UIO_NEWCHAR_STT_EU_DAGGER";
-                case 14: return "UIO_NEWCHAR_STT_EU_HARP";
-                case 15: return "UIO_NEWCHAR_STT_EU_ONEHANDSTAFF";
-                default: return null;
+                case 2:
+                    return "PARAM_WEAPON_SWORD";
+                case 3:
+                    return "PARAM_WEAPON_BLADE";
+                case 4:
+                    return "PARAM_WEAPON_SPEAR";
+                case 5:
+                    return "PARAM_WEAPON_TBLADE";
+                case 6:
+                    return "PARAM_WEAPON_BOW";
+                case 7:
+                    return "UIO_NEWCHAR_STT_EU_ONEHANDSWORD";
+                case 8:
+                    return "UIO_NEWCHAR_STT_EU_TWOHANDSWORD";
+                case 9:
+                    return "UIO_NEWCHAR_STT_EU_DUELAXE";
+                case 10:
+                    return "UIO_NEWCHAR_STT_EU_DARKSTAFF";
+                case 11:
+                    return "UIO_NEWCHAR_STT_EU_TWOHANDSTAFF";
+                case 12:
+                    return "UIO_NEWCHAR_STT_EU_CROSSBOW";
+                case 13:
+                    return "UIO_NEWCHAR_STT_EU_DAGGER";
+                case 14:
+                    return "UIO_NEWCHAR_STT_EU_HARP";
+                case 15:
+                    return "UIO_NEWCHAR_STT_EU_ONEHANDSTAFF";
+                default:
+                    return null;
             }
         }
 
@@ -487,16 +517,46 @@ internal static partial class SkillInfoService
                 string kindKey = null;
                 switch (type3)
                 {
-                    case 1: kindKey = "UIO_NEWCHAR_STT_CLOTHES"; itemKind = 2; break;
-                    case 2: kindKey = "UIO_NEWCHAR_STT_LIGHT_ARMOR"; itemKind = 2; break;
-                    case 3: kindKey = "UIO_NEWCHAR_STT_HEAVY_ARMOR"; itemKind = 2; break;
-                    case 4: kindKey = "SN_TAB_SHIELD"; itemKind = 3; break;
-                    case 5: kindKey = "UIIT_CTL_WNETWORK_CH_ACCESSORY"; itemKind = 4; break;
-                    case 6: kindKey = "SN_TAB_WEAPON"; itemKind = 1; break;
-                    case 9: kindKey = "UIO_NEWCHAR_STT_EU_ROBE"; itemKind = 2; break;
-                    case 10: kindKey = "UIO_NEWCHAR_STT_EU_LIGHT_ARMOR"; itemKind = 2; break;
-                    case 11: kindKey = "UIO_NEWCHAR_STT_EU_HEAVY_ARMOR"; itemKind = 2; break;
-                    case 12: kindKey = "UIIT_CTL_WNETWORK_EU_ACCESSORY"; itemKind = 4; break;
+                    case 1:
+                        kindKey = "UIO_NEWCHAR_STT_CLOTHES";
+                        itemKind = 2;
+                        break;
+                    case 2:
+                        kindKey = "UIO_NEWCHAR_STT_LIGHT_ARMOR";
+                        itemKind = 2;
+                        break;
+                    case 3:
+                        kindKey = "UIO_NEWCHAR_STT_HEAVY_ARMOR";
+                        itemKind = 2;
+                        break;
+                    case 4:
+                        kindKey = "SN_TAB_SHIELD";
+                        itemKind = 3;
+                        break;
+                    case 5:
+                        kindKey = "UIIT_CTL_WNETWORK_CH_ACCESSORY";
+                        itemKind = 4;
+                        break;
+                    case 6:
+                        kindKey = "SN_TAB_WEAPON";
+                        itemKind = 1;
+                        break;
+                    case 9:
+                        kindKey = "UIO_NEWCHAR_STT_EU_ROBE";
+                        itemKind = 2;
+                        break;
+                    case 10:
+                        kindKey = "UIO_NEWCHAR_STT_EU_LIGHT_ARMOR";
+                        itemKind = 2;
+                        break;
+                    case 11:
+                        kindKey = "UIO_NEWCHAR_STT_EU_HEAVY_ARMOR";
+                        itemKind = 2;
+                        break;
+                    case 12:
+                        kindKey = "UIIT_CTL_WNETWORK_EU_ACCESSORY";
+                        itemKind = 4;
+                        break;
                 }
                 if (kindKey != null && type4 == 0)
                     items.Append(Text(kindKey));
@@ -582,25 +642,48 @@ internal static partial class SkillInfoService
             }
             if (attack != null && levelCount > 0)
             {
-                var attackKey = (attack[0] & 4) != 0 ? "PARAM_PA" : (attack[0] & 8) != 0 ? "PARAM_MA" : null;
+                var attackKey =
+                    (attack[0] & 4) != 0 ? "PARAM_PA"
+                    : (attack[0] & 8) != 0 ? "PARAM_MA"
+                    : null;
                 if (attackKey != null)
                 {
-                    AppendLine(sb, Fmt("%s %d~%d (%d%%)", Text(attackKey), minSum / levelCount,
-                        maxSum / levelCount, ratioSum / levelCount));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s %d~%d (%d%%)",
+                            Text(attackKey),
+                            minSum / levelCount,
+                            maxSum / levelCount,
+                            ratioSum / levelCount
+                        )
+                    );
                 }
             }
             accumulator.Append(this, sb);
             if (hitCount > 0)
             {
                 if (hitMaximum)
-                    AppendLine(sb, Fmt("%s %s %d%s", Text("PARAM_MAX"), Text("PARAM_MC_COUNT"), hitCount, Text("UIIT_STT_COUNT")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s %s %d%s", Text("PARAM_MAX"), Text("PARAM_MC_COUNT"), hitCount, Text("UIIT_STT_COUNT"))
+                    );
                 else
                     AppendLine(sb, Fmt("%s %d%s", Text("PARAM_MC_COUNT"), hitCount, Text("UIIT_STT_COUNT")));
             }
             var lastArea = lastPs.Area(1);
             var lastAreaName = last?.UI_SkillName ?? string.Empty;
-            if (lastArea != null && !(lastArea.Length > 0 && lastArea[0] == 3 &&
-                (lastAreaName == "SN_SKILL_EU_WIZARD_FIREA_TRAP_A" || lastAreaName == "SN_SKILL_EU_WIZARD_FIREA_TRAP_B")))
+            if (
+                lastArea != null
+                && !(
+                    lastArea.Length > 0
+                    && lastArea[0] == 3
+                    && (
+                        lastAreaName == "SN_SKILL_EU_WIZARD_FIREA_TRAP_A"
+                        || lastAreaName == "SN_SKILL_EU_WIZARD_FIREA_TRAP_B"
+                    )
+                )
+            )
             {
                 if (TryFormatAreaLine(lastArea, out var areaLine))
                     AppendLine(sb, areaLine);
@@ -694,7 +777,10 @@ internal static partial class SkillInfoService
             if (lnks != null)
             {
                 if (lnks.Length > 1 && lnks[1] != 0)
-                    AppendLine(sb, Fmt("%s %d%s", Text("UIIT_STT_EU_LINK_INTERVAL"), lnks[1] / 10, Text("UIIT_STT_DISTANCE_UNIT")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s %d%s", Text("UIIT_STT_EU_LINK_INTERVAL"), lnks[1] / 10, Text("UIIT_STT_DISTANCE_UNIT"))
+                    );
                 if (lnks.Length > 2 && lnks[2] != 0)
                     AppendLine(sb, Fmt("%s %d", Text("UIIT_STT_EU_LINK_AMOUNT"), lnks[2]));
             }
@@ -783,7 +869,10 @@ internal static partial class SkillInfoService
                 AppendFlatAndRatio(sb, hr, "PARAM_HR", "PARAM_HR", "PARAM_INCREASE");
             var hwir = ps.First(Code("hwir"));
             if (hwir != null && hwir.Length > 0 && hwir[0] != 0)
-                AppendLine(sb, Fmt("%s %d%% %s", Text("UIIT_CTL_TC_ACQUISITION_WHAN"), hwir[0], Text("PARAM_INCREASE")));
+                AppendLine(
+                    sb,
+                    Fmt("%s %d%% %s", Text("UIIT_CTL_TC_ACQUISITION_WHAN"), hwir[0], Text("PARAM_INCREASE"))
+                );
             var er = ps.First(Code("er"));
             if (er != null)
                 AppendFlatAndRatio(sb, er, "PARAM_ER", "PARAM_ER", "PARAM_INCREASE");
@@ -806,29 +895,59 @@ internal static partial class SkillInfoService
                 case 2:
                 {
                     var rangeKey = area[1] == 1 ? "UIIT_STT_NEAR_RANGE" : "UIIT_STT_FRONT_RANGE";
-                    line = area[3] != 0
-                        ? Fmt("%s %s %.1fm (%s %d)", Text(rangeKey), Text("UIIT_STT_RADIUS"), area[2] / 10.0,
-                            Text("UIIT_STT_SAME_TIME_ATTACK"), area[3])
-                        : Fmt("%s %s %.1fm", Text(rangeKey), Text("UIIT_STT_RADIUS"), area[2] / 10.0);
+                    line =
+                        area[3] != 0
+                            ? Fmt(
+                                "%s %s %.1fm (%s %d)",
+                                Text(rangeKey),
+                                Text("UIIT_STT_RADIUS"),
+                                area[2] / 10.0,
+                                Text("UIIT_STT_SAME_TIME_ATTACK"),
+                                area[3]
+                            )
+                            : Fmt("%s %s %.1fm", Text(rangeKey), Text("UIIT_STT_RADIUS"), area[2] / 10.0);
                     return true;
                 }
                 case 3:
                 case 4:
-                    line = area[4] != 0
-                        ? Fmt("%s (%s %d), %s %s -%d%%", Text("UIIT_STT_PIERCING_RANGE"),
-                            Text("UIIT_STT_PIERCING_NUM"), area[3], Text("UIIT_STT_DAMAGE"),
-                            Text("PARAM_DECREASE"), area[4])
-                        : Fmt("%s (%s %d)", Text("UIIT_STT_PIERCING_RANGE"), Text("UIIT_STT_PIERCING_NUM"), area[3]);
+                    line =
+                        area[4] != 0
+                            ? Fmt(
+                                "%s (%s %d), %s %s -%d%%",
+                                Text("UIIT_STT_PIERCING_RANGE"),
+                                Text("UIIT_STT_PIERCING_NUM"),
+                                area[3],
+                                Text("UIIT_STT_DAMAGE"),
+                                Text("PARAM_DECREASE"),
+                                area[4]
+                            )
+                            : Fmt(
+                                "%s (%s %d)",
+                                Text("UIIT_STT_PIERCING_RANGE"),
+                                Text("UIIT_STT_PIERCING_NUM"),
+                                area[3]
+                            );
                     return true;
                 case 5:
                     line = " ";
                     return true;
                 case 6:
-                    line = area[3] != 0
-                        ? Fmt("%s %s %.1fm (%s %d)", Text("UIIT_STT_TRANSITION_RANGE"), Text("UIIT_STT_DISTANCE"),
-                            area[2] / 10.0, Text("UIIT_STT_TRANSITION_COUNT"), area[3])
-                        : Fmt("%s %s %.1fm", Text("UIIT_STT_TRANSITION_RANGE"), Text("UIIT_STT_DISTANCE"),
-                            area[2] / 10.0);
+                    line =
+                        area[3] != 0
+                            ? Fmt(
+                                "%s %s %.1fm (%s %d)",
+                                Text("UIIT_STT_TRANSITION_RANGE"),
+                                Text("UIIT_STT_DISTANCE"),
+                                area[2] / 10.0,
+                                Text("UIIT_STT_TRANSITION_COUNT"),
+                                area[3]
+                            )
+                            : Fmt(
+                                "%s %s %.1fm",
+                                Text("UIIT_STT_TRANSITION_RANGE"),
+                                Text("UIIT_STT_DISTANCE"),
+                                area[2] / 10.0
+                            );
                     return true;
                 default:
                     return false;
@@ -841,8 +960,13 @@ internal static partial class SkillInfoService
             {
                 if (area == null || area.Length < 5)
                     continue;
-                if (area[0] == 3 && (skill.UI_SkillName == "SN_SKILL_EU_WIZARD_FIREA_TRAP_A" ||
-                    skill.UI_SkillName == "SN_SKILL_EU_WIZARD_FIREA_TRAP_B"))
+                if (
+                    area[0] == 3
+                    && (
+                        skill.UI_SkillName == "SN_SKILL_EU_WIZARD_FIREA_TRAP_A"
+                        || skill.UI_SkillName == "SN_SKILL_EU_WIZARD_FIREA_TRAP_B"
+                    )
+                )
                     continue;
                 if (TryFormatAreaLine(area, out var line))
                     AppendLine(sb, line);
@@ -855,27 +979,56 @@ internal static partial class SkillInfoService
             if (hpi != null)
             {
                 if (hpi.Length > 0 && hpi[0] != 0)
-                    AppendLine(sb, Fmt("%s%s %d %s", Text("PARAM_MAX"), Text("PARAM_HP"), hpi[0], Text("PARAM_INCREASE")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s%s %d %s", Text("PARAM_MAX"), Text("PARAM_HP"), hpi[0], Text("PARAM_INCREASE"))
+                    );
                 if (hpi.Length > 1 && hpi[1] != 0)
-                    AppendLine(sb, Fmt("%s%s %d%% %s", Text("PARAM_MAX"), Text("PARAM_HP"), hpi[1], Text("PARAM_INCREASE")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s%s %d%% %s", Text("PARAM_MAX"), Text("PARAM_HP"), hpi[1], Text("PARAM_INCREASE"))
+                    );
             }
             var mpi = ps.First(Code("mpi"));
             if (mpi != null)
             {
                 if (mpi.Length > 0 && mpi[0] != 0)
-                    AppendLine(sb, Fmt("%s%s %d %s", Text("PARAM_MAX"), Text("PARAM_MP"), mpi[0], Text("PARAM_INCREASE")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s%s %d %s", Text("PARAM_MAX"), Text("PARAM_MP"), mpi[0], Text("PARAM_INCREASE"))
+                    );
                 if (mpi.Length > 1 && mpi[1] != 0)
-                    AppendLine(sb, Fmt("%s%s %d%% %s", Text("PARAM_MAX"), Text("PARAM_MP"), mpi[1], Text("PARAM_INCREASE")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s%s %d%% %s", Text("PARAM_MAX"), Text("PARAM_MP"), mpi[1], Text("PARAM_INCREASE"))
+                    );
             }
             var rhru = ps.First(Code("rhru"));
             if (rhru != null)
             {
                 if (rhru.Length > 0 && rhru[0] != 0)
-                    AppendLine(sb, Fmt("%s %s %s %d%% %s", Text("PARAM_HP"), Text("UIIT_STT_EU_HEAL"),
-                        Text("UIIT_STT_EU_RECEIVE_AMOUNT"), rhru[0], Text("PARAM_INCREASE")));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s %s %s %d%% %s",
+                            Text("PARAM_HP"),
+                            Text("UIIT_STT_EU_HEAL"),
+                            Text("UIIT_STT_EU_RECEIVE_AMOUNT"),
+                            rhru[0],
+                            Text("PARAM_INCREASE")
+                        )
+                    );
                 if (rhru.Length > 1 && rhru[1] != 0)
-                    AppendLine(sb, Fmt("%s %s %d%% %s", Text("PARAM_PSKILL_CONSUME_MP"),
-                        Text("UIIT_STT_EU_RECEIVE_AMOUNT"), rhru[1], Text("PARAM_INCREASE")));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s %s %d%% %s",
+                            Text("PARAM_PSKILL_CONSUME_MP"),
+                            Text("UIIT_STT_EU_RECEIVE_AMOUNT"),
+                            rhru[1],
+                            Text("PARAM_INCREASE")
+                        )
+                    );
             }
             var dcmp = ps.First(Code("dcmp"));
             if (dcmp != null && dcmp.Length > 0 && dcmp[0] != 0)
@@ -910,9 +1063,15 @@ internal static partial class SkillInfoService
             if (irgc != null)
             {
                 if (irgc.Length > 0 && irgc[0] != 0)
-                    AppendLine(sb, Fmt("%s %s %d%% %s", Text("PARAM_HP"), Text("PARAM_IRGC"), irgc[0], Text("PARAM_INCREASE")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s %s %d%% %s", Text("PARAM_HP"), Text("PARAM_IRGC"), irgc[0], Text("PARAM_INCREASE"))
+                    );
                 if (irgc.Length > 1 && irgc[1] != 0)
-                    AppendLine(sb, Fmt("%s %s %d%% %s", Text("PARAM_MP"), Text("PARAM_IRGC"), irgc[1], Text("PARAM_INCREASE")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s %s %d%% %s", Text("PARAM_MP"), Text("PARAM_IRGC"), irgc[1], Text("PARAM_INCREASE"))
+                    );
             }
             var apru = ps.First(Code("apru"));
             if (apru != null)
@@ -968,8 +1127,22 @@ internal static partial class SkillInfoService
         private static readonly string[] ImbueCodes = { "fz", "fb", "es", "bu", "ps" };
         private static readonly string[] StateCodes =
         {
-            "se", "rt", "sl", "fe", "my", "bl", "dn", "st",
-            "ds", "ca", "cssr", "csit", "cspd", "csmd", "cshp", "csmp",
+            "se",
+            "rt",
+            "sl",
+            "fe",
+            "my",
+            "bl",
+            "dn",
+            "st",
+            "ds",
+            "ca",
+            "cssr",
+            "csit",
+            "cspd",
+            "csmd",
+            "cshp",
+            "csmp",
         };
 
         private void AppendStateEffectLines(StringBuilder sb, SkillParams ps)
@@ -980,11 +1153,31 @@ internal static partial class SkillInfoService
                 if (values == null || values.Length < 2)
                     continue;
                 if (slot == 3)
-                    AppendLine(sb, Fmt("%s%s %d%% (%s%d, %s %d)", Text("PARAM_BU"), Text("UIIT_STT_PROBABILITY"),
-                        values[1], Text("PARAM_POWER"), values[0], Text("UIIT_STT_LEVEL_LV"), values.Length > 2 ? values[2] : 0));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s%s %d%% (%s%d, %s %d)",
+                            Text("PARAM_BU"),
+                            Text("UIIT_STT_PROBABILITY"),
+                            values[1],
+                            Text("PARAM_POWER"),
+                            values[0],
+                            Text("UIIT_STT_LEVEL_LV"),
+                            values.Length > 2 ? values[2] : 0
+                        )
+                    );
                 else
-                    AppendLine(sb, Fmt("%s%s %d%% (%s%d)", Text("PARAM_" + ImbueCodes[slot].ToUpperInvariant()),
-                        Text("UIIT_STT_PROBABILITY"), values[1], Text("PARAM_POWER"), values[0]));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s%s %d%% (%s%d)",
+                            Text("PARAM_" + ImbueCodes[slot].ToUpperInvariant()),
+                            Text("UIIT_STT_PROBABILITY"),
+                            values[1],
+                            Text("PARAM_POWER"),
+                            values[0]
+                        )
+                    );
             }
             for (var i = 0; i < StateCodes.Length; i++)
             {
@@ -993,40 +1186,72 @@ internal static partial class SkillInfoService
                     continue;
                 var mc = ps.First(CodeMc);
                 if (StateCodes[i] == "bl" && mc != null && mc.Length > 1 && mc[0] == 2 && mc[1] >= 2)
-                    AppendLine(sb, Fmt("%s %d%s (%s%d%% %d%s, %.1f%s)", Text(StateKeyForCode(StateCodes[i])), values[2],
-                        Text("UIIT_STT_GRADE"), Text("UIIT_STT_PROBABILITY"), values[1], mc[1], Text("UIIT_STT_COUNT"),
-                        values[0] / 1000.0, Text("PARAM_SECOND")));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s %d%s (%s%d%% %d%s, %.1f%s)",
+                            Text(StateKeyForCode(StateCodes[i])),
+                            values[2],
+                            Text("UIIT_STT_GRADE"),
+                            Text("UIIT_STT_PROBABILITY"),
+                            values[1],
+                            mc[1],
+                            Text("UIIT_STT_COUNT"),
+                            values[0] / 1000.0,
+                            Text("PARAM_SECOND")
+                        )
+                    );
                 else
-                    AppendLine(sb, Fmt("%s %d%s (%s%d%%, %.1f%s)", Text(StateKeyForCode(StateCodes[i])), values[2],
-                        Text("UIIT_STT_GRADE"), Text("UIIT_STT_PROBABILITY"), values[1], values[0] / 1000.0,
-                        Text("PARAM_SECOND")));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s %d%s (%s%d%%, %.1f%s)",
+                            Text(StateKeyForCode(StateCodes[i])),
+                            values[2],
+                            Text("UIIT_STT_GRADE"),
+                            Text("UIIT_STT_PROBABILITY"),
+                            values[1],
+                            values[0] / 1000.0,
+                            Text("PARAM_SECOND")
+                        )
+                    );
             }
             var tb = ps.First(Code("tb"));
             if (tb != null && tb.Length >= 3)
-                AppendLine(sb, Fmt("%s %d%s (%s%d%%)", Text("PARAM_TIME_BOMB"), tb[2], Text("UIIT_STT_GRADE"),
-                    Text("UIIT_STT_PROBABILITY"), tb[1]));
+                AppendLine(
+                    sb,
+                    Fmt(
+                        "%s %d%s (%s%d%%)",
+                        Text("PARAM_TIME_BOMB"),
+                        tb[2],
+                        Text("UIIT_STT_GRADE"),
+                        Text("UIIT_STT_PROBABILITY"),
+                        tb[1]
+                    )
+                );
         }
 
-        private static string StateKeyForCode(string code) => code switch
-        {
-            "se" => "PARAM_SLEEP",
-            "rt" => "PARAM_ROOT",
-            "sl" => "PARAM_SLOW",
-            "fe" => "PARAM_FEAR",
-            "my" => "PARAM_MYOPIA",
-            "bl" => "PARAM_BLOOD",
-            "dn" => "PARAM_DN",
-            "st" => "PARAM_STUN",
-            "ds" => "PARAM_DISEASE",
-            "ca" => "PARAM_CHAOS",
-            "cssr" => "PARAM_CURSE_STR",
-            "csit" => "PARAM_CURSE_INT",
-            "cspd" => "PARAM_CURSE_PD",
-            "csmd" => "PARAM_CURSE_MD",
-            "cshp" => "PARAM_CURSE_HP",
-            "csmp" => "PARAM_CURSIE_MP",
-            _ => "PARAM_" + code.ToUpperInvariant(),
-        };
+        private static string StateKeyForCode(string code) =>
+            code switch
+            {
+                "se" => "PARAM_SLEEP",
+                "rt" => "PARAM_ROOT",
+                "sl" => "PARAM_SLOW",
+                "fe" => "PARAM_FEAR",
+                "my" => "PARAM_MYOPIA",
+                "bl" => "PARAM_BLOOD",
+                "dn" => "PARAM_DN",
+                "st" => "PARAM_STUN",
+                "ds" => "PARAM_DISEASE",
+                "ca" => "PARAM_CHAOS",
+                "cssr" => "PARAM_CURSE_STR",
+                "csit" => "PARAM_CURSE_INT",
+                "cspd" => "PARAM_CURSE_PD",
+                "csmd" => "PARAM_CURSE_MD",
+                "cshp" => "PARAM_CURSE_HP",
+                "csmp" => "PARAM_CURSIE_MP",
+                _ => "PARAM_" + code.ToUpperInvariant(),
+            };
 
         private void AppendLinkEffectLines(StringBuilder sb, SkillParams ps, bool extended)
         {
@@ -1038,12 +1263,18 @@ internal static partial class SkillInfoService
                 AppendLine(sb, Fmt("%s %d%% %s", Text("PARAM_AGGRO"), lkag[0], Text("PARAM_ABSORB")));
             var lkdd = ps.First(Code("lkdd"));
             if (lkdd != null && lkdd.Length > 0)
-                AppendLine(sb, Fmt("%s %s %d%%", Text("UIIT_STT_DAMAGE"), Text("UIIT_STT_EU_DISPERSION_RATIO"), lkdd[0]));
+                AppendLine(
+                    sb,
+                    Fmt("%s %s %d%%", Text("UIIT_STT_DAMAGE"), Text("UIIT_STT_EU_DISPERSION_RATIO"), lkdd[0])
+                );
             var reflects = new[]
             {
-                ("pwtt", "PARAM_WEAPON_PA_RATIO"), ("mwtt", "PARAM_WEAPON_MA_RATIO"),
-                ("pwdt", "PARAM_WEAPON_PA_RATIO"), ("mwdt", "PARAM_WEAPON_MA_RATIO"),
-                ("mwhh", "PARAM_WEAPON_MA_RATIO"), ("mwmh", "PARAM_WEAPON_MA_RATIO"),
+                ("pwtt", "PARAM_WEAPON_PA_RATIO"),
+                ("mwtt", "PARAM_WEAPON_MA_RATIO"),
+                ("pwdt", "PARAM_WEAPON_PA_RATIO"),
+                ("mwdt", "PARAM_WEAPON_MA_RATIO"),
+                ("mwhh", "PARAM_WEAPON_MA_RATIO"),
+                ("mwmh", "PARAM_WEAPON_MA_RATIO"),
                 ("mwhs", "PARAM_WEAPON_MA_RATIO"),
             };
             foreach (var (code, key) in reflects)
@@ -1056,43 +1287,100 @@ internal static partial class SkillInfoService
             if (lkdh != null)
             {
                 if (lkdh.Length > 2 && lkdh[0] != 0)
-                    AppendLine(sb, Fmt("%s %d%% %s%s (%s%d)", Text("UIIT_STT_DAMAGE"), lkdh[0], Text("PARAM_HP"),
-                        Text("PARAM_ABSORB"), Text("PARAM_MAX"), lkdh[2]));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s %d%% %s%s (%s%d)",
+                            Text("UIIT_STT_DAMAGE"),
+                            lkdh[0],
+                            Text("PARAM_HP"),
+                            Text("PARAM_ABSORB"),
+                            Text("PARAM_MAX"),
+                            lkdh[2]
+                        )
+                    );
                 if (lkdh.Length > 2 && lkdh[1] != 0)
-                    AppendLine(sb, Fmt("%s %d%% %s%s (%s%d)", Text("UIIT_STT_DAMAGE"), lkdh[1], Text("PARAM_MP"),
-                        Text("PARAM_ABSORB"), Text("PARAM_MAX"), lkdh[2]));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s %d%% %s%s (%s%d)",
+                            Text("UIIT_STT_DAMAGE"),
+                            lkdh[1],
+                            Text("PARAM_MP"),
+                            Text("PARAM_ABSORB"),
+                            Text("PARAM_MAX"),
+                            lkdh[2]
+                        )
+                    );
             }
             var mcap = ps.First(Code("mcap"));
             if (mcap != null && mcap.Length > 0)
-                AppendLine(sb, Fmt("%s %s (%s %s %s %s %d)", Text("SN_ITEM_ETC_TRANS_MONSTER"), Text("UIIT_STT_EU_MAKE"),
-                    Text("UIIT_STT_EU_POSSIBLE"), Text("UIIT_STT_MONSTER"), Text("PARAM_LV"), mcap[0]));
+                AppendLine(
+                    sb,
+                    Fmt(
+                        "%s %s (%s %s %s %s %d)",
+                        Text("SN_ITEM_ETC_TRANS_MONSTER"),
+                        Text("UIIT_STT_EU_MAKE"),
+                        Text("UIIT_STT_EU_POSSIBLE"),
+                        Text("UIIT_STT_MONSTER"),
+                        Text("PARAM_LV"),
+                        mcap[0]
+                    )
+                );
             var msch = ps.First(Code("msch"));
             if (!extended && msch != null && msch.Length > 1 && msch[1] != 0)
-                AppendLine(sb, Fmt("%s %s %s %s %d", Text("PARAM_MAX"), Text("UIIT_STT_EU_TRANS"),
-                    Text("UIIT_STT_EU_POSSIBLE"), Text("PARAM_LV"), msch[1]));
+                AppendLine(
+                    sb,
+                    Fmt(
+                        "%s %s %s %s %d",
+                        Text("PARAM_MAX"),
+                        Text("UIIT_STT_EU_TRANS"),
+                        Text("UIIT_STT_EU_POSSIBLE"),
+                        Text("PARAM_LV"),
+                        msch[1]
+                    )
+                );
             var pmhp = ps.First(Code("pmhp"));
             if (pmhp != null)
             {
                 if (pmhp.Length > 1 && pmhp[1] != 0)
-                    AppendLine(sb, Fmt("%s%s %d %s", Text("PARAM_MAX"), Text("PARAM_HP"), pmhp[1], Text("PARAM_DECREASE")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s%s %d %s", Text("PARAM_MAX"), Text("PARAM_HP"), pmhp[1], Text("PARAM_DECREASE"))
+                    );
                 if (pmhp.Length > 2 && pmhp[2] != 0)
-                    AppendLine(sb, Fmt("%s%s %d%% %s", Text("PARAM_MAX"), Text("PARAM_HP"), pmhp[2], Text("PARAM_DECREASE")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s%s %d%% %s", Text("PARAM_MAX"), Text("PARAM_HP"), pmhp[2], Text("PARAM_DECREASE"))
+                    );
             }
             var pmmp = ps.First(Code("pmmp"));
             if (pmmp != null)
             {
                 if (pmmp.Length > 1 && pmmp[1] != 0)
-                    AppendLine(sb, Fmt("%s%s %d %s", Text("PARAM_MAX"), Text("PARAM_MP"), pmmp[1], Text("PARAM_DECREASE")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s%s %d %s", Text("PARAM_MAX"), Text("PARAM_MP"), pmmp[1], Text("PARAM_DECREASE"))
+                    );
                 if (pmmp.Length > 2 && pmmp[2] != 0)
-                    AppendLine(sb, Fmt("%s%s %d%% %s", Text("PARAM_MAX"), Text("PARAM_MP"), pmmp[2], Text("PARAM_DECREASE")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s%s %d%% %s", Text("PARAM_MAX"), Text("PARAM_MP"), pmmp[2], Text("PARAM_DECREASE"))
+                    );
             }
             var pmdp = ps.First(Code("pmdp"));
             if (pmdp != null)
             {
                 if (pmdp.Length > 1 && pmdp[1] != 0)
-                    AppendLine(sb, Fmt("%s%s %d%% %s", Text("PARAM_MAX"), Text("PARAM_PD"), pmdp[1], Text("PARAM_DECREASE")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s%s %d%% %s", Text("PARAM_MAX"), Text("PARAM_PD"), pmdp[1], Text("PARAM_DECREASE"))
+                    );
                 if (pmdp.Length > 2 && pmdp[2] != 0)
-                    AppendLine(sb, Fmt("%s%s %d%% %s", Text("PARAM_MAX"), Text("PARAM_MD"), pmdp[2], Text("PARAM_DECREASE")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s%s %d%% %s", Text("PARAM_MAX"), Text("PARAM_MD"), pmdp[2], Text("PARAM_DECREASE"))
+                    );
             }
             var pmdg = ps.First(Code("pmdg"));
             if (pmdg != null)
@@ -1114,7 +1402,10 @@ internal static partial class SkillInfoService
         {
             var dgmp = ps.First(Code("dgmp"));
             if (dgmp != null && dgmp.Length > 0 && dgmp[0] != 0)
-                AppendLine(sb, Fmt("%s %d%% %s %s", Text("UIIT_STT_DAMAGE"), dgmp[0], Text("PARAM_MP"), Text("PARAM_ABSORB")));
+                AppendLine(
+                    sb,
+                    Fmt("%s %d%% %s %s", Text("UIIT_STT_DAMAGE"), dgmp[0], Text("PARAM_MP"), Text("PARAM_ABSORB"))
+                );
             var chcr = ps.First(Code("chcr"));
             if (chcr != null && chcr.Length > 0 && chcr[0] != 0)
                 AppendEndBuffLine(sb, "PARAM_HP", chcr[0]);
@@ -1137,8 +1428,18 @@ internal static partial class SkillInfoService
             if (resu != null)
             {
                 if (resu.Length > 1 && resu[1] != 0)
-                    AppendLine(sb, Fmt("%s(%s %d, %s %d%% %s)", Text("PARAM_RESU"), Text("UIIT_STT_LEVEL_LV"), resu[0],
-                        Text("PARAM_LOSE_EXP"), resu[1], Text("PARAM_RESTORE")));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s(%s %d, %s %d%% %s)",
+                            Text("PARAM_RESU"),
+                            Text("UIIT_STT_LEVEL_LV"),
+                            resu[0],
+                            Text("PARAM_LOSE_EXP"),
+                            resu[1],
+                            Text("PARAM_RESTORE")
+                        )
+                    );
                 else if (resu.Length > 0 && resu[0] != 0)
                     AppendLine(sb, Fmt("%s(%s %d)", Text("PARAM_RESU"), Text("UIIT_STT_LEVEL_LV"), resu[0]));
                 else
@@ -1165,12 +1466,14 @@ internal static partial class SkillInfoService
 
         private static string SetCodeText(int value)
         {
-            if (value == 0) return string.Empty;
+            if (value == 0)
+                return string.Empty;
             var chars = new List<char>(4);
             for (var shift = 24; shift >= 0; shift -= 8)
             {
                 var ch = (value >> shift) & 0xFF;
-                if (ch == 0) continue;
+                if (ch == 0)
+                    continue;
                 chars.Add((char)ch);
             }
             return new string(chars.ToArray());
@@ -1200,7 +1503,13 @@ internal static partial class SkillInfoService
             else if (code == "RPTU")
                 line = Fmt("%s %s %d %s ", Text("PARAM_PS"), Text("PARAM_POWER"), value, Text("PARAM_INCREASE"));
             else if (code == "RPBU" || code == "STDU")
-                line = Fmt("%s %.1f%s %s ", Text("PARAM_DURA"), value / 1000.0, Text("PARAM_SECOND"), Text("PARAM_INCREASE"));
+                line = Fmt(
+                    "%s %.1f%s %s ",
+                    Text("PARAM_DURA"),
+                    value / 1000.0,
+                    Text("PARAM_SECOND"),
+                    Text("PARAM_INCREASE")
+                );
             else if (code == "STSP")
                 line = Fmt("%s %d%% %s", Text("PARAM_HSTE"), value, Text("PARAM_INCREASE"));
             else if (code == "CBAT" || code == "DGAT")
@@ -1222,16 +1531,33 @@ internal static partial class SkillInfoService
             else if (code == "MUCR" || code == "DSCR")
                 line = Fmt("%s %d %s", Text("PARAM_RESIST"), value, Text("PARAM_INCREASE"));
             else if (code == "DSMD")
-                line = Fmt("%s %d %s (%s %d %s)", Text("PARAM_PSKILL_CONSUME_MP"), setv.Length > 2 ? setv[2] : 0,
-                    Text("PARAM_DECREASE"), Text("PARAM_MAX"), value, Text("PARAM_DECREASE"));
+                line = Fmt(
+                    "%s %d %s (%s %d %s)",
+                    Text("PARAM_PSKILL_CONSUME_MP"),
+                    setv.Length > 2 ? setv[2] : 0,
+                    Text("PARAM_DECREASE"),
+                    Text("PARAM_MAX"),
+                    value,
+                    Text("PARAM_DECREASE")
+                );
             else if (code == "HLRU")
                 line = Fmt("%s %d%% %s", Text("PARAM_HEAL_HP"), value, Text("PARAM_INCREASE"));
             else if (code == "BDMD" || code == "HLMD")
                 line = Fmt("%s %d%% %s", Text("PARAM_PSKILL_CONSUME_MP"), value, Text("PARAM_DECREASE"));
             else if (code == "HLFS" || code == "HLMI" || code == "HLBP" || code == "HLSM")
             {
-                var statKey = code == "HLFS" ? "PARAM_STR" : code == "HLMI" ? "PARAM_INT" : code == "HLBP" ? "PARAM_PD" : "PARAM_MD";
-                line = Fmt("%s %s %d %s", Text("UIIT_STT_EU_WHEN_A_BLESSING"), Text(statKey), value, Text("PARAM_INCREASE"));
+                var statKey =
+                    code == "HLFS" ? "PARAM_STR"
+                    : code == "HLMI" ? "PARAM_INT"
+                    : code == "HLBP" ? "PARAM_PD"
+                    : "PARAM_MD";
+                line = Fmt(
+                    "%s %s %d %s",
+                    Text("UIIT_STT_EU_WHEN_A_BLESSING"),
+                    Text(statKey),
+                    value,
+                    Text("PARAM_INCREASE")
+                );
             }
             if (line != null)
                 AppendLine(sb, line);
@@ -1306,9 +1632,20 @@ internal static partial class SkillInfoService
                 AppendLine(sb, Fmt(Text("PARAM_GOLD_DROP_RATE"), gdr[0]));
         }
 
-        private enum CureLineStyle { Power, Grade, Probability }
+        private enum CureLineStyle
+        {
+            Power,
+            Grade,
+            Probability,
+        }
 
-        private void AppendCureLine(StringBuilder sb, CureLineStyle style, string stateKey, string actionKey, int[] values)
+        private void AppendCureLine(
+            StringBuilder sb,
+            CureLineStyle style,
+            string stateKey,
+            string actionKey,
+            int[] values
+        )
         {
             string line;
             switch (style)
@@ -1320,8 +1657,15 @@ internal static partial class SkillInfoService
                     line = Fmt("%s%s (%d %s)", Text(stateKey), Text(actionKey), values[2], Text("UIIT_STT_GRADE"));
                     break;
                 default:
-                    line = Fmt("%s%s %d%% %s (%d %s)", Text(stateKey), Text("UIIT_STT_PROBABILITY"), values[1],
-                        Text(actionKey), values[2], Text("UIIT_STT_GRADE"));
+                    line = Fmt(
+                        "%s%s %d%% %s (%d %s)",
+                        Text(stateKey),
+                        Text("UIIT_STT_PROBABILITY"),
+                        values[1],
+                        Text(actionKey),
+                        values[2],
+                        Text("UIIT_STT_GRADE")
+                    );
                     break;
             }
             AppendLine(sb, line);
@@ -1349,10 +1693,24 @@ internal static partial class SkillInfoService
 
         private void AppendImbueCureLines(StringBuilder sb, int[] values, string actionKey)
         {
-            AppendCureGroup(sb, CureLineStyle.Power, values, 0x1C, "PARAM_WEAKLY",
-                new[] { (0x04u, "PARAM_ES"), (0x08u, "PARAM_BU"), (0x10u, "PARAM_PS") }, actionKey);
-            AppendCureGroup(sb, CureLineStyle.Power, values, 0x03, "PARAM_RESTRICTION",
-                new[] { (0x01u, "PARAM_FZ"), (0x02u, "PARAM_FB") }, actionKey);
+            AppendCureGroup(
+                sb,
+                CureLineStyle.Power,
+                values,
+                0x1C,
+                "PARAM_WEAKLY",
+                new[] { (0x04u, "PARAM_ES"), (0x08u, "PARAM_BU"), (0x10u, "PARAM_PS") },
+                actionKey
+            );
+            AppendCureGroup(
+                sb,
+                CureLineStyle.Power,
+                values,
+                0x03,
+                "PARAM_RESTRICTION",
+                new[] { (0x01u, "PARAM_FZ"), (0x02u, "PARAM_FB") },
+                actionKey
+            );
             if ((values[0] & 0x20) != 0)
                 AppendCureLine(sb, CureLineStyle.Power, "PARAM_CURSING", actionKey, values);
         }
@@ -1363,14 +1721,32 @@ internal static partial class SkillInfoService
                 AppendCureLine(sb, style, "PARAM_STONE", actionKey, values);
             if ((values[0] & 0x4000) != 0)
                 AppendCureLine(sb, style, "PARAM_STUN", actionKey, values);
-            AppendCureGroup(sb, style, values, 0x1E2800, "PARAM_WEAKLY",
+            AppendCureGroup(
+                sb,
+                style,
+                values,
+                0x1E2800,
+                "PARAM_WEAKLY",
                 new[]
                 {
-                    (0x000800u, "PARAM_BLOOD"), (0x002000u, "PARAM_DN"), (0x020000u, "PARAM_CURSE_PD"),
-                    (0x040000u, "PARAM_CURSE_MD"), (0x080000u, "PARAM_CURSE_STR"), (0x100000u, "PARAM_CURSE_INT"),
-                }, actionKey);
-            AppendCureGroup(sb, style, values, 0x1C0, "PARAM_RESTRICTION",
-                new[] { (0x040u, "PARAM_SLEEP"), (0x080u, "PARAM_ROOT"), (0x100u, "PARAM_SLOW") }, actionKey);
+                    (0x000800u, "PARAM_BLOOD"),
+                    (0x002000u, "PARAM_DN"),
+                    (0x020000u, "PARAM_CURSE_PD"),
+                    (0x040000u, "PARAM_CURSE_MD"),
+                    (0x080000u, "PARAM_CURSE_STR"),
+                    (0x100000u, "PARAM_CURSE_INT"),
+                },
+                actionKey
+            );
+            AppendCureGroup(
+                sb,
+                style,
+                values,
+                0x1C0,
+                "PARAM_RESTRICTION",
+                new[] { (0x040u, "PARAM_SLEEP"), (0x080u, "PARAM_ROOT"), (0x100u, "PARAM_SLOW") },
+                actionKey
+            );
             if ((values[0] & 0x1E18600) != 0)
             {
                 AppendCureLine(sb, style, "PARAM_CURSING", actionKey, values);
@@ -1378,16 +1754,25 @@ internal static partial class SkillInfoService
             }
             var curseBits = new[]
             {
-                (0x0000020u, "PARAM_ZB"), (0x0000200u, "PARAM_FEAR"), (0x0000400u, "PARAM_MYOPIA"),
-                (0x0008000u, "PARAM_DISEASE"), (0x0010000u, "PARAM_CHAOS"), (0x0200000u, "PARAM_CURSE_HP"),
-                (0x0400000u, "PARAM_CURSIE_MP"), (0x0800000u, "PARAM_CUNTROL"), (0x1000000u, "PARAM_TIME_BOMB"),
+                (0x0000020u, "PARAM_ZB"),
+                (0x0000200u, "PARAM_FEAR"),
+                (0x0000400u, "PARAM_MYOPIA"),
+                (0x0008000u, "PARAM_DISEASE"),
+                (0x0010000u, "PARAM_CHAOS"),
+                (0x0200000u, "PARAM_CURSE_HP"),
+                (0x0400000u, "PARAM_CURSIE_MP"),
+                (0x0800000u, "PARAM_CUNTROL"),
+                (0x1000000u, "PARAM_TIME_BOMB"),
             };
             for (var i = 0; i < curseBits.Length; i++)
             {
                 if ((values[0] & curseBits[i].Item1) == 0)
                     continue;
                 if (i == 0 && style == CureLineStyle.Grade)
-                    AppendLine(sb, Fmt("%s%s (%s %d)", Text("PARAM_ZB"), Text(actionKey), Text("PARAM_POWER"), values[2]));
+                    AppendLine(
+                        sb,
+                        Fmt("%s%s (%s %d)", Text("PARAM_ZB"), Text(actionKey), Text("PARAM_POWER"), values[2])
+                    );
                 else
                     AppendCureLine(sb, style, curseBits[i].Item2, actionKey, values);
             }
@@ -1401,7 +1786,10 @@ internal static partial class SkillInfoService
                 if ((values[0] & (1u << i)) == 0)
                     continue;
                 if (detectKey != null)
-                    AppendLine(sb, Fmt("%s %s %d %s", Text(keys[i]), Text(detectKey), values[1], Text("UIIT_STT_GRADE")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s %s %d %s", Text(keys[i]), Text(detectKey), values[1], Text("UIIT_STT_GRADE"))
+                    );
                 else
                     AppendLine(sb, Fmt("%s %d %s", Text(keys[i]), values[1], Text("UIIT_STT_GRADE")));
             }
@@ -1428,22 +1816,61 @@ internal static partial class SkillInfoService
             if (dmgr != null)
             {
                 if (dmgr.Length > 0 && dmgr[0] != 0)
-                    AppendLine(sb, Fmt("%s %s %s %d%%", Text("UIIT_STT_DAMAGE"), Text("PARAM_RETURN"),
-                        Text("UIIT_STT_PROBABILITY"), dmgr[0]));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s %s %s %d%%",
+                            Text("UIIT_STT_DAMAGE"),
+                            Text("PARAM_RETURN"),
+                            Text("UIIT_STT_PROBABILITY"),
+                            dmgr[0]
+                        )
+                    );
                 if (dmgr.Length > 1 && dmgr[1] != 0)
-                    AppendLine(sb, Fmt("%s %s %s %d%%", Text("UIIT_STT_PHY_DAMAGE"), Text("PARAM_RETURN"),
-                        Text("UIIT_STT_EU_RATIO"), dmgr[1]));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s %s %s %d%%",
+                            Text("UIIT_STT_PHY_DAMAGE"),
+                            Text("PARAM_RETURN"),
+                            Text("UIIT_STT_EU_RATIO"),
+                            dmgr[1]
+                        )
+                    );
                 if (dmgr.Length > 2 && dmgr[2] != 0)
-                    AppendLine(sb, Fmt("%s %s %s %d%%", Text("UIIT_STT_MAG_DAMAGE"), Text("PARAM_RETURN"),
-                        Text("UIIT_STT_EU_RATIO"), dmgr[2]));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s %s %s %d%%",
+                            Text("UIIT_STT_MAG_DAMAGE"),
+                            Text("PARAM_RETURN"),
+                            Text("UIIT_STT_EU_RATIO"),
+                            dmgr[2]
+                        )
+                    );
                 if (dmgr.Length > 3 && dmgr[3] != 0)
-                    AppendLine(sb, Fmt("%s %s %s %.1fm", Text("UIIT_STT_DAMAGE"), Text("PARAM_RETURN"),
-                        Text("UIIT_STT_RADIUS"), dmgr[3] / 10.0));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s %s %s %.1fm",
+                            Text("UIIT_STT_DAMAGE"),
+                            Text("PARAM_RETURN"),
+                            Text("UIIT_STT_RADIUS"),
+                            dmgr[3] / 10.0
+                        )
+                    );
             }
             var abnb = ps.First(Code("abnb"));
             if (abnb != null && abnb.Length > 0 && abnb[0] != 0)
-                AppendLine(sb, Fmt("%s %d%s", Text("UIIT_STT_EU_ABNORMAL_VALID_RANGE"), abnb[0] / 10,
-                    Text("UIIT_STT_DISTANCE_UNIT")));
+                AppendLine(
+                    sb,
+                    Fmt(
+                        "%s %d%s",
+                        Text("UIIT_STT_EU_ABNORMAL_VALID_RANGE"),
+                        abnb[0] / 10,
+                        Text("UIIT_STT_DISTANCE_UNIT")
+                    )
+                );
             var dtt = ps.First(Code("dtt"));
             if (dtt != null)
                 AppendStealthLines(sb, dtt, "PARAM_DETECT");
@@ -1455,7 +1882,10 @@ internal static partial class SkillInfoService
                 AppendStealthLines(sb, hide, null);
             var dcri = ps.First(Code("dcri"));
             if (dcri != null && dcri.Length > 0 && dcri[0] != 0)
-                AppendLine(sb, Fmt("%s %s %d %s", Text("PARAM_CRITICAL"), Text("PARAM_ER"), dcri[0], Text("PARAM_INCREASE")));
+                AppendLine(
+                    sb,
+                    Fmt("%s %s %d %s", Text("PARAM_CRITICAL"), Text("PARAM_ER"), dcri[0], Text("PARAM_INCREASE"))
+                );
             var stns = ps.First(Code("stns"));
             if (stns != null)
             {
@@ -1473,8 +1903,30 @@ internal static partial class SkillInfoService
         {
             private static readonly string[] SlotCodes =
             {
-                "fz", "fb", "es", "bu", "ps", "se", "rt", "sl", "fe", "my", "bl", "dn",
-                "st", "ds", "ca", "cssr", "csit", "cspd", "csmd", "cshp", "csmp", "tb", "kb", "ko",
+                "fz",
+                "fb",
+                "es",
+                "bu",
+                "ps",
+                "se",
+                "rt",
+                "sl",
+                "fe",
+                "my",
+                "bl",
+                "dn",
+                "st",
+                "ds",
+                "ca",
+                "cssr",
+                "csit",
+                "cspd",
+                "csmd",
+                "cshp",
+                "csmp",
+                "tb",
+                "kb",
+                "ko",
             };
 
             private readonly int[][] _values = new int[24][];
@@ -1492,7 +1944,10 @@ internal static partial class SkillInfoService
                     if (values == null || values.Length == 0)
                         continue;
                     _values[slot] = values;
-                    _value[slot] = slot == 22 ? values[0] : values.Length > 1 ? values[1] : 0;
+                    _value[slot] =
+                        slot == 22 ? values[0]
+                        : values.Length > 1 ? values[1]
+                        : 0;
                     if (slot == 23)
                         _knockdownLevel = values[0];
                     _count[slot] += hits;
@@ -1507,12 +1962,35 @@ internal static partial class SkillInfoService
                         continue;
                     var key = "PARAM_" + ImbueCodes[slot].ToUpperInvariant();
                     if (slot == 3)
-                        AppendLine(sb, Fmt("%s%s %d%% (%d%s %s%d, %s %d)", ctx.Text(key), ctx.Text("UIIT_STT_PROBABILITY"),
-                            _value[slot], _count[slot], ctx.Text("UIIT_STT_COUNT"), ctx.Text("PARAM_POWER"),
-                            _values[slot][0], ctx.Text("UIIT_STT_LEVEL_LV"), _values[slot].Length > 2 ? _values[slot][2] : 0));
+                        AppendLine(
+                            sb,
+                            Fmt(
+                                "%s%s %d%% (%d%s %s%d, %s %d)",
+                                ctx.Text(key),
+                                ctx.Text("UIIT_STT_PROBABILITY"),
+                                _value[slot],
+                                _count[slot],
+                                ctx.Text("UIIT_STT_COUNT"),
+                                ctx.Text("PARAM_POWER"),
+                                _values[slot][0],
+                                ctx.Text("UIIT_STT_LEVEL_LV"),
+                                _values[slot].Length > 2 ? _values[slot][2] : 0
+                            )
+                        );
                     else
-                        AppendLine(sb, Fmt("%s%s %d%% (%d%s %s%d)", ctx.Text(key), ctx.Text("UIIT_STT_PROBABILITY"),
-                            _value[slot], _count[slot], ctx.Text("UIIT_STT_COUNT"), ctx.Text("PARAM_POWER"), _values[slot][0]));
+                        AppendLine(
+                            sb,
+                            Fmt(
+                                "%s%s %d%% (%d%s %s%d)",
+                                ctx.Text(key),
+                                ctx.Text("UIIT_STT_PROBABILITY"),
+                                _value[slot],
+                                _count[slot],
+                                ctx.Text("UIIT_STT_COUNT"),
+                                ctx.Text("PARAM_POWER"),
+                                _values[slot][0]
+                            )
+                        );
                 }
                 for (var i = 0; i < StateCodes.Length; i++)
                 {
@@ -1520,19 +1998,54 @@ internal static partial class SkillInfoService
                     if (_count[slot] == 0 || _values[slot] == null)
                         continue;
                     var values = _values[slot];
-                    AppendLine(sb, Fmt("%s %d%s (%s%d%% %d%s, %.1f%s)", ctx.Text(StateKeyForCode(StateCodes[i])),
-                        values.Length > 2 ? values[2] : 0, ctx.Text("UIIT_STT_GRADE"), ctx.Text("UIIT_STT_PROBABILITY"),
-                        _value[slot], _count[slot], ctx.Text("UIIT_STT_COUNT"), values[0] / 1000.0, ctx.Text("PARAM_SECOND")));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s %d%s (%s%d%% %d%s, %.1f%s)",
+                            ctx.Text(StateKeyForCode(StateCodes[i])),
+                            values.Length > 2 ? values[2] : 0,
+                            ctx.Text("UIIT_STT_GRADE"),
+                            ctx.Text("UIIT_STT_PROBABILITY"),
+                            _value[slot],
+                            _count[slot],
+                            ctx.Text("UIIT_STT_COUNT"),
+                            values[0] / 1000.0,
+                            ctx.Text("PARAM_SECOND")
+                        )
+                    );
                 }
                 if (_count[21] != 0 && _values[21] != null && _values[21].Length > 2)
-                    AppendLine(sb, Fmt("%s %d%s (%s%d%% %d%s)", ctx.Text("PARAM_TIME_BOMB"), _values[21][2],
-                        ctx.Text("UIIT_STT_GRADE"), ctx.Text("UIIT_STT_PROBABILITY"), _value[21], _count[21],
-                        ctx.Text("UIIT_STT_COUNT")));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s %d%s (%s%d%% %d%s)",
+                            ctx.Text("PARAM_TIME_BOMB"),
+                            _values[21][2],
+                            ctx.Text("UIIT_STT_GRADE"),
+                            ctx.Text("UIIT_STT_PROBABILITY"),
+                            _value[21],
+                            _count[21],
+                            ctx.Text("UIIT_STT_COUNT")
+                        )
+                    );
                 if (_count[22] != 0)
-                    AppendLine(sb, Fmt("%s %d%% (%d%s)", ctx.Text("PARAM_KB"), _value[22], _count[22], ctx.Text("UIIT_STT_COUNT")));
+                    AppendLine(
+                        sb,
+                        Fmt("%s %d%% (%d%s)", ctx.Text("PARAM_KB"), _value[22], _count[22], ctx.Text("UIIT_STT_COUNT"))
+                    );
                 if (_count[23] != 0)
-                    AppendLine(sb, Fmt("%s %d%%(%d%s, %s %d)", ctx.Text("PARAM_KO"), _value[23], _count[23],
-                        ctx.Text("UIIT_STT_COUNT"), ctx.Text("UIIT_STT_LEVEL_LV"), _knockdownLevel));
+                    AppendLine(
+                        sb,
+                        Fmt(
+                            "%s %d%%(%d%s, %s %d)",
+                            ctx.Text("PARAM_KO"),
+                            _value[23],
+                            _count[23],
+                            ctx.Text("UIIT_STT_COUNT"),
+                            ctx.Text("UIIT_STT_LEVEL_LV"),
+                            _knockdownLevel
+                        )
+                    );
             }
         }
     }
