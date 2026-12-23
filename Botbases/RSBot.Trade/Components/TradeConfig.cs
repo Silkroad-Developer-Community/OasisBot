@@ -127,10 +127,20 @@ internal static class TradeConfig
         }
         set
         {
-            foreach (var scriptList in value)
-                PlayerConfig.Profile.Trade.RouteScripts[scriptList.Key] = scriptList.Value;
+            var routeScripts =
+                PlayerConfig.Profile.Trade.RouteScripts ?? new Dictionary<string, List<string>>(16);
 
-            RouteScriptList = value.Keys.ToList();
+            foreach (var scriptList in value)
+                routeScripts[scriptList.Key] = scriptList.Value;
+
+            PlayerConfig.Profile.Trade.RouteScripts = routeScripts;
+
+            var routeScriptList = RouteScriptList;
+            foreach (var listName in value.Keys)
+                if (!routeScriptList.Contains(listName))
+                    routeScriptList.Add(listName);
+
+            RouteScriptList = routeScriptList;
         }
     }
 }
