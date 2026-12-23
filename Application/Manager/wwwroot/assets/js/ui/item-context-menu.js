@@ -1,4 +1,4 @@
-import { api } from '../api.js';
+import { api, getProfileSyncTargets } from '../api.js';
 import { state, findSessionForProfile } from '../state.js';
 import { createContextMenu } from './context-menu.js';
 import { refreshIcons, setMessage } from './dom.js';
@@ -22,6 +22,28 @@ async function runInventoryAction(profile, action, payload = {}) {
   } catch (error) {
     setMessage(error.message || 'Inventory action failed.');
   }
+}
+
+async function useInventoryItem(profile, itemId) {
+  if (!profile || !itemId) return;
+  const targets = getProfileSyncTargets(profile).filter(
+    (target) => target.toLowerCase() === profile.toLowerCase() || isSessionRunning(target)
+  );
+  const errors = [];
+  let succeeded = 0;
+  for (const target of targets) {
+    try {
+      await api(`/v1/profiles/${encodeURIComponent(target)}/inventory/action`, {
+        method: 'POST',
+        body: JSON.stringify({ action: 'use-item', container: 'inventory', itemId })
+      });
+      succeeded += 1;
+    } catch (error) {
+      errors.push(`${target}: ${error.message}`);
+    }
+  }
+  if (succeeded > 0) window.dispatchEvent(new CustomEvent('inventory-changed', { detail: { profile } }));
+  if (errors.length) setMessage(`Item use failed for ${errors.join('; ')}`);
 }
 
 async function toggleInventoryConfig(profile, key, codeName) {
@@ -92,8 +114,8 @@ export function openItemContextMenu(event, { item, profile = state.selectedProfi
       items.push({
         label: 'Use',
         icon: 'play',
-        disabled: !running || !canUseItem(item),
-        action: () => void runInventoryAction(profile, 'use', { container: 'inventory', slot })
+        disabled: !running || !canUseItem(item) || !itemId,
+        action: () => void useInventoryItem(profile, itemId)
       });
       if (isReverseScrollItem(item)) {
         items.push({

@@ -78,6 +78,11 @@ internal sealed class MapTeleportRequest
     public uint TargetId { get; set; }
 }
 
+internal sealed class MapSetReturnPointRequest
+{
+    public uint NpcUid { get; set; }
+}
+
 internal sealed class MapNpcOpenRequest
 {
     public string Code { get; set; }
@@ -333,6 +338,22 @@ internal static class MapEndpoints
                 throw new InvalidOperationException("Start a worker to execute teleport actions.");
 
             var command = $"map-teleport {request.NpcUid} {request.TargetId}";
+            var workerResponse = await context.Services.SendAsync(session.Id, command).ConfigureAwait(false);
+            return ManagerApiResponses.Worker(workerResponse);
+        });
+
+        router.MapPost("/v1/profiles/{profile}/map/set-return-point", async context =>
+        {
+            var request = context.ReadJson<MapSetReturnPointRequest>();
+            if (request == null || request.NpcUid == 0)
+                return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "A valid gate NPC UID is required.");
+
+            var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            var session = FindSession(context, profile);
+            if (session == null)
+                throw new InvalidOperationException("Start a worker to set a return point.");
+
+            var command = $"map-set-return-point {request.NpcUid.ToString(CultureInfo.InvariantCulture)}";
             var workerResponse = await context.Services.SendAsync(session.Id, command).ConfigureAwait(false);
             return ManagerApiResponses.Worker(workerResponse);
         });

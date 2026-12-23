@@ -18,6 +18,7 @@ internal sealed class MasteryTrainer
     private const int ResponseTimeoutMilliseconds = 2000;
     private static readonly TimeSpan StepDelay = TimeSpan.FromMilliseconds(300);
 
+    private static string _lastSkillStopReason;
     private readonly object _syncRoot = new();
     private bool _running;
     private bool _pending;
@@ -404,11 +405,26 @@ internal sealed class MasteryTrainer
         Finished:
         var learnedLevels = cells.Sum(cell => cell.LearnedLevel) - initialLearned;
         if (learnedLevels > 0)
+        {
+            _lastSkillStopReason = null;
             Log.Notify($"[Leveling] Mastery skill learning finished: {learnedLevels} skill level(s) learned.");
+        }
         if (insufficientSp)
-            Log.Notify("[Leveling] Mastery skill learning stopped: insufficient skill points.");
+        {
+            if (_lastSkillStopReason != "insufficient skill points")
+            {
+                _lastSkillStopReason = "insufficient skill points";
+                Log.Notify("[Leveling] Mastery skill learning stopped: insufficient skill points.");
+            }
+        }
         else if (learnedLevels == 0 && !string.IsNullOrEmpty(stopReason))
-            Log.Debug($"[Leveling] Mastery skill learning stopped: {stopReason}.");
+        {
+            if (!string.Equals(_lastSkillStopReason, stopReason, StringComparison.Ordinal))
+            {
+                _lastSkillStopReason = stopReason;
+                Log.Debug($"[Leveling] Mastery skill learning stopped: {stopReason}.");
+            }
+        }
     }
 
     private static bool EvaluateLevel(

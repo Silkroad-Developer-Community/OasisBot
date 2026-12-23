@@ -3178,6 +3178,55 @@ async function executeReturnPoint(point) {
   setStatus(errors.join('; ') || 'Return point teleport failed.', true);
 }
 
+function isReturnPointGate(entity) {
+  if (!entity || Number(entity.uid) <= 0) return false;
+  if (entity.category !== 'teleporter' && entity.category !== 'npc') return false;
+  const name = String(entity.name || '').toLowerCase();
+  const servername = String(entity.servername || '').toLowerCase();
+  return name.includes('dimensional gate') || servername.includes('_gate');
+}
+
+async function setReturnPoint(entity) {
+  if (!state.selectedProfile || !entity || Number(entity.uid) <= 0) return;
+  clearPendingNpcAction();
+  const { profiles, skipped } = getMoveProfiles();
+  if (!profiles.length) {
+    setStatus('Start a worker before setting a return point.', true);
+    return;
+  }
+
+  const uid = Math.trunc(Number(entity.uid));
+  const applied = [];
+  const errors = [];
+  for (const profile of profiles) {
+    try {
+      await api(`/v1/profiles/${encodeURIComponent(profile)}/map/set-return-point`, {
+        method: 'POST',
+        body: JSON.stringify({ npcUid: uid })
+      });
+      applied.push(profile);
+    } catch (error) {
+      errors.push(`${profile}: ${error.message}`);
+    }
+  }
+
+  const gateName = entity.name || 'Dimensional Gate';
+  if (profiles.length === 1 && applied.length === 1) {
+    setStatus(`Return point designated at ${gateName} · UID ${uid}`, true);
+    return;
+  }
+  if (applied.length) {
+    const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
+    const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
+    setStatus(
+      `Return point designated on ${applied.length} profile${applied.length === 1 ? '' : 's'} at ${gateName} · UID ${uid}${skippedText}${errorText}`,
+      true
+    );
+    return;
+  }
+  setStatus(errors.join('; ') || 'Could not designate return point.', true);
+}
+
 async function executeTeleport(npc, link) {
   if (!state.selectedProfile) return;
   clearPendingNpcAction();
@@ -3345,6 +3394,14 @@ function showMapContextMenu(event) {
           action: () => void copyEntityDetails(entity)
         }
       );
+      if (isReturnPointGate(entity)) {
+        items.push({ separator: true });
+        items.push({
+          label: 'Set as return point',
+          icon: 'map-pin',
+          action: () => void setReturnPoint(entity)
+        });
+      }
       const npcServices = getNpcServices(entity).filter((service) => ACTIONABLE_NPC_SERVICES.has(service));
       if (npcServices.length) {
         const inRange = isNpcInRange(entity);

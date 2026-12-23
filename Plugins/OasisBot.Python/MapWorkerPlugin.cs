@@ -45,6 +45,7 @@ namespace OasisBot.Python
                 || text.Equals("map-stop", StringComparison.OrdinalIgnoreCase)
                 || text.StartsWith("map-navmesh ", StringComparison.OrdinalIgnoreCase)
                 || text.StartsWith("map-return-point ", StringComparison.OrdinalIgnoreCase)
+                || text.StartsWith("map-set-return-point ", StringComparison.OrdinalIgnoreCase)
                 || text.StartsWith("map-npc-open ", StringComparison.OrdinalIgnoreCase)
                 || text.StartsWith("map-npc-buy ", StringComparison.OrdinalIgnoreCase)
                 || text.StartsWith("map-npc-storage ", StringComparison.OrdinalIgnoreCase);
@@ -87,6 +88,9 @@ namespace OasisBot.Python
 
             if (text.StartsWith("map-return-point ", StringComparison.OrdinalIgnoreCase))
                 return HandleReturnPoint(text);
+
+            if (text.StartsWith("map-set-return-point ", StringComparison.OrdinalIgnoreCase))
+                return HandleSetReturnPoint(text);
 
             if (text.StartsWith("map-npc-open ", StringComparison.OrdinalIgnoreCase))
                 return HandleNpcOpen(text);
@@ -1173,6 +1177,33 @@ namespace OasisBot.Python
                 return Failure("The reverse return scroll could not be used.");
 
             return new WorkerCommandResult { Success = true, Data = new { teleporting = true, pointId } };
+        }
+
+        private static WorkerCommandResult HandleSetReturnPoint(string command)
+        {
+            if (!Game.Ready || Game.Player == null)
+                return Failure("The session is not connected to a character.");
+
+            var parts = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (
+                parts.Length < 2
+                || !uint.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var npcUid)
+                || npcUid == 0
+            )
+                return Failure("Map set return point requires a valid NPC UID.");
+
+            if (!SpawnManager.TryGetEntity<SpawnedBionic>(npcUid, out var entity) || entity == null)
+                return Failure("The gate NPC is no longer nearby.");
+
+            var packet = new Packet(0x7059);
+            packet.WriteUInt(entity.UniqueId);
+            PacketManager.SendPacket(packet, PacketDestination.Server);
+
+            return new WorkerCommandResult
+            {
+                Success = true,
+                Data = new { designated = true, npcUid = entity.UniqueId },
+            };
         }
 
         private static WorkerCommandResult HandleTeleport(string command)

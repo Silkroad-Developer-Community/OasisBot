@@ -981,6 +981,9 @@ public class Player : SpawnedBionic
 
         if (!PlayerConfig.Profile.Protection.CheckNoArrows)
         {
+            Log.Warn(
+                $"Stopping bot: no correct ammunition found for the equipped weapon [{currentWeapon.Record.CodeName}]."
+            );
             Kernel.Bot.Stop();
             return;
         }

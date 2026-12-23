@@ -474,28 +474,6 @@ async function runAction(action, payload = {}, container = selectedContainer) {
   }
 }
 
-async function useItem(item) {
-  const profile = state.selectedProfile;
-  if (!profile || !item?.itemId) return;
-  const targets = getProfileSyncTargets(profile);
-  const errors = [];
-  for (const target of targets) {
-    try {
-      await api(`/v1/profiles/${encodeURIComponent(target)}/inventory/action`, {
-        method: 'POST',
-        body: JSON.stringify({ action: 'use-item', container: 'inventory', itemId: item.itemId })
-      });
-    } catch (error) {
-      errors.push(`${target}: ${error.message}`);
-    }
-  }
-  if (errors.length < targets.length) window.dispatchEvent(new CustomEvent('inventory-changed', { detail: { profile } }));
-  await refreshInventory();
-  if (errors.length) {
-    setMessage(`Item use failed for ${errors.join('; ')}`);
-  }
-}
-
 async function sortInventory() {
   const profile = state.selectedProfile;
   if (!profile) return;
