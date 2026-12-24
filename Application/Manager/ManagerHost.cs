@@ -1,4 +1,4 @@
-using System.Threading;
+﻿using System.Threading;
 using System.Threading.Tasks;
 
 namespace RSBot.Manager;
@@ -51,6 +51,7 @@ internal static class ManagerHost
         PartyEndpoints.Map(router);
         MapEndpoints.Map(router);
         PetEndpoints.Map(router);
+        QuestsEndpoints.Map(router);
         StatisticsEndpoints.Map(router);
         SessionEndpoints.Map(router);
         ManagerControlEndpoints.Map(router);

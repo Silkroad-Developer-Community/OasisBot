@@ -24,6 +24,11 @@ public static class SkillManager
     public static uint LastCastedSkillId;
 
     /// <summary>
+    ///     The last skill id sent to the server for casting.
+    /// </summary>
+    public static uint LastRequestedSkillId;
+
+    /// <summary>
     ///     Basic skills
     /// </summary>
     private static HashSet<uint> _baseSkills = new();
@@ -147,6 +152,7 @@ public static class SkillManager
         }
         else if (UseSkillsInOrder || distance < 10)
         {
+            var respectCooldowns = PlayerConfig.Profile?.Training?.RespectCooldowns == true;
             var counter = -1;
             var skillCount = Skills[rarity].Count;
             while (skillCount > 0 && counter < skillCount)
@@ -161,7 +167,7 @@ public static class SkillManager
                     continue;
 
                 var selectedSkill = Skills[rarity][_lastIndex];
-                if (!selectedSkill.CanBeCasted)
+                if (!selectedSkill.CanBeCastedWithCooldownPolicy(respectCooldowns))
                     continue;
 
                 closestSkill = selectedSkill;
@@ -177,10 +183,11 @@ public static class SkillManager
                 weaponRange = weapon.Record.Range / 10;
             */
 
+            var respectCooldowns = PlayerConfig.Profile?.Training?.RespectCooldowns == true;
             for (var i = 0; i < Skills[rarity].Count; i++)
             {
                 var s = Skills[rarity][i];
-                if (!s.CanBeCasted)
+                if (!s.CanBeCastedWithCooldownPolicy(respectCooldowns))
                     continue;
 
                 var difference = Math.Abs(
@@ -301,6 +308,7 @@ public static class SkillManager
             $"Skill Attacking to: {targetId} State: {entity.State.LifeState} Health: {entity.Health} HasHealth: {entity.HasHealth} Dst: {Math.Round(entity.DistanceToPlayer, 1)}"
         );
 
+        LastRequestedSkillId = skill.Id;
         PacketManager.SendPacket(packet, PacketDestination.Server);
 
         return true;
@@ -473,6 +481,8 @@ public static class SkillManager
             0xB074
         );
 
+        LastRequestedSkillId = skill.Id;
+
         if (!awaitBuffResponse)
         {
             PacketManager.SendPacket(packet, PacketDestination.Server);
@@ -545,6 +555,7 @@ public static class SkillManager
             0xB074
         );
 
+        LastRequestedSkillId = skill.Id;
         PacketManager.SendPacket(packet, PacketDestination.Server, callback);
 
         if (skill.Record.Basic_Activity != 1)
@@ -581,6 +592,7 @@ public static class SkillManager
             $"Normal Attacking to: {entity.UniqueId} State: {entity.State.LifeState} Health: {entity.Health} HasHealth: {entity.HasHealth} Dst: {Math.Round(entity.DistanceToPlayer, 1)}"
         );
 
+        LastRequestedSkillId = 0;
         PacketManager.SendPacket(packet, PacketDestination.Server);
 
         return true;
@@ -606,6 +618,7 @@ public static class SkillManager
         packet.WriteFloat(position.ZOffset);
         packet.WriteFloat(position.YOffset);
 
+        LastRequestedSkillId = skillId;
         PacketManager.SendPacket(packet, PacketDestination.Server);
     }
 

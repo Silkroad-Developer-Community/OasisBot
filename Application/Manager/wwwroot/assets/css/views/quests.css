@@ -1,0 +1,24 @@
+#view-quests { max-width: none; }
+#quest-section { display: grid; gap: 12px; }
+#quest-section[hidden] { display: none; }
+#quest-section > p { margin: 0; }
+.quest-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 14px; align-items: start; }
+.quest-card { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); min-width: 0; }
+.quest-card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.quest-card-title-wrap { display: grid; gap: 2px; min-width: 0; }
+.quest-card-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; flex: 0 0 auto; }
+.quest-action-button { padding: 5px 9px; border: 1px solid var(--accent-border); border-radius: 6px; background: var(--accent-bg); color: var(--accent-text); font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.quest-action-button:hover:not(:disabled) { border-color: var(--accent-border); background: var(--surface-3); }
+.quest-card-name { font-size: 14px; overflow-wrap: anywhere; }
+.quest-card-subtitle { font-size: 11px; overflow-wrap: anywhere; }
+.quest-card-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.quest-badge { display: inline-flex; align-items: center; padding: 3px 8px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11px; font-weight: 600; }
+.quest-badge.active { border-color: var(--accent-border); background: var(--accent-bg); color: var(--accent-text); }
+.quest-badge.muted { opacity: 0.7; }
+.quest-card-section { display: grid; gap: 4px; padding: 9px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); }
+.quest-card-section-title { margin: 0; color: var(--muted); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; }
+.quest-card-list { display: grid; gap: 3px; margin: 0; padding-left: 16px; font-size: 12px; }
+.quest-card-list li { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .quest-list { grid-template-columns: 1fr; }
+}

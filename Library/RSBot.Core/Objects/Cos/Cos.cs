@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
 using RSBot.Core.Components;
@@ -173,6 +173,15 @@ public class Cos : SpawnedEntity
     {
         error = "This pet cannot toggle attack mode.";
         return false;
+    }
+
+    public virtual bool Follow()
+    {
+        var packet = new Packet(0x70C5);
+        packet.WriteUInt(UniqueId);
+        packet.WriteByte(CosCommand.Follow);
+        PacketManager.SendPacket(packet, PacketDestination.Server);
+        return true;
     }
 
     public bool AttackTarget(uint targetId, out string error)

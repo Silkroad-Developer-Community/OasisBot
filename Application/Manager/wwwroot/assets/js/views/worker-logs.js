@@ -9,6 +9,8 @@ const workerLogBadge = document.getElementById('worker-log-badge');
 const workerLogMeta = document.getElementById('worker-log-meta');
 const workerLogRefresh = document.getElementById('worker-log-refresh');
 const workerLogCopy = document.getElementById('worker-log-copy');
+const workerLogFollow = document.getElementById('worker-log-follow');
+const WORKER_LOG_FOLLOW_KEY = 'oasisbot.manager.workerLogFollow';
 const contextMenu = createContextMenu();
 
 function getLogOffsetAtPoint(clientX, clientY) {
@@ -103,10 +105,13 @@ export async function refreshWorkerLogs() {
     const lines = Array.isArray(logs.lines) ? logs.lines : [];
     const output = lines.join('\n') || 'No worker log entries yet.';
     const wasAtBottom = workerLogOutput.scrollHeight - workerLogOutput.scrollTop - workerLogOutput.clientHeight < 24;
+    const alwaysScroll = Boolean(workerLogFollow?.checked);
     if (workerLogOutput.textContent !== output) {
       if (lines.length) renderLogLines(lines);
       else workerLogOutput.textContent = 'No worker log entries yet.';
-      if (wasAtBottom) workerLogOutput.scrollTop = workerLogOutput.scrollHeight;
+      if (alwaysScroll || wasAtBottom) workerLogOutput.scrollTop = workerLogOutput.scrollHeight;
+    } else if (alwaysScroll) {
+      workerLogOutput.scrollTop = workerLogOutput.scrollHeight;
     }
     const live = Boolean(logs.processId);
     workerLogStatus.textContent = live ? `Live worker ${logs.processId}` : logs.fileName ? 'Showing the latest worker log' : 'No worker log found.';
@@ -124,6 +129,23 @@ export async function refreshWorkerLogs() {
 }
 
 export function initWorkerLogs({ onShutdown }) {
+  if (workerLogFollow) {
+    try {
+      workerLogFollow.checked = localStorage.getItem(WORKER_LOG_FOLLOW_KEY) === '1';
+    } catch {
+      // Ignore storage errors.
+    }
+    workerLogFollow.addEventListener('change', () => {
+      try {
+        localStorage.setItem(WORKER_LOG_FOLLOW_KEY, workerLogFollow.checked ? '1' : '0');
+      } catch {
+        // Ignore storage errors.
+      }
+      if (workerLogFollow.checked) {
+        workerLogOutput.scrollTop = workerLogOutput.scrollHeight;
+      }
+    });
+  }
   workerLogRefresh?.addEventListener('click', () => void refreshWorkerLogs());
   workerLogCopy?.addEventListener('click', async () => {
     await copyText(workerLogOutput.textContent || '');

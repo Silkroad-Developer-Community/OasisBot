@@ -1,4 +1,4 @@
-import { api, saveProfileConfig } from '../api.js';
+﻿import { api, saveProfileConfig } from '../api.js';
 import { state } from '../state.js';
 import { switchView } from './navigation.js';
 import { createTextElement, refreshIcons, setMessage } from '../ui/dom.js';
@@ -86,6 +86,7 @@ function createDraft(plan) {
       attackWeakerFirst: Boolean(options.attackWeakerFirst),
       dontFollowMobs: Boolean(options.dontFollowMobs),
       ignoreDimensionPillar: Boolean(options.ignoreDimensionPillar),
+      respectCooldowns: Boolean(options.respectCooldowns),
       walkAround: options.walkAround !== false,
       returnToCenter: Boolean(options.returnToCenter),
       castBuffs: options.castBuffs !== false,

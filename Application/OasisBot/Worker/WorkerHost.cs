@@ -237,6 +237,18 @@ internal static class WorkerHost
                 : Failure(request, unequipError);
         }
 
+        if (commandText.Equals("quest-state", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!Game.Ready || Game.Player == null)
+                return Failure(request, "The session is not connected to a character.");
+            return new WorkerResponse
+            {
+                Id = request.Id,
+                Success = true,
+                Data = WorkerQuests.CreateSnapshot(),
+            };
+        }
+
         if (commandText.Equals("pet-state", StringComparison.OrdinalIgnoreCase))
         {
             if (!Game.Ready || Game.Player == null)
@@ -529,6 +541,7 @@ internal static class WorkerHost
                             IsImbue = skill.IsImbue,
                             IsLowLevel = isLowLevel,
                             CanBeCasted = skill.CanBeCasted,
+                            CooldownRemaining = skill.CooldownRemainingMilliseconds,
                             TargetRequired = skill.Record.Target_Required,
                             IconFile = skill.Record.UI_IconFile,
                             IsTeleport = skill.Record.Action_ActionDuration == 0

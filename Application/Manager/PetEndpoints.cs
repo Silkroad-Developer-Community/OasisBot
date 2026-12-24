@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Net;
 using System.Text.Json;
@@ -59,6 +59,7 @@ internal static class PetEndpoints
             var action = request.Action.Trim().ToLowerInvariant();
             if (
                 action != "mount"
+                && action != "follow"
                 && action != "terminate"
                 && action != "attack-toggle"
                 && action != "attack-target"

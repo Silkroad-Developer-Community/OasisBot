@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -635,6 +635,7 @@ internal static partial class ManagerProfileStore
                 AttackWeakerFirst = ReadBooleanProperty(training, "AttackWeakerFirst"),
                 DontFollowMobs = ReadBooleanProperty(training, "DontFollowMobs"),
                 IgnoreDimensionPillar = ReadBooleanProperty(training, "IgnoreDimensionPillar"),
+                RespectCooldowns = ReadBooleanProperty(training, "RespectCooldowns"),
                 WalkAround = ReadBooleanProperty(training, "WalkAround", true),
                 ReturnToCenter = ReadBooleanProperty(training, "ReturnToCenter"),
                 CastBuffs = ReadBooleanProperty(training, "CastBuffs", true),
@@ -789,6 +790,7 @@ internal static partial class ManagerProfileStore
             SetProperty(training, "AttackWeakerFirst", JsonValue.Create(options.AttackWeakerFirst));
             SetProperty(training, "DontFollowMobs", JsonValue.Create(options.DontFollowMobs));
             SetProperty(training, "IgnoreDimensionPillar", JsonValue.Create(options.IgnoreDimensionPillar));
+            SetProperty(training, "RespectCooldowns", JsonValue.Create(options.RespectCooldowns));
             SetProperty(training, "WalkAround", JsonValue.Create(options.WalkAround));
             SetProperty(training, "ReturnToCenter", JsonValue.Create(options.ReturnToCenter));
             SetProperty(training, "CastBuffs", JsonValue.Create(options.CastBuffs));

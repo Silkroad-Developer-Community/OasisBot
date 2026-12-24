@@ -10,6 +10,8 @@ public class SkillInfo
 {
     private static readonly object GroupCooldownSync = new();
     private static readonly Dictionary<byte, (int StartTick, int Duration)> GroupCooldowns = new();
+    private static readonly object ServerCooldownSync = new();
+    private static readonly Dictionary<uint, (int StartTick, int Duration, bool Confirmed)> ServerCooldowns = new();
 
     /// <summary>
     ///     Skill cool down environment tick
@@ -107,26 +109,216 @@ public class SkillInfo
     /// <value>
     ///     <c>true</c> if this instance has cooldown; otherwise, <c>false</c>.
     /// </value>
-    public bool HasCooldown
+    public int CooldownRemainingMilliseconds
     {
         get
         {
-            if (Kernel.TickCount - _cooldownTick < Record.Action_ReuseDelay)
-                return true;
+            var now = Kernel.TickCount;
+            var remaining = 0;
 
-            var group = Record.CoolTimeGroup;
-            return group != 0 && HasGroupCooldown(group);
+            var record = Record;
+            if (record != null && record.Action_ReuseDelay > 0)
+            {
+                var localRemaining = record.Action_ReuseDelay - (now - _cooldownTick);
+                if (localRemaining > remaining)
+                    remaining = localRemaining;
+            }
+
+            var serverRemaining = GetServerCooldownRemaining(Id, now);
+            if (serverRemaining > remaining)
+                remaining = serverRemaining;
+
+            var group = record?.CoolTimeGroup ?? 0;
+            if (group != 0)
+            {
+                var groupRemaining = GetGroupCooldownRemaining(group, now);
+                if (groupRemaining > remaining)
+                    remaining = groupRemaining;
+            }
+
+            return remaining > 0 ? remaining : 0;
         }
     }
 
-    private static bool HasGroupCooldown(byte group)
+    public bool HasCooldown => CooldownRemainingMilliseconds > 0;
+
+    /// <summary>
+    ///     Gets whether the server has actually refused this skill due to cooldown since it was last cast.
+    /// </summary>
+    public bool HasConfirmedServerCooldown => GetConfirmedServerCooldownRemaining(Id, Kernel.TickCount) > 0;
+
+    public bool IsOnCooldown(bool respectCooldowns) =>
+        respectCooldowns ? HasCooldown : HasConfirmedServerCooldown;
+
+    private static int GetGroupCooldownRemaining(byte group, int now)
     {
         lock (GroupCooldownSync)
         {
             if (!GroupCooldowns.TryGetValue(group, out var entry))
-                return false;
-            return Kernel.TickCount - entry.StartTick < entry.Duration;
+                return 0;
+            var remaining = entry.Duration - (now - entry.StartTick);
+            if (remaining <= 0)
+            {
+                GroupCooldowns.Remove(group);
+                return 0;
+            }
+            return remaining;
         }
+    }
+
+    private static int GetServerCooldownRemaining(uint skillId, int now)
+    {
+        if (skillId == 0)
+            return 0;
+        lock (ServerCooldownSync)
+        {
+            if (!ServerCooldowns.TryGetValue(skillId, out var entry))
+                return 0;
+            var remaining = entry.Duration - (now - entry.StartTick);
+            if (remaining <= 0)
+            {
+                ServerCooldowns.Remove(skillId);
+                return 0;
+            }
+            return remaining;
+        }
+    }
+
+    private static int GetConfirmedServerCooldownRemaining(uint skillId, int now)
+    {
+        if (skillId == 0)
+            return 0;
+        lock (ServerCooldownSync)
+        {
+            if (!ServerCooldowns.TryGetValue(skillId, out var entry) || !entry.Confirmed)
+                return 0;
+            var remaining = entry.Duration - (now - entry.StartTick);
+            if (remaining <= 0)
+            {
+                ServerCooldowns.Remove(skillId);
+                return 0;
+            }
+            return remaining;
+        }
+    }
+
+    private static void ClearServerCooldown(uint skillId)
+    {
+        if (skillId == 0)
+            return;
+        lock (ServerCooldownSync)
+            ServerCooldowns.Remove(skillId);
+    }
+
+    /// <summary>
+    ///     Marks a skill as being on cooldown for the given remaining duration.
+    /// </summary>
+    public static void SetServerCooldown(uint skillId, int remainingMilliseconds)
+    {
+        if (skillId == 0 || remainingMilliseconds <= 0)
+            return;
+        lock (ServerCooldownSync)
+            ServerCooldowns[skillId] = (Kernel.TickCount, remainingMilliseconds, false);
+    }
+
+    private static int GetSoftCooldownRemaining(uint skillId, int now)
+    {
+        var remaining = 0;
+        var record = Game.ReferenceManager?.GetRefSkill(skillId);
+        if (record == null)
+            return 0;
+
+        var skillInfo =
+            Game.Player?.Skills?.GetSkillInfoById(skillId)
+            ?? SkillManager.Buffs?.Find(skill => skill.Id == skillId);
+        if (skillInfo != null && record.Action_ReuseDelay > 0)
+        {
+            var localRemaining = record.Action_ReuseDelay - (now - skillInfo._cooldownTick);
+            if (localRemaining > remaining)
+                remaining = localRemaining;
+        }
+
+        var group = record.CoolTimeGroup;
+        if (group != 0)
+        {
+            var groupRemaining = GetGroupCooldownRemaining(group, now);
+            if (groupRemaining > remaining)
+                remaining = groupRemaining;
+        }
+
+        return remaining > 0 ? remaining : 0;
+    }
+
+    /// <summary>
+    ///     Confirms the server refused this skill due to cooldown. Preserves any restored/known remaining
+    ///     time when available, otherwise falls back to the skill's reuse delay.
+    /// </summary>
+    public static void ConfirmServerCooldown(uint skillId)
+    {
+        if (skillId == 0)
+            return;
+
+        var now = Kernel.TickCount;
+        lock (ServerCooldownSync)
+        {
+            if (ServerCooldowns.TryGetValue(skillId, out var entry))
+            {
+                var existingRemaining = entry.Duration - (now - entry.StartTick);
+                if (existingRemaining > 0)
+                {
+                    ServerCooldowns[skillId] = (entry.StartTick, entry.Duration, true);
+                    return;
+                }
+                ServerCooldowns.Remove(skillId);
+            }
+        }
+
+        var remaining = GetSoftCooldownRemaining(skillId, now);
+        if (remaining <= 0)
+        {
+            var record = Game.ReferenceManager?.GetRefSkill(skillId);
+            remaining = record?.Action_ReuseDelay ?? 0;
+        }
+        if (remaining <= 0)
+            remaining = 60000;
+
+        lock (ServerCooldownSync)
+            ServerCooldowns[skillId] = (Kernel.TickCount, remaining, true);
+    }
+
+    /// <summary>
+    ///     Gets the remaining cooldown of a skill in milliseconds, including server-reported cooldowns.
+    /// </summary>
+    public static int GetCooldownRemaining(uint skillId)
+    {
+        if (skillId == 0)
+            return 0;
+
+        var now = Kernel.TickCount;
+        var remaining = GetServerCooldownRemaining(skillId, now);
+        var record = Game.ReferenceManager?.GetRefSkill(skillId);
+        if (record != null)
+        {
+            var group = record.CoolTimeGroup;
+            if (group != 0)
+            {
+                var groupRemaining = GetGroupCooldownRemaining(group, now);
+                if (groupRemaining > remaining)
+                    remaining = groupRemaining;
+            }
+        }
+
+        var skillInfo =
+            Game.Player?.Skills?.GetSkillInfoById(skillId)
+            ?? SkillManager.Buffs?.Find(skill => skill.Id == skillId);
+        if (skillInfo != null)
+        {
+            var skillRemaining = skillInfo.CooldownRemainingMilliseconds;
+            if (skillRemaining > remaining)
+                remaining = skillRemaining;
+        }
+
+        return remaining > 0 ? remaining : 0;
     }
 
     private static void StartGroupCooldown(byte group, int duration)
@@ -146,10 +338,17 @@ public class SkillInfo
         }
     }
 
-    internal static void ClearGroupCooldowns()
+    internal static void ClearCooldowns()
     {
         lock (GroupCooldownSync)
             GroupCooldowns.Clear();
+        ClearServerCooldowns();
+    }
+
+    internal static void ClearServerCooldowns()
+    {
+        lock (ServerCooldownSync)
+            ServerCooldowns.Clear();
     }
 
     /// <summary>
@@ -190,21 +389,25 @@ public class SkillInfo
     /// <value>
     ///     <c>true</c> if this instance can be used; otherwise, <c>false</c>.
     /// </value>
-    public bool CanBeCasted
+    public bool CanBeCasted => CanBeCastedWithCooldownPolicy(true);
+
+    /// <summary>
+    ///     Checks whether the skill can be cast using the training cooldown policy.
+    ///     When respectCooldowns is false, soft/local/restored cooldowns are ignored so the server can decide;
+    ///     confirmed server rejections are still respected.
+    /// </summary>
+    public bool CanBeCastedWithCooldownPolicy(bool respectCooldowns)
     {
-        get
-        {
-            if (HasCooldown)
-                return false;
+        if (IsOnCooldown(respectCooldowns))
+            return false;
 
-            if (Game.Player.Mana < Record.Consume_MP)
-                return false;
+        if (Game.Player.Mana < Record.Consume_MP)
+            return false;
 
-            if (CanNotBeCasted)
-                return false;
+        if (CanNotBeCasted)
+            return false;
 
-            return true;
-        }
+        return true;
     }
 
     /// <summary>
@@ -230,6 +433,7 @@ public class SkillInfo
         _cooldownTick = Kernel.TickCount;
         _lastCastTick = Kernel.TickCount;
         _testTick = Kernel.TickCount;
+        ClearServerCooldown(Id);
 
         var record = Record;
         if (record != null)
@@ -237,11 +441,12 @@ public class SkillInfo
     }
 
     /// <summary>
-    ///     Set cooldown
+    ///     Sets the remaining cooldown in milliseconds. The value is treated as time remaining,
+    ///     not as time elapsed since the cooldown started.
     /// </summary>
     public void SetCoolDown(int milliseconds)
     {
-        _cooldownTick = Kernel.TickCount - milliseconds;
+        SetServerCooldown(Id, milliseconds);
     }
 
     /// <summary>

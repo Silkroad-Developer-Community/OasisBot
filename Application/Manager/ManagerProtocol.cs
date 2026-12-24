@@ -50,6 +50,7 @@ internal sealed class TrainingOptionsResponse
     public bool AttackWeakerFirst { get; set; }
     public bool DontFollowMobs { get; set; }
     public bool IgnoreDimensionPillar { get; set; }
+    public bool RespectCooldowns { get; set; }
     public bool WalkAround { get; set; } = true;
     public bool ReturnToCenter { get; set; }
     public bool CastBuffs { get; set; } = true;

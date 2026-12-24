@@ -1,4 +1,4 @@
-import { state, saveUiState } from '../state.js';
+﻿import { state, saveUiState } from '../state.js';
 import { refreshViewLoading } from '../ui/dom.js';
 
 const viewNav = document.getElementById('view-nav');
@@ -44,6 +44,7 @@ export function initNavigation({
   onInventoryViewActivated,
   onPetsViewActivated,
   onItemsViewActivated,
+  onQuestsViewActivated,
   onPartyViewActivated
 }) {
   viewHandlers = {
@@ -54,8 +55,9 @@ export function initNavigation({
     leveling: onLevelingViewActivated,
     protection: onProtectionViewActivated,
     inventory: onInventoryViewActivated,
-    pets: onPetsViewActivated,
     items: onItemsViewActivated,
+    pets: onPetsViewActivated,
+    quests: onQuestsViewActivated,
     party: onPartyViewActivated
   };
   viewNav.addEventListener('click', (event) => {

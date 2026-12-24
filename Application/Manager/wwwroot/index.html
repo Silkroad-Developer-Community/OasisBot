@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="/assets/css/views/party.css" />
     <link rel="stylesheet" href="/assets/css/views/map.css" />
     <link rel="stylesheet" href="/assets/css/views/pets.css" />
+    <link rel="stylesheet" href="/assets/css/views/quests.css" />
     <link rel="stylesheet" href="/assets/css/side-panel.css" />
   </head>
   <body>
@@ -65,11 +66,14 @@
         <button type="button" data-view="inventory" title="Inventory" aria-label="Inventory">
           <i data-lucide="backpack"></i>
         </button>
+        <button type="button" data-view="items" title="Items" aria-label="Items">
+          <i data-lucide="shopping-bag"></i>
+        </button>
         <button type="button" data-view="pets" title="Pets" aria-label="Pets">
           <i data-lucide="paw-print"></i>
         </button>
-        <button type="button" data-view="items" title="Items" aria-label="Items">
-          <i data-lucide="shopping-bag"></i>
+        <button type="button" data-view="quests" title="Quests" aria-label="Quests">
+          <i data-lucide="scroll-text"></i>
         </button>
         <button type="button" data-view="chat" title="Chat" aria-label="Chat">
           <i data-lucide="message-square"></i>
@@ -201,6 +205,7 @@
                   <label class="check-row"><input type="checkbox" data-training-option="attackWeakerFirst" /> Attack weaker first</label>
                   <label class="check-row"><input type="checkbox" data-training-option="dontFollowMobs" /> Do not follow mobs</label>
                   <label class="check-row"><input type="checkbox" data-training-option="ignoreDimensionPillar" /> Ignore dimension pillar</label>
+                  <label class="check-row" title="When off, training tries castable skills even if a local/restored cooldown is shown and only waits after the server refuses the cast."><input type="checkbox" data-training-option="respectCooldowns" /> Respect cooldowns</label>
                 </fieldset>
                 <fieldset class="training-section">
                   <legend>Avoidance</legend>
@@ -515,6 +520,16 @@
             <p id="pet-status" class="muted"></p>
             <p id="pet-target" class="muted"></p>
             <div id="pet-list" class="pet-list"></div>
+          </section>
+        </section>
+        <section id="view-quests" class="view" hidden>
+          <section id="quest-section" hidden>
+            <div class="section-heading">
+              <h3>Quests</h3>
+              <span id="quest-character" class="muted"></span>
+            </div>
+            <p id="quest-status" class="muted"></p>
+            <div id="quest-list" class="quest-list"></div>
           </section>
         </section>
         <section id="view-items" class="view" hidden>
@@ -1102,6 +1117,7 @@
           <div class="worker-log-toolbar">
             <span id="worker-log-badge" class="worker-log-badge">No worker</span>
             <span id="worker-log-meta">0 lines</span>
+            <label class="check-row worker-log-follow"><input id="worker-log-follow" type="checkbox" /> Always scroll down</label>
           </div>
           <pre id="worker-log-output">No worker log loaded.</pre>
         </section>

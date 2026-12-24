@@ -1,4 +1,4 @@
-import { api, withPathRepair } from './api.js';
+﻿import { api, withPathRepair } from './api.js';
 import { state, allProfiles, findClientForProfile, findSessionForProfile, saveUiState, syncSelectedProfiles } from './state.js';
 import { refreshIcons, setMessage, showViewLoading, hideViewLoading } from './ui/dom.js';
 import { initLayout } from './ui/layout.js';
@@ -17,6 +17,7 @@ import { initProtection, refreshProtection } from './views/protection.js';
 import { initInventory, refreshInventory } from './views/inventory.js';
 import { initPets, refreshPets } from './views/pets.js';
 import { initItems, refreshItems } from './views/items.js';
+import { initQuests, refreshQuests } from './views/quests.js';
 import { initChat, refreshChat } from './views/chat.js';
 import { initStatistics, refreshStatisticsConfig } from './views/statistics.js';
 import { initParty, refreshParty } from './views/party.js';
@@ -37,6 +38,7 @@ const levelingSection = document.getElementById('leveling-section');
 const protectionSection = document.getElementById('protection-section');
 const inventorySection = document.getElementById('inventory-section');
 const petSection = document.getElementById('pet-section');
+const questSection = document.getElementById('quest-section');
 const itemsSection = document.getElementById('items-section');
 
 let logRefreshTimer;
@@ -61,8 +63,9 @@ function render() {
   levelingSection.hidden = !state.selectedProfile;
   protectionSection.hidden = !state.selectedProfile;
   inventorySection.hidden = !state.selectedProfile;
-  petSection.hidden = !state.selectedProfile;
   itemsSection.hidden = !state.selectedProfile;
+  petSection.hidden = !state.selectedProfile;
+  questSection.hidden = !state.selectedProfile;
 
   renderActions();
   renderAutologin();
@@ -100,8 +103,9 @@ async function refresh() {
     if (state.activeView === 'leveling') await refreshLeveling();
     if (state.activeView === 'protection') await refreshProtection();
     if (state.activeView === 'inventory') await refreshInventory();
-    if (state.activeView === 'pets') await refreshPets();
     if (state.activeView === 'items') await refreshItems();
+    if (state.activeView === 'pets') await refreshPets();
+    if (state.activeView === 'quests') await refreshQuests();
     if (state.activeView === 'chat') void refreshChat();
     if (state.activeView === 'party') await refreshParty();
     await refreshPluginView(state.activeView);
@@ -143,8 +147,9 @@ async function initialize() {
   initLeveling();
   initProtection();
   initInventory();
-  initPets();
   initItems();
+  initPets();
+  initQuests();
   initChat();
   initParty();
   initItemInfo();
@@ -165,8 +170,9 @@ async function initialize() {
     onLevelingViewActivated: refreshLeveling,
     onProtectionViewActivated: refreshProtection,
     onInventoryViewActivated: refreshInventory,
-    onPetsViewActivated: refreshPets,
     onItemsViewActivated: refreshItems,
+    onPetsViewActivated: refreshPets,
+    onQuestsViewActivated: refreshQuests,
     onPartyViewActivated: refreshParty
   });
   refreshIcons();
@@ -182,6 +188,7 @@ async function initialize() {
     if (state.activeView === 'leveling') refreshLeveling();
     if (state.activeView === 'inventory') refreshInventory();
     if (state.activeView === 'pets') refreshPets();
+    if (state.activeView === 'quests') refreshQuests();
     if (state.activeView === 'chat') void refreshChat();
     if (state.activeView === 'party') void refreshParty();
     void refreshPluginView(state.activeView);

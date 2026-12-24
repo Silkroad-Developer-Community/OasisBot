@@ -1,5 +1,6 @@
 ﻿using RSBot.Core.Components;
 using RSBot.Core.Event;
+using RSBot.Core.Objects.Skill;
 using RSBot.Core.Objects.Spawn;
 
 namespace RSBot.Core.Network.Handler.Agent.Action;
@@ -44,8 +45,22 @@ internal class ActionSkillCastResponse : IPacketHandler
                     break;
 
                 case 0x05:
-                    Log.Debug("Skill cooldown error. Still have time!");
+                {
+                    var rejectedSkillId = SkillManager.LastRequestedSkillId;
+                    if (rejectedSkillId != 0)
+                    {
+                        SkillInfo.ConfirmServerCooldown(rejectedSkillId);
+                        var record = Game.ReferenceManager?.GetRefSkill(rejectedSkillId);
+                        Log.Debug(
+                            $"Skill cooldown error. Confirmed server cooldown for [{record?.Basic_Code ?? rejectedSkillId.ToString()}]."
+                        );
+                    }
+                    else
+                    {
+                        Log.Debug("Skill cooldown error. Still have time!");
+                    }
                     break;
+                }
 
                 case 0x06: // invalid target
                     break;
@@ -59,6 +74,8 @@ internal class ActionSkillCastResponse : IPacketHandler
                     break;
             }
 
+            if (SkillManager.LastRequestedSkillId != 0)
+                SkillManager.LastRequestedSkillId = 0;
             return;
         }
 
@@ -73,6 +90,7 @@ internal class ActionSkillCastResponse : IPacketHandler
                 skillInfo = SkillManager.Buffs.Find(p => p.Id == action.SkillId);
 
             skillInfo?.Update();
+            SkillManager.LastRequestedSkillId = 0;
 
             EventManager.FireEvent("OnCastSkill", action.SkillId);
 

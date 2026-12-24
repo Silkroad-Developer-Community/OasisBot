@@ -59,7 +59,10 @@ internal class BuffBundle : IBundle
                 }
             }
 
-            var buffs = SkillManager.Buffs.FindAll(p => !Game.Player.State.HasActiveBuff(p, out _) && p.CanBeCasted);
+            var respectCooldowns = PlayerConfig.Profile.Training.RespectCooldowns;
+            var buffs = SkillManager.Buffs.FindAll(p =>
+                !Game.Player.State.HasActiveBuff(p, out _) && p.CanBeCastedWithCooldownPolicy(respectCooldowns)
+            );
             if (buffs == null || buffs.Count == 0)
                 return;
 
@@ -70,7 +73,7 @@ internal class BuffBundle : IBundle
                 if (Game.Player.State.LifeState != LifeState.Alive || Game.Player.HasActiveVehicle)
                     break;
 
-                if (Game.Player.State.HasActiveBuff(buff, out _) && !buff.HasCooldown)
+                if (Game.Player.State.HasActiveBuff(buff, out _) && !buff.IsOnCooldown(respectCooldowns))
                     break;
 
                 Log.Debug($"Trying to cast buff: {buff} {buff.Record.Basic_Code}");

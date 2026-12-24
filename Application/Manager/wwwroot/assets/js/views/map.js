@@ -16,7 +16,7 @@ const DEFAULT_REGION_ID = 26001;
 const BASE_VIEW_WIDTH = 600;
 const BASE_VIEW_HEIGHT = 420;
 const MIN_ZOOM = 0.35;
-const MAX_ZOOM = 3.5;
+const MAX_ZOOM = 10;
 const POLL_INTERVAL_MS = 1000;
 const MAP_STATE_STORAGE_KEY = 'oasisbot.manager.mapState';
 
@@ -3054,6 +3054,36 @@ async function moveDirect(
     void fetchMapState();
   }
   return { steps: 0 };
+}
+
+export async function moveToTargetWithRoute(target, profile = state.selectedProfile) {
+  if (!profile || !target) {
+    throw new Error('A target and profile are required to start movement.');
+  }
+  const destination = {
+    x: Number(target.x),
+    y: Number(target.y),
+    region: Number(target.region) || 0,
+    name: target.name || ''
+  };
+  if (!Number.isFinite(destination.x) || !Number.isFinite(destination.y) || destination.region <= 0) {
+    throw new Error('The target has no valid map position.');
+  }
+
+  if (currentProfile.toLowerCase() !== profile.toLowerCase() || !player) {
+    await refreshMap();
+  }
+
+  const result = await moveWithNavlink(destination, 'navlink', profile, {
+    updateView: true,
+    notify: false
+  });
+  const label = destination.name ? `${destination.name} ` : '';
+  setStatus(
+    `Following navlink route to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) · ${result.steps} step${result.steps === 1 ? '' : 's'}`,
+    true
+  );
+  return result;
 }
 
 async function moveWithNavlink(

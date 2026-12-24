@@ -20,6 +20,7 @@ namespace RSBot.Core.PlayerConfigProfile
         public bool AttackWeakerFirst { get; set; } = false;
         public bool DontFollowMobs { get; set; } = false;
         public bool IgnoreDimensionPillar { get; set; } = false;
+        public bool RespectCooldowns { get; set; } = false;
         public bool WalkAround { get; set; } = true;
         public bool ReturnToCenter { get; set; } = false;
 

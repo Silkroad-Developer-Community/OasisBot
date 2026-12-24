@@ -339,7 +339,14 @@ internal sealed class ReferenceDataDatabase
     }
 }
 
-internal sealed class SqliteReferenceDictionary<TKey, TValue> : IReadOnlyDictionary<TKey, TValue>
+internal interface ISqliteReferenceDictionary<TValue>
+{
+    bool TryGetValueByProperty(string propertyName, string value, out TValue result);
+}
+
+internal sealed class SqliteReferenceDictionary<TKey, TValue>
+    : IReadOnlyDictionary<TKey, TValue>,
+        ISqliteReferenceDictionary<TValue>
     where TKey : notnull
 {
     private readonly string _connectionString;
@@ -400,6 +407,31 @@ internal sealed class SqliteReferenceDictionary<TKey, TValue> : IReadOnlyDiction
 
         _cache.TryAdd(key, value);
         return true;
+    }
+
+    public bool TryGetValueByProperty(string propertyName, string value, out TValue result)
+    {
+        if (
+            string.IsNullOrWhiteSpace(propertyName)
+            || propertyName.Any(character => !char.IsLetterOrDigit(character) && character != '_')
+        )
+            throw new ArgumentException("Invalid reference property name.", nameof(propertyName));
+
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText =
+            $"SELECT \"Value\" FROM \"{_tableName}\" WHERE json_extract(\"Value\", '$.\"{propertyName}\"') = $value LIMIT 1;";
+        command.Parameters.AddWithValue("$value", value);
+        using var reader = command.ExecuteReader();
+        if (!reader.Read())
+        {
+            result = default;
+            return false;
+        }
+
+        result = JsonConvert.DeserializeObject<TValue>(reader.GetString(0));
+        return result is not null;
     }
 
     public IEnumerator<KeyValuePair<TKey, TValue>> GetEnumerator()

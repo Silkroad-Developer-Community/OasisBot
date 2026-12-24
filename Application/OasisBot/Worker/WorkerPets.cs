@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using RSBot.Core;
 using RSBot.Core.Objects;
@@ -109,6 +109,14 @@ internal static class WorkerPets
                 }
                 return true;
             }
+
+            case "follow":
+                if (!cos.Follow())
+                {
+                    error = "The server did not accept the follow command.";
+                    return false;
+                }
+                return true;
 
             case "terminate":
                 if (!cos.Terminate())

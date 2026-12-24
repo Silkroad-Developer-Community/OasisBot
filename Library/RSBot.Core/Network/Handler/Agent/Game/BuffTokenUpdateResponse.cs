@@ -1,5 +1,6 @@
 ﻿using RSBot.Core.Components;
 using RSBot.Core.Event;
+using RSBot.Core.Objects.Skill;
 
 namespace RSBot.Core.Network.Handler.Agent;
 
@@ -33,11 +34,13 @@ internal class BuffTokenUpdateResponse : IPacketHandler
         Log.Debug("Game loaded!");
         EventManager.FireEvent("OnTeleportComplete");
 
+        SkillInfo.ClearServerCooldowns();
+
         var itemCount = packet.ReadByte();
         for (var i = 0; i < itemCount; i++)
         {
-            var itemId = packet.ReadUInt();
-            var milliseconds = packet.ReadInt();
+            packet.ReadUInt(); // item id
+            packet.ReadInt(); // remaining milliseconds
         }
 
         var skillCount = packet.ReadByte();
@@ -46,10 +49,9 @@ internal class BuffTokenUpdateResponse : IPacketHandler
             var skillId = packet.ReadUInt();
             var milliseconds = packet.ReadInt();
 
-            var skillInfo = Game.Player.Skills.GetSkillInfoById(skillId);
-            skillInfo ??= SkillManager.Buffs.Find(p => p.Id == skillId);
-
-            skillInfo?.SetCoolDown(milliseconds);
+            SkillInfo.SetServerCooldown(skillId, milliseconds);
+            if (milliseconds > 0)
+                Log.Debug($"Restored cooldown for skill [{skillId}]: {milliseconds} ms remaining.");
         }
     }
 }

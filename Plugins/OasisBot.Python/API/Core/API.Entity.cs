@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using OasisBot.Python.Runtime;
 using Python.Runtime;
@@ -369,7 +369,8 @@ namespace OasisBot.Python.API.Core
                         ("name", skill.Record.GetRealName()),
                         ("servername", skill.Record.UI_SkillName),
                         ("can_cast", skill.CanBeCasted),
-                        ("cooldown", skill.HasCooldown)
+                        ("cooldown", skill.HasCooldown),
+                        ("cooldown_remaining", skill.CooldownRemainingMilliseconds)
                     );
                     result.Append(pySkill);
                 }
@@ -396,6 +397,7 @@ namespace OasisBot.Python.API.Core
                         ("servername", skill.Record.UI_SkillName),
                         ("can_cast", skill.CanBeCasted),
                         ("on_cooldown", skill.HasCooldown),
+                        ("cooldown_remaining", skill.CooldownRemainingMilliseconds),
                         ("reuse_time", skill.Record.Action_ReuseDelay),
                         ("duration", skill.Record.Action_ActionDuration.ToString()),
                         (

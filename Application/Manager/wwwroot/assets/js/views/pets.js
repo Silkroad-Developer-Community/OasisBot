@@ -1,4 +1,4 @@
-import { api } from '../api.js';
+﻿import { api } from '../api.js';
 import { state } from '../state.js';
 import { createTextElement, refreshIcons, setMessage } from '../ui/dom.js';
 
@@ -90,6 +90,10 @@ function renderPetCard(pet, selectedTarget) {
   actions.className = 'pet-card-actions';
   actions.append(
     createActionButton(pet.mounted ? 'Dismount' : 'Mount', () => runPetAction('mount', pet.uid), { disabled: actionInFlight, title: pet.mounted ? 'Dismount pet' : 'Mount pet' }),
+    createActionButton('Follow', () => runPetAction('follow', pet.uid), {
+      disabled: actionInFlight,
+      title: 'Tell this pet to follow you / return to follow mode'
+    }),
     createActionButton('Terminate', () => runPetAction('terminate', pet.uid), {
       danger: true,
       disabled: actionInFlight,

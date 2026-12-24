@@ -78,10 +78,11 @@ internal class AttackBundle : IBundle
             return;
         }
 
+        var respectCooldowns = PlayerConfig.Profile.Training.RespectCooldowns;
         if (
             SkillManager.ImbueSkill != null
             && !Game.Player.State.HasActiveBuff(SkillManager.ImbueSkill, out _)
-            && SkillManager.ImbueSkill.CanBeCasted
+            && SkillManager.ImbueSkill.CanBeCastedWithCooldownPolicy(respectCooldowns)
         )
             SkillManager.ImbueSkill.Cast(buff: true);
 
@@ -94,7 +95,7 @@ internal class AttackBundle : IBundle
         //  return;
 
         var useTeleportSkill = PlayerConfig.Profile.Skills.UseTeleportSkill;
-        if (useTeleportSkill && CastTeleportation())
+        if (useTeleportSkill && CastTeleportation(respectCooldowns))
             return;
 
         //var stopwatch = System.Diagnostics.Stopwatch.StartNew();
@@ -144,9 +145,12 @@ internal class AttackBundle : IBundle
     ///     Casts the teleportation skill if it's set up.
     /// </summary>
     /// <returns></returns>
-    private bool CastTeleportation()
+    private bool CastTeleportation(bool respectCooldowns)
     {
-        if (SkillManager.TeleportSkill?.CanBeCasted != true || Game.SelectedEntity?.State.LifeState != LifeState.Alive)
+        if (
+            SkillManager.TeleportSkill?.CanBeCastedWithCooldownPolicy(respectCooldowns) != true
+            || Game.SelectedEntity?.State.LifeState != LifeState.Alive
+        )
             return false;
 
         var distanceToMonster = Game.SelectedEntity?.DistanceToPlayer ?? 0;

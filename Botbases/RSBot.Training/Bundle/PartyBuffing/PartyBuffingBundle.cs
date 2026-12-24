@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using RSBot.Core;
@@ -65,11 +65,12 @@ internal class PartyBuffingBundle : IBundle
 
             var activeBuffs = member.State.ActiveBuffs;
 
+            var respectCooldowns = PlayerConfig.Profile.Training.RespectCooldowns;
             foreach (var buff in buffingMember.Buffs)
             {
                 var skill = Game.Player.Skills.GetSkillInfoById(buff);
 
-                if (skill == null || skill.HasCooldown)
+                if (skill == null || skill.IsOnCooldown(respectCooldowns))
                     continue;
 
                 if (

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -6,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using RSBot.Core.Client.ReferenceObjects;
 using RSBot.Core.Components;
 using RSBot.Core.Cryptography;
@@ -20,6 +22,10 @@ public class ReferenceManager
 {
     private const string ServerDep = "server_dep\\silkroad\\textdata";
     private ReferenceDataDatabase _referenceDatabase;
+    private readonly ConcurrentDictionary<string, Lazy<RefObjItem>> _itemCodeNameLookup = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, Lazy<RefObjChar>> _characterCodeNameLookup = new(
+        StringComparer.Ordinal
+    );
 
     public int LanguageTab { get; set; } = -1;
 
@@ -211,6 +217,7 @@ public class ReferenceManager
 
     private void LoadItemData()
     {
+        _itemCodeNameLookup.Clear();
         if (ReferenceDatabase.TryOpenTable<uint, RefObjItem>("ref_item", out var cached))
         {
             ItemData = cached;
@@ -382,6 +389,7 @@ public class ReferenceManager
 
     private void LoadCharacterData()
     {
+        _characterCodeNameLookup.Clear();
         if (ReferenceDatabase.TryOpenTable<uint, RefObjChar>("ref_character", out var cached))
         {
             CharacterData = cached;
@@ -665,6 +673,27 @@ public class ReferenceManager
 
     public RefObjChar GetRefObjChar(string codeName)
     {
+        if (string.IsNullOrEmpty(codeName))
+            return null;
+
+        return _characterCodeNameLookup
+            .GetOrAdd(codeName, key => new Lazy<RefObjChar>(
+                () => ResolveRefObjCharByCodeName(key),
+                LazyThreadSafetyMode.ExecutionAndPublication
+            ))
+            .Value;
+    }
+
+    private RefObjChar ResolveRefObjCharByCodeName(string codeName)
+    {
+        if (CharacterData is ISqliteReferenceDictionary<RefObjChar> sqliteCharacters)
+        {
+            if (sqliteCharacters.TryGetValueByProperty("CodeName", codeName, out var character))
+                return character;
+
+            return null;
+        }
+
         return CharacterData.FirstOrDefault(obj => obj.Value.CodeName == codeName).Value;
     }
 
@@ -678,6 +707,27 @@ public class ReferenceManager
 
     public RefObjItem GetRefItem(string codeName)
     {
+        if (string.IsNullOrEmpty(codeName))
+            return null;
+
+        return _itemCodeNameLookup
+            .GetOrAdd(codeName, key => new Lazy<RefObjItem>(
+                () => ResolveRefItemByCodeName(key),
+                LazyThreadSafetyMode.ExecutionAndPublication
+            ))
+            .Value;
+    }
+
+    private RefObjItem ResolveRefItemByCodeName(string codeName)
+    {
+        if (ItemData is ISqliteReferenceDictionary<RefObjItem> sqliteItems)
+        {
+            if (sqliteItems.TryGetValueByProperty("CodeName", codeName, out var item))
+                return item;
+
+            return null;
+        }
+
         return ItemData.FirstOrDefault(obj => obj.Value.CodeName == codeName).Value;
     }
 
