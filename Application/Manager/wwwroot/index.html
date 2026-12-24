@@ -445,9 +445,18 @@
                 ></label>
               </fieldset>
               <fieldset class="protection-section">
+                <legend>Potion cooldowns</legend>
+                <label class="inline-number-field">Chinese flat potion (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="chinesePotionCooldownMs" /></label>
+                <label class="inline-number-field">Chinese % potion (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="chinesePercentPotionCooldownMs" /></label>
+                <label class="inline-number-field">European flat potion (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="europeanPotionCooldownMs" /></label>
+                <label class="inline-number-field">European % potion (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="europeanPercentPotionCooldownMs" /></label>
+              </fieldset>
+              <fieldset class="protection-section">
                 <legend>Pills and bad status</legend>
                 <label class="check-row"><input type="checkbox" data-protection-option="useUniversalPills" /> Use universal pills</label>
                 <label class="check-row"><input type="checkbox" data-protection-option="useAbnormalStatePotion" /> Use abnormal state recovery potions</label>
+                <label class="inline-number-field">Universal / abnormal pill cooldown (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="universalPillCooldownMs" /></label>
+                <label class="inline-number-field">Purification pill cooldown (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="purificationPillCooldownMs" /></label>
               </fieldset>
               <fieldset class="protection-section">
                 <legend>Pet</legend>
@@ -529,7 +538,18 @@
               <span id="quest-character" class="muted"></span>
             </div>
             <p id="quest-status" class="muted"></p>
+            <div id="quest-dialog" class="quest-dialog" hidden></div>
             <div id="quest-list" class="quest-list"></div>
+            <div class="section-heading quest-available-heading">
+              <h3>Available in this region</h3>
+              <div class="quest-available-heading-actions">
+                <span id="quest-available-region" class="muted"></span>
+                <button id="quest-complete-all" class="quest-action-button" type="button">Complete all</button>
+                <button id="quest-take-all" class="quest-action-button" type="button">Take all</button>
+              </div>
+            </div>
+            <p id="quest-available-status" class="muted"></p>
+            <div id="quest-available-list" class="quest-list"></div>
           </section>
         </section>
         <section id="view-items" class="view" hidden>

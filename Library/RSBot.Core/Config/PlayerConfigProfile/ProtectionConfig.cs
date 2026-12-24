@@ -12,6 +12,13 @@
         public int MinMpPotionPercent { get; set; } = 75;
         public int MinMpPotionsLeft { get; set; } = 15;
 
+        // Defaults match vSRO
+        // flat potions 1.1s (Chinese) / 15.1s (European), percentage potions 4.1s.
+        public int ChinesePotionCooldownMs { get; set; } = 1100;
+        public int ChinesePercentPotionCooldownMs { get; set; } = 4100;
+        public int EuropeanPotionCooldownMs { get; set; } = 15100;
+        public int EuropeanPercentPotionCooldownMs { get; set; } = 4100;
+
         public bool UseVigorHp { get; set; } = false;
         public int MinPlayerHpVigorPercent { get; set; } = 50;
 
@@ -20,6 +27,12 @@
 
         public bool UseUniversalPills { get; set; } = true;
         public bool UseAbnormalStatePotion { get; set; } = true;
+
+        // vSRO enforces 1.1s for universal / abnormal pills (cool mask 0x40).
+        // Purification pills intend 20.1s (mask 0x100); the vSRO cooldown check only reads
+        // the low byte of the mask, so the default uses the intended server cooldown.
+        public int UniversalPillCooldownMs { get; set; } = 1100;
+        public int PurificationPillCooldownMs { get; set; } = 20100;
 
         public bool UseSkillHp { get; set; } = false;
         public int MinSkillHpPercent { get; set; } = 50;

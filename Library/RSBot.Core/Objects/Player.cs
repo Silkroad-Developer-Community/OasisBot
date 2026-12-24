@@ -17,6 +17,8 @@ namespace RSBot.Core.Objects;
 
 public class Player : SpawnedBionic
 {
+    private const int FailedPotionRetryDelayMs = 500;
+
     /// <summary>
     ///     Gets or sets the last hp potion item duration
     /// </summary>
@@ -752,26 +754,31 @@ public class Player : SpawnedBionic
             if (potionItem == null)
                 return false;
 
-            if (duration == 0)
+            var record = potionItem.Record;
+            var protection = PlayerConfig.Profile.Protection;
+            var isChinese = Race == ObjectCountry.Chinese;
+            // flat value potion
+            if (record.Param1 > 0 || record.Param3 > 0)
             {
-                var record = potionItem.Record;
-                // potion
-                if (record.Param1 > 0 || record.Param3 > 0)
-                {
-                    if (Race == ObjectCountry.Chinese)
-                        duration = 1050;
-                    else
-                        duration = 15050;
-                }
-                // grain
-                else if (record.Param2 > 0 || record.Param4 > 0)
-                {
-                    duration = 4050;
-                }
-                else
-                {
-                    Log.Debug($"Unknown poion type: {record}");
-                }
+                duration = Math.Max(
+                    0,
+                    isChinese ? protection.ChinesePotionCooldownMs : protection.EuropeanPotionCooldownMs
+                );
+            }
+            // percentage potion / grain
+            else if (record.Param2 > 0 || record.Param4 > 0)
+            {
+                duration = Math.Max(
+                    0,
+                    isChinese
+                        ? protection.ChinesePercentPotionCooldownMs
+                        : protection.EuropeanPercentPotionCooldownMs
+                );
+            }
+            else
+            {
+                duration = 4050;
+                Log.Debug($"Unknown poion type: {record}");
             }
 
             var elapsed = Kernel.TickCount - tick;
@@ -789,8 +796,12 @@ public class Player : SpawnedBionic
             }
             else
             {
+                // Failed uses still wait briefly so we don't spam packets every tick, but don't
+                // burn the full potion cooldown because the server didn't consume the potion.
+                tick = Kernel.TickCount - duration + Math.Min(duration, FailedPotionRetryDelayMs);
+
                 Log.Debug(
-                    $"[ERROR] Potion [{potionItem.Record.GetRealName()}] used Elapsed:{elapsed} Duration:{duration} Condition:{elapsed < duration}"
+                    $"[ERROR] Potion [{potionItem.Record.GetRealName()}] use failed Elapsed:{elapsed} Duration:{duration}"
                 );
             }
 
@@ -832,8 +843,9 @@ public class Player : SpawnedBionic
         if (State.LifeState == LifeState.Dead)
             return false;
 
+        var cooldown = Math.Max(0, PlayerConfig.Profile.Protection.UniversalPillCooldownMs);
         var elapsed = Kernel.TickCount - _lastUniversalPillTick;
-        if (elapsed < 1050)
+        if (elapsed < cooldown)
             return false;
 
         var slotItem = Inventory.GetItem(p => p.Record.IsUniversalPill || p.Record.IsAbnormalPotion);
@@ -841,9 +853,9 @@ public class Player : SpawnedBionic
             return false;
 
         var result = slotItem.Use();
-        if (result)
-            _lastUniversalPillTick = Kernel.TickCount;
-
+        _lastUniversalPillTick = result
+            ? Kernel.TickCount
+            : Kernel.TickCount - cooldown + Math.Min(cooldown, FailedPotionRetryDelayMs);
         return result;
     }
 
@@ -856,18 +868,25 @@ public class Player : SpawnedBionic
         if (State.LifeState == LifeState.Dead)
             return false;
 
-        var elapsed = Kernel.TickCount - _lastPurificationPillTick;
-        if (elapsed < 20050)
-            return false;
-
+        var protection = PlayerConfig.Profile.Protection;
         var slotItem = Inventory.GetItem(p => p.Record.IsPurificationPill || p.Record.IsAbnormalPotion);
         if (slotItem == null)
             return false;
 
-        var result = slotItem.Use();
-        if (result)
-            _lastPurificationPillTick = Kernel.TickCount;
+        var elapsed = Kernel.TickCount - _lastPurificationPillTick;
+        var cooldown = Math.Max(
+            0,
+            slotItem.Record.IsPurificationPill
+                ? protection.PurificationPillCooldownMs
+                : protection.UniversalPillCooldownMs
+        );
+        if (elapsed < cooldown)
+            return false;
 
+        var result = slotItem.Use();
+        _lastPurificationPillTick = result
+            ? Kernel.TickCount
+            : Kernel.TickCount - cooldown + Math.Min(cooldown, FailedPotionRetryDelayMs);
         return result;
     }
 

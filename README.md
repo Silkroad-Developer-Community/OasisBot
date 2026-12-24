@@ -19,6 +19,8 @@ This branch introduces many breaking features, breaks the previous usage flow, p
 - Added audio hook support, dark titlebar handling
 - Added clientless-to-client support, including attachment/return flow and manual-disconnect autologin suppression
 - New Leveling plugin
+- Quest interactions
+- Cooldown fixes
 
 ## What's missing
 
@@ -27,7 +29,6 @@ This branch introduces many breaking features, breaks the previous usage flow, p
   - Didn't check party buffing flows, item filtration, plugin system
   - Have to set some of the settings of grab pet client side
 - No Alchemy, Trade, Lure, Quest, Server info, Proxy views, Alarms, Pending logins yet
-- No RuSro auth flow
 - No login encryption (blowfish is removed, a safer method later)
 - No WebView2/Tray integration
 - No localization
@@ -189,6 +190,7 @@ Other worker-side endpoints consumed by manager (not all Python-specific):
 - Pets: pet-state, pet-action
 - Skills/leveling: learn-skill, raise-mastery, cast-skill
 - State/config: leveling-state, skills-state, training-position, training-report, reload-player-config, session-state
+- Quests: quest-state, quest-available, quest-npc-talk, quest-npc-accept-all, quest-npc-complete-all, quest-npc-select, quest-npc-reward, quest-region-accept-all, quest-region-complete-all
 
 ## Python API (OasisBot module)
 

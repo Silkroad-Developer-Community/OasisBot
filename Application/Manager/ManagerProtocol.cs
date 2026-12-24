@@ -454,12 +454,18 @@ internal sealed class ProtectionConfigResponse
     public bool UseMpPotions { get; set; } = true;
     public int MinMpPotionPercent { get; set; } = 75;
     public int MinMpPotionsLeft { get; set; } = 15;
+    public int ChinesePotionCooldownMs { get; set; } = 1100;
+    public int ChinesePercentPotionCooldownMs { get; set; } = 4100;
+    public int EuropeanPotionCooldownMs { get; set; } = 15100;
+    public int EuropeanPercentPotionCooldownMs { get; set; } = 4100;
     public bool UseVigorHp { get; set; }
     public int MinPlayerHpVigorPercent { get; set; } = 50;
     public bool UseVigorMp { get; set; }
     public int MinPlayerMpVigorPercent { get; set; } = 50;
     public bool UseUniversalPills { get; set; } = true;
     public bool UseAbnormalStatePotion { get; set; } = true;
+    public int UniversalPillCooldownMs { get; set; } = 1100;
+    public int PurificationPillCooldownMs { get; set; } = 20100;
     public bool UseSkillHp { get; set; }
     public int MinSkillHpPercent { get; set; } = 50;
     public uint HpSkillId { get; set; }

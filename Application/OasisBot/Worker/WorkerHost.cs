@@ -237,6 +237,18 @@ internal static class WorkerHost
                 : Failure(request, unequipError);
         }
 
+        if (commandText.Equals("quest-available", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!Game.Ready || Game.Player == null)
+                return Failure(request, "The session is not connected to a character.");
+            return new WorkerResponse
+            {
+                Id = request.Id,
+                Success = true,
+                Data = WorkerQuests.CreateAvailableSnapshot(),
+            };
+        }
+
         if (commandText.Equals("quest-state", StringComparison.OrdinalIgnoreCase))
         {
             if (!Game.Ready || Game.Player == null)
@@ -247,6 +259,127 @@ internal static class WorkerHost
                 Success = true,
                 Data = WorkerQuests.CreateSnapshot(),
             };
+        }
+
+        if (commandText.StartsWith("quest-npc-talk ", StringComparison.OrdinalIgnoreCase))
+        {
+            var npcCode = commandText.Substring("quest-npc-talk ".Length).Trim();
+            return QuestInteraction.TryTalk(npcCode, out var talkData, out var talkError)
+                ? new WorkerResponse
+                {
+                    Id = request.Id,
+                    Success = true,
+                    Data = talkData,
+                }
+                : Failure(request, talkError);
+        }
+
+        if (commandText.StartsWith("quest-npc-accept-all ", StringComparison.OrdinalIgnoreCase))
+        {
+            var npcCode = commandText.Substring("quest-npc-accept-all ".Length).Trim();
+            return QuestInteraction.TryAcceptAll(npcCode, out var acceptAllData, out var acceptAllError)
+                ? new WorkerResponse
+                {
+                    Id = request.Id,
+                    Success = true,
+                    Data = acceptAllData,
+                }
+                : Failure(request, acceptAllError);
+        }
+
+        if (
+            commandText.Equals("quest-region-accept-all", StringComparison.OrdinalIgnoreCase)
+            || commandText.Equals("quest-accept-all-region", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return QuestInteraction.TryAcceptAllInRegion(out var acceptRegionData, out var acceptRegionError)
+                ? new WorkerResponse
+                {
+                    Id = request.Id,
+                    Success = true,
+                    Data = acceptRegionData,
+                }
+                : Failure(request, acceptRegionError);
+        }
+
+        if (
+            commandText.Equals("quest-region-complete-all", StringComparison.OrdinalIgnoreCase)
+            || commandText.Equals("quest-region-deliver-all", StringComparison.OrdinalIgnoreCase)
+            || commandText.Equals("quest-region-give-all", StringComparison.OrdinalIgnoreCase)
+            || commandText.Equals("quest-complete-all-region", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return QuestInteraction.TryCompleteAllInRegion(out var completeRegionData, out var completeRegionError)
+                ? new WorkerResponse
+                {
+                    Id = request.Id,
+                    Success = true,
+                    Data = completeRegionData,
+                }
+                : Failure(request, completeRegionError);
+        }
+
+        if (commandText.StartsWith("quest-npc-select ", StringComparison.OrdinalIgnoreCase))
+        {
+            if (
+                !int.TryParse(
+                    commandText.Substring("quest-npc-select ".Length).Trim(),
+                    NumberStyles.Integer,
+                    CultureInfo.InvariantCulture,
+                    out var optionIndex
+                )
+            )
+                return Failure(request, "Invalid quest dialog option.");
+
+            return QuestInteraction.TrySelectOption(optionIndex, out var selectData, out var selectError)
+                ? new WorkerResponse
+                {
+                    Id = request.Id,
+                    Success = true,
+                    Data = selectData,
+                }
+                : Failure(request, selectError);
+        }
+
+        if (commandText.StartsWith("quest-npc-complete-all ", StringComparison.OrdinalIgnoreCase))
+        {
+            var npcCode = commandText.Substring("quest-npc-complete-all ".Length).Trim();
+            return QuestInteraction.TryCompleteAllFromNpc(npcCode, out var completedCount, out var completed, out var completeError)
+                ? new WorkerResponse
+                {
+                    Id = request.Id,
+                    Success = true,
+                    Data = new { Completed = completedCount, Quests = completed },
+                }
+                : Failure(request, completeError);
+        }
+
+        if (commandText.StartsWith("quest-npc-reward ", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = commandText
+                .Substring("quest-npc-reward ".Length)
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (
+                parts.Length < 1
+                || !uint.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var questId)
+                || questId == 0
+            )
+                return Failure(request, "A valid quest ID is required.");
+            uint rewardItemId = 0;
+            if (
+                parts.Length > 1
+                && !uint.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out rewardItemId)
+            )
+                return Failure(request, "Invalid reward item ID.");
+
+            return QuestInteraction.TrySelectReward(questId, rewardItemId, out var rewardData, out var rewardError)
+                ? new WorkerResponse
+                {
+                    Id = request.Id,
+                    Success = true,
+                    Data = rewardData,
+                }
+                : Failure(request, rewardError);
         }
 
         if (commandText.Equals("pet-state", StringComparison.OrdinalIgnoreCase))

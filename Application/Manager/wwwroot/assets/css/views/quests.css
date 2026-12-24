@@ -22,3 +22,14 @@
 @media (max-width: 640px) {
   .quest-list { grid-template-columns: 1fr; }
 }
+
+.quest-dialog { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--accent-border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow); }
+.quest-dialog[hidden] { display: none; }
+.quest-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.quest-dialog-title { margin: 0; font-size: 13px; }
+.quest-dialog-text { margin: 0; font-size: 12px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.quest-dialog-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.quest-dialog-close { padding: 4px 8px; border-color: var(--border); background: var(--surface-2); color: var(--muted); font-size: 11px; }
+
+.quest-available-heading { margin-top: 16px; }
+.quest-available-heading-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

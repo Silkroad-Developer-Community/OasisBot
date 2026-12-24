@@ -12,6 +12,7 @@ internal static class QuestTargetResolver
 {
     private const string ServerDep = "server_dep\\silkroad\\textdata";
     private static readonly Lazy<QuestTargetData> Data = new(LoadData);
+    private static readonly Lazy<Dictionary<string, uint>> CharacterCodes = new(LoadCharacterCodes);
 
     public static bool TryGetNearestPosition(
         uint characterId,
@@ -44,6 +45,48 @@ internal static class QuestTargetResolver
         return true;
     }
 
+    public static bool TryGetNearestPositionInRegion(
+        uint characterId,
+        ushort regionId,
+        Position origin,
+        out Position position,
+        out int spawnCount
+    )
+    {
+        position = default;
+        spawnCount = 0;
+        if (
+            regionId == 0
+            || !Data.Value.PositionsByCharacter.TryGetValue(characterId, out var positions)
+            || positions.Count == 0
+        )
+            return false;
+
+        var found = false;
+        var bestDistance = double.MaxValue;
+        foreach (var candidate in positions)
+        {
+            if (candidate.Region.Id != regionId)
+                continue;
+            spawnCount++;
+            var distance = origin.Region.Id == 0 ? 0 : origin.DistanceTo(candidate);
+            if (found && distance >= bestDistance)
+                continue;
+            position = candidate;
+            bestDistance = distance;
+            found = true;
+        }
+        return found;
+    }
+
+    public static bool TryGetCharacterIdByCodeName(string codeName, out uint characterId)
+    {
+        characterId = 0;
+        if (string.IsNullOrWhiteSpace(codeName))
+            return false;
+        return CharacterCodes.Value.TryGetValue(codeName.Trim(), out characterId);
+    }
+
     public static IReadOnlyList<string> GetMonsterCodes(string questCode)
     {
         if (string.IsNullOrWhiteSpace(questCode))
@@ -59,6 +102,57 @@ internal static class QuestTargetResolver
         if (preferEnd && entry.End.Count > 0)
             return entry.End;
         return entry.Start.Count > 0 ? entry.Start : entry.End;
+    }
+
+    private static Dictionary<string, uint> LoadCharacterCodes()
+    {
+        var result = new Dictionary<string, uint>(StringComparer.OrdinalIgnoreCase);
+        var fileSystem = Game.MediaPk2;
+        if (fileSystem == null)
+            return result;
+
+        var fileNames = new List<string>();
+        if (fileSystem.TryGetFile($"{ServerDep}\\CharacterData.txt", out var listFile) && listFile != null)
+        {
+            using var listStream = listFile.OpenRead().GetStream();
+            using var listReader = new StreamReader(listStream, Encoding.UTF8, true);
+            while (!listReader.EndOfStream)
+            {
+                var line = listReader.ReadLine();
+                if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith("//", StringComparison.Ordinal))
+                    continue;
+                fileNames.Add(line.Trim());
+            }
+        }
+
+        if (fileNames.Count > 0)
+        {
+            foreach (var file in fileSystem.GetFileList(ServerDep, fileNames.ToArray()))
+            {
+                using var stream = file.OpenRead().GetStream();
+                using var reader = new StreamReader(stream, Encoding.UTF8, true);
+                while (!reader.EndOfStream)
+                {
+                    var line = reader.ReadLine();
+                    if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith("//", StringComparison.Ordinal))
+                        continue;
+                    var parts = line.Split('\t');
+                    if (parts.Length < 3)
+                        continue;
+                    if (
+                        !uint.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var id)
+                        || string.IsNullOrWhiteSpace(parts[2])
+                    )
+                        continue;
+                    var code = parts[2].Trim();
+                    if (code.Length == 0 || code.Equals("xxx", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    result[code] = id;
+                }
+            }
+        }
+
+        return result;
     }
 
     private static QuestTargetData LoadData()

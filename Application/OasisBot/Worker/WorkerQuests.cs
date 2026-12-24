@@ -63,13 +63,15 @@ internal static class WorkerQuests
             {
                 foreach (var rewardItem in reference.RewardItems)
                 {
+                    var rewardRecord = rewardItem.Item;
+                    var optionalRecord = rewardItem.OptionalItem;
                     rewardItems.Add(
                         new
                         {
-                            Item = rewardItem.Item?.GetRealName() ?? rewardItem.ItemCodeName ?? string.Empty,
-                            OptionalItem = rewardItem.OptionalItem?.GetRealName()
-                                ?? rewardItem.OptionalItemCode
-                                ?? string.Empty,
+                            Item = rewardRecord?.GetRealName() ?? rewardItem.ItemCodeName ?? string.Empty,
+                            ItemId = rewardRecord?.ID ?? 0,
+                            OptionalItem = optionalRecord?.GetRealName() ?? rewardItem.OptionalItemCode ?? string.Empty,
+                            OptionalItemId = optionalRecord?.ID ?? 0,
                             RewardType = rewardItem.RewardType,
                         }
                     );
@@ -103,6 +105,8 @@ internal static class WorkerQuests
                         Sp = reward?.SP ?? 0,
                         SpExp = reward?.SPExp ?? 0,
                         Ap = reward?.AP ?? 0,
+                        Selection = (reward?.ItemRewardType ?? 0) == 1,
+                        ItemRewardType = reward?.ItemRewardType ?? (byte)0,
                         Items = rewardItems,
                     },
                 }
@@ -114,6 +118,107 @@ internal static class WorkerQuests
             Character = player?.Name ?? string.Empty,
             Quests = quests,
             CompletedCount = questLog?.CompletedQuests?.Length ?? 0,
+        };
+    }
+
+    public static object CreateAvailableSnapshot()
+    {
+        var player = Game.Player;
+        if (player == null)
+            return new
+            {
+                Region = (ushort)0,
+                RegionName = string.Empty,
+                Quests = Array.Empty<object>(),
+            };
+
+        var origin = player.Position;
+        var regionId = origin.Region.Id;
+        var questLog = player.QuestLog;
+        var activeIds = new HashSet<uint>(questLog?.ActiveQuests?.Keys ?? Enumerable.Empty<uint>());
+        var completedIds = new HashSet<uint>(questLog?.CompletedQuests ?? Array.Empty<uint>());
+        var quests = new List<object>();
+
+        foreach (
+            var reference in Game
+                .ReferenceManager.QuestData.Values.OrderBy(quest => quest.Level)
+                .ThenBy(quest => quest.ID)
+        )
+        {
+            if (
+                reference == null
+                || reference.ID == 0
+                || activeIds.Contains(reference.ID)
+                || completedIds.Contains(reference.ID)
+            )
+                continue;
+
+            var entries = new List<TargetLocation>();
+            var seenIds = new HashSet<uint>();
+            foreach (var npcCode in QuestTargetResolver.GetNpcCodes(reference.CodeName, false))
+            {
+                if (!QuestTargetResolver.TryGetCharacterIdByCodeName(npcCode, out var characterId))
+                    continue;
+                if (!seenIds.Add(characterId))
+                    continue;
+                if (
+                    !QuestTargetResolver.TryGetNearestPositionInRegion(
+                        characterId,
+                        regionId,
+                        origin,
+                        out var position,
+                        out var spawnCount
+                    )
+                )
+                    continue;
+
+                var npc = Game.ReferenceManager.GetRefObjChar(characterId);
+                var name = Translate(npc?.NameStrID);
+                if (string.IsNullOrWhiteSpace(name))
+                    name = npc?.CodeName ?? npcCode;
+
+                entries.Add(
+                    new TargetLocation
+                    {
+                        Id = characterId,
+                        Code = npc?.CodeName ?? npcCode,
+                        Name = name,
+                        HasPosition = true,
+                        Region = position.Region.Id,
+                        X = position.X,
+                        Y = position.Y,
+                        Z = position.ZOffset,
+                        Distance = origin.Region.Id == 0 ? 0 : origin.DistanceTo(position),
+                        SpawnCount = spawnCount,
+                    }
+                );
+            }
+
+            if (entries.Count == 0)
+                continue;
+
+            quests.Add(
+                new
+                {
+                    Id = reference.ID,
+                    Name = GetQuestName(reference),
+                    CodeName = reference.CodeName ?? string.Empty,
+                    Level = reference.Level,
+                    Status = "Available",
+                    StatusCode = (byte)0,
+                    NoticeNpc = Translate(reference.NoticeNPC),
+                    Npcs = entries,
+                    NpcTarget = entries.OrderBy(entry => entry.Distance).FirstOrDefault(),
+                }
+            );
+        }
+
+        var regionName = Game.ReferenceManager?.GetRefRegionCode(regionId)?.GetRealName() ?? regionId.ToString();
+        return new
+        {
+            Region = regionId,
+            RegionName = regionName,
+            Quests = quests,
         };
     }
 
@@ -220,13 +325,22 @@ internal static class WorkerQuests
 
     private static string GetQuestName(ActiveQuest activeQuest)
     {
-        var reference = activeQuest.Quest;
+        return GetQuestName(activeQuest.Quest, activeQuest.Id);
+    }
+
+    private static string GetQuestName(RefQuest reference)
+    {
+        return GetQuestName(reference, reference?.ID ?? 0);
+    }
+
+    private static string GetQuestName(RefQuest reference, uint questId)
+    {
         if (reference == null)
-            return $"Quest #{activeQuest.Id}";
+            return $"Quest #{questId}";
         var name = Translate(reference.NameString);
         if (string.IsNullOrWhiteSpace(name))
             name = reference.CodeName;
-        return string.IsNullOrWhiteSpace(name) ? $"Quest #{activeQuest.Id}" : name;
+        return string.IsNullOrWhiteSpace(name) ? $"Quest #{questId}" : name;
     }
 
     private static string Translate(string key)

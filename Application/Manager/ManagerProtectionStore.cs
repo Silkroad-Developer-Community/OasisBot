@@ -72,12 +72,26 @@ internal static partial class ManagerProfileStore
             SetProtectionProperty(protection, "UseMpPotions", request.UseMpPotions);
             SetProtectionProperty(protection, "MinMpPotionPercent", request.MinMpPotionPercent);
             SetProtectionProperty(protection, "MinMpPotionsLeft", request.MinMpPotionsLeft);
+            SetProtectionProperty(protection, "ChinesePotionCooldownMs", Math.Max(0, request.ChinesePotionCooldownMs));
+            SetProtectionProperty(
+                protection,
+                "ChinesePercentPotionCooldownMs",
+                Math.Max(0, request.ChinesePercentPotionCooldownMs)
+            );
+            SetProtectionProperty(protection, "EuropeanPotionCooldownMs", Math.Max(0, request.EuropeanPotionCooldownMs));
+            SetProtectionProperty(
+                protection,
+                "EuropeanPercentPotionCooldownMs",
+                Math.Max(0, request.EuropeanPercentPotionCooldownMs)
+            );
             SetProtectionProperty(protection, "UseVigorHp", request.UseVigorHp);
             SetProtectionProperty(protection, "MinPlayerHpVigorPercent", request.MinPlayerHpVigorPercent);
             SetProtectionProperty(protection, "UseVigorMp", request.UseVigorMp);
             SetProtectionProperty(protection, "MinPlayerMpVigorPercent", request.MinPlayerMpVigorPercent);
             SetProtectionProperty(protection, "UseUniversalPills", request.UseUniversalPills);
             SetProtectionProperty(protection, "UseAbnormalStatePotion", request.UseAbnormalStatePotion);
+            SetProtectionProperty(protection, "UniversalPillCooldownMs", Math.Max(0, request.UniversalPillCooldownMs));
+            SetProtectionProperty(protection, "PurificationPillCooldownMs", Math.Max(0, request.PurificationPillCooldownMs));
             SetProtectionProperty(protection, "UseSkillHp", request.UseSkillHp);
             SetProtectionProperty(protection, "MinSkillHpPercent", request.MinSkillHpPercent);
             SetProtectionProperty(protection, "HpSkillId", request.HpSkillId);
@@ -121,12 +135,27 @@ internal static partial class ManagerProfileStore
             UseMpPotions = ReadBooleanProperty(protection, "UseMpPotions", true),
             MinMpPotionPercent = ReadIntProperty(protection, "MinMpPotionPercent", 75),
             MinMpPotionsLeft = ReadIntProperty(protection, "MinMpPotionsLeft", 15),
+            ChinesePotionCooldownMs = Math.Max(0, ReadIntProperty(protection, "ChinesePotionCooldownMs", 1100)),
+            ChinesePercentPotionCooldownMs = Math.Max(
+                0,
+                ReadIntProperty(protection, "ChinesePercentPotionCooldownMs", 4100)
+            ),
+            EuropeanPotionCooldownMs = Math.Max(0, ReadIntProperty(protection, "EuropeanPotionCooldownMs", 15100)),
+            EuropeanPercentPotionCooldownMs = Math.Max(
+                0,
+                ReadIntProperty(protection, "EuropeanPercentPotionCooldownMs", 4100)
+            ),
             UseVigorHp = ReadBooleanProperty(protection, "UseVigorHp"),
             MinPlayerHpVigorPercent = ReadIntProperty(protection, "MinPlayerHpVigorPercent", 50),
             UseVigorMp = ReadBooleanProperty(protection, "UseVigorMp"),
             MinPlayerMpVigorPercent = ReadIntProperty(protection, "MinPlayerMpVigorPercent", 50),
             UseUniversalPills = ReadBooleanProperty(protection, "UseUniversalPills", true),
             UseAbnormalStatePotion = ReadBooleanProperty(protection, "UseAbnormalStatePotion", true),
+            UniversalPillCooldownMs = Math.Max(0, ReadIntProperty(protection, "UniversalPillCooldownMs", 1100)),
+            PurificationPillCooldownMs = Math.Max(
+                0,
+                ReadIntProperty(protection, "PurificationPillCooldownMs", 20100)
+            ),
             UseSkillHp = ReadBooleanProperty(protection, "UseSkillHp"),
             MinSkillHpPercent = ReadIntProperty(protection, "MinSkillHpPercent", 50),
             HpSkillId = (uint)ReadIntProperty(protection, "HpSkillId", 0),
