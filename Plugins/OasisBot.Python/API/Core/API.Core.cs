@@ -7,7 +7,6 @@ using RSBot.Core;
 using RSBot.Core.Network;
 using RSBot.Core.Objects;
 
-
 namespace OasisBot.Python.API.Core
 {
     /// <summary>

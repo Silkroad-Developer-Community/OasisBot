@@ -9,7 +9,6 @@ using System.Text;
 using OasisBot.Python.API;
 using Python.Runtime;
 
-
 namespace OasisBot.Python.Runtime
 {
     public static class PythonStubGenerator
@@ -45,7 +44,6 @@ namespace OasisBot.Python.Runtime
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, sb.ToString(), Encoding.UTF8);
         }
-
 
         private static string FormatParameters(MethodInfo method)
         {

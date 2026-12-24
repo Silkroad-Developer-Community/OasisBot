@@ -8,7 +8,6 @@ using RSBot.Core.Event;
 using RSBot.Core.Objects;
 using RSBot.Core.Objects.Spawn;
 
-
 namespace OasisBot.Python.API.Core
 {
     public class TrainingAPI : IPythonPlugin

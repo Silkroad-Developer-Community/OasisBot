@@ -14,7 +14,6 @@ using RSBot.Core;
 using RSBot.Core.Components;
 using RSBot.Core.Event;
 using RSBot.Core.Network;
-
 using ChatType = RSBot.Core.Objects.ChatType;
 
 namespace OasisBot.Python
@@ -358,7 +357,6 @@ namespace OasisBot.Python
                 Interlocked.Exchange(ref _eventLoopRunning, 0);
             }
         }
-
 
         private void LogMessage(string message)
         {
