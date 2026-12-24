@@ -2,6 +2,45 @@
 
 This branch introduces many breaking features, breaks the previous usage flow, promises no migrations.
 
+## What's done
+
+- Removed SDUI/WinForms, replacing them with the Manager/Worker architecture and web dashboard
+- Removed the ability to boot multiple accounts off of a single profile to isolate and pin down the flows
+- Removed Command Center
+- Enhanced views: training, skills, protection, party, inventory, items, chat, and an enhanced map with POIs, navmesh, NPC interactions, teleports
+- Improved item and skill data handling, including info parsers moved into the manager, item context/search improvements, and map POI extraction from media files
+- Copyright date cleanup across projects
+
+## What's added/fixed
+
+- Fixed background rendering continuing after initial spawn
+- Pathing fixes
+- Improved CLI/Python support with script arguments for agents to go crazy
+- Added audio hook support, dark titlebar handling
+- Added clientless-to-client support, including attachment/return flow and manual-disconnect autologin suppression
+- New Leveling plugin
+
+## What's missing
+
+- Testing
+  - Only tested on vSRO, though nothing is and hardcoded may need slight adjustments across different versions
+  - Didn't check party buffing flows, item filtration, plugin system
+  - Have to set some of the settings of grab pet client side
+- No Alchemy, Trade, Lure, Quest, Server info, Proxy views, Alarms, Pending logins yet
+- No RuSro auth flow
+- No login encryption (blowfish is removed, a safer method later)
+- No WebView2/Tray integration
+- No localization
+- No docs
+- No migration
+
+<br>
+
+- General polish, looks like average slop
+- Better protocols for communication can be used if manager is not to be hosted and connected elsewhere
+- Basic SQLite switch, didn't dwell as @Day4Date has more progress on it
+- No navmesh aware movement
+
 ## Web endpoints
 
 ### Dashboard / assets
