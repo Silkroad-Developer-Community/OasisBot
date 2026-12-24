@@ -144,7 +144,7 @@ internal class TargetBundle : IBundle
     private bool IsEmergencySituation()
     {
         return SpawnManager.Any<SpawnedMonster>(e =>
-            e.AttackingPlayer && e.State.LifeState == LifeState.Alive && Bundles.Avoidance.AvoidMonster(e.Rarity)
+            e.AttackingPlayer && e.State.LifeState == LifeState.Alive && Bundles.Avoidance.AvoidMonster(e)
         );
     }
 
@@ -168,7 +168,7 @@ internal class TargetBundle : IBundle
                     && //Is not behind obstacle
                     (_blacklist == null || !_blacklist.ContainsKey(m.UniqueId))
                     && //Is not blacklisted
-                    (m.AttackingPlayer || !Bundles.Avoidance.AvoidMonster(m.Rarity))
+                    (m.AttackingPlayer || !Bundles.Avoidance.AvoidMonster(m))
                     && //Is attacking player or shouldn't be avoided
                     Container.Bot.Area.IsInSight(m)
                     && //Is in training area
@@ -184,7 +184,7 @@ internal class TargetBundle : IBundle
 
         return entities
             .OrderByDescending(m => m.AttackingPlayer)
-            .ThenByDescending(m => Bundles.Avoidance.PreferMonster(m.Rarity))
+            .ThenByDescending(m => Bundles.Avoidance.PreferMonster(m))
             .ThenBy(m => m.Movement.Source.DistanceToPlayer())
             .FirstOrDefault();
     }

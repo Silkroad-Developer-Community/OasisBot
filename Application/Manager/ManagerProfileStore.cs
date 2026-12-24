@@ -826,6 +826,21 @@ internal static partial class ManagerProfileStore
                 "BerserkMonsters",
                 CreateRarityArray(requestedAvoidance.BerserkMonsters, "Berserk monsters")
             );
+            SetProperty(
+                avoidance,
+                "AvoidMonsterCodes",
+                CreateMonsterCodeArray(requestedAvoidance.AvoidMonsterCodes, "Avoid monster codes")
+            );
+            SetProperty(
+                avoidance,
+                "PreferMonsterCodes",
+                CreateMonsterCodeArray(requestedAvoidance.PreferMonsterCodes, "Prefer monster codes")
+            );
+            SetProperty(
+                avoidance,
+                "BerserkMonsterCodes",
+                CreateMonsterCodeArray(requestedAvoidance.BerserkMonsterCodes, "Berserk monster codes")
+            );
 
             var pickup = GetOrCreateObject(root, "Pickup", configPath);
             ApplyPickupConfig(pickup, request.Pickup ?? new PickupConfigResponse());
@@ -1357,7 +1372,33 @@ internal static partial class ManagerProfileStore
         response.AvoidMonsters = ReadRarityArray(avoidance, "AvoidMonsters");
         response.PreferMonsters = ReadRarityArray(avoidance, "PreferMonsters");
         response.BerserkMonsters = ReadRarityArray(avoidance, "BerserkMonsters");
+        response.AvoidMonsterCodes = ReadStringArray(avoidance, "AvoidMonsterCodes");
+        response.PreferMonsterCodes = ReadStringArray(avoidance, "PreferMonsterCodes");
+        response.BerserkMonsterCodes = ReadStringArray(avoidance, "BerserkMonsterCodes");
         return response;
+    }
+
+    private static string[] ReadStringArray(JsonObject value, string name)
+    {
+        var key = FindProperty(value, name);
+        if (key == null || value[key] is not JsonArray array)
+            return Array.Empty<string>();
+
+        var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var node in array)
+        {
+            if (node is not JsonValue jsonValue || !jsonValue.TryGetValue<string>(out var text))
+                continue;
+
+            var normalized = text?.Trim();
+            if (string.IsNullOrWhiteSpace(normalized) || !seen.Add(normalized))
+                continue;
+
+            result.Add(normalized);
+        }
+
+        return result.ToArray();
     }
 
     private static string[] ReadRarityArray(JsonObject value, string name)
@@ -1389,6 +1430,27 @@ internal static partial class ManagerProfileStore
         }
 
         return result.ToArray();
+    }
+
+    private static JsonArray CreateMonsterCodeArray(string[] values, string field)
+    {
+        var array = new JsonArray();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var value in values ?? Array.Empty<string>())
+        {
+            if (string.IsNullOrWhiteSpace(value))
+                continue;
+
+            var code = value.Trim();
+            if (code.Length > 128)
+                throw new ArgumentException($"Monster code '{code}' in {field} must be 128 characters or fewer.");
+            if (!seen.Add(code))
+                continue;
+
+            array.Add(code);
+        }
+
+        return array;
     }
 
     private static JsonArray CreateRarityArray(string[] values, string field)

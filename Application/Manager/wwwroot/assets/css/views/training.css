@@ -31,6 +31,26 @@
 .avoidance-group > span { font-weight: 600; font-size: 13px; }
 .rarity-list { display: flex; flex-wrap: wrap; gap: 8px 14px; }
 .rarity-list .check-row span { font-size: 13px; }
+.monster-picker { position: relative; display: grid; gap: 6px; }
+.monster-picker-selected { display: flex; flex-wrap: wrap; gap: 6px; }
+.monster-picker-selected:empty { display: none; }
+.monster-picker-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 4px 3px 9px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font-size: 12px; }
+.monster-picker-chip-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
+.monster-picker-chip-code { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 10px/1.25 ui-monospace, monospace; }
+.monster-picker-chip button { width: 20px; height: 20px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
+.monster-picker-chip button:hover:not(:disabled) { background: var(--surface-3); color: var(--danger); }
+.monster-picker-search { position: relative; display: flex; align-items: center; }
+.monster-picker-search > .lucide { position: absolute; left: 10px; width: 14px; height: 14px; color: var(--muted); pointer-events: none; }
+.monster-picker-input { width: 100%; padding-left: 30px; background: var(--surface); }
+.monster-picker-menu { position: absolute; z-index: 1000; left: 0; right: 0; top: calc(100% + 4px); max-height: 260px; overflow: auto; padding: 4px; display: grid; gap: 2px; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow); }
+.monster-picker-menu[hidden] { display: none; }
+.monster-picker-option { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px; border: 0; border-radius: 4px; background: transparent; text-align: left; color: var(--text); font-weight: 400; }
+.monster-picker-option:hover, .monster-picker-option.active { background: var(--surface-3); }
+.monster-picker-option-main { display: grid; gap: 2px; min-width: 0; }
+.monster-picker-option-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.monster-picker-option-code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font: 10px/1.25 ui-monospace, monospace; }
+.monster-picker-option-level { flex: 0 0 auto; padding: 1px 6px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 10px; }
+.monster-picker-empty { padding: 8px; color: var(--muted); font-size: 12px; }
 .training-save-row { display: flex; justify-content: flex-end; margin-top: 14px; }
 .training-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
 .training-stat { padding: 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); min-width: 0; }

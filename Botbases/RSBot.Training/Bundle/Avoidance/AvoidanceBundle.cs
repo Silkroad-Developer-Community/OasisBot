@@ -3,6 +3,7 @@ using System.Linq;
 using System.Transactions;
 using RSBot.Core;
 using RSBot.Core.Objects;
+using RSBot.Core.Objects.Spawn;
 
 namespace RSBot.Training.Bundle.Avoidance;
 
@@ -36,6 +37,24 @@ internal class AvoidanceBundle : IBundle
         PlayerConfig.Profile.Avoidance.BerserkMonsters?.ToArray() ?? Array.Empty<MonsterRarity>();
 
     /// <summary>
+    ///     Gets the avoidance monster code list.
+    /// </summary>
+    public string[] AvoidanceCodeList =>
+        PlayerConfig.Profile.Avoidance.AvoidMonsterCodes?.ToArray() ?? Array.Empty<string>();
+
+    /// <summary>
+    ///     Gets the preference monster code list.
+    /// </summary>
+    public string[] PreferanceCodeList =>
+        PlayerConfig.Profile.Avoidance.PreferMonsterCodes?.ToArray() ?? Array.Empty<string>();
+
+    /// <summary>
+    ///     Gets the berserk monster code list.
+    /// </summary>
+    public string[] BerserkerCodeList =>
+        PlayerConfig.Profile.Avoidance.BerserkMonsterCodes?.ToArray() ?? Array.Empty<string>();
+
+    /// <summary>
     ///     Invokes this instance.
     /// </summary>
     public void Invoke() { }
@@ -61,24 +80,46 @@ internal class AvoidanceBundle : IBundle
         return false;
     }
 
+    private static bool IsSameMonsterCode(string configuredCode, string codeName)
+    {
+        if (string.IsNullOrWhiteSpace(configuredCode) || string.IsNullOrWhiteSpace(codeName))
+            return false;
+
+        return string.Equals(configuredCode.Trim(), codeName.Trim(), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool Matches(MonsterRarity rarity, string codeName, MonsterRarity[] rarityList, string[] codeList)
+    {
+        if (rarityList.Any(r => IsSameRarity(r, rarity)))
+            return true;
+
+        return codeList.Any(code => IsSameMonsterCode(code, codeName));
+    }
+
     /// <summary>
     ///     Avoids the monster.
     /// </summary>
-    /// <param name="rarity">The rarity.</param>
+    /// <param name="monster">The monster.</param>
     /// <returns></returns>
-    public bool AvoidMonster(MonsterRarity rarity) => AvoidanceList.Any(r => IsSameRarity(r, rarity));
+    public bool AvoidMonster(SpawnedMonster monster) =>
+        monster != null
+        && Matches(monster.Rarity, monster.Record?.CodeName, AvoidanceList, AvoidanceCodeList);
 
     /// <summary>
     ///     Prefers the monster.
     /// </summary>
-    /// <param name="rarity">The rarity.</param>
+    /// <param name="monster">The monster.</param>
     /// <returns></returns>
-    public bool PreferMonster(MonsterRarity rarity) => PreferanceList.Any(r => IsSameRarity(r, rarity));
+    public bool PreferMonster(SpawnedMonster monster) =>
+        monster != null
+        && Matches(monster.Rarity, monster.Record?.CodeName, PreferanceList, PreferanceCodeList);
 
     /// <summary>
     ///     Use Berserk on monster.
     /// </summary>
-    /// <param name="rarity">The rarity.</param>
+    /// <param name="monster">The monster.</param>
     /// <returns></returns>
-    public bool UseBerserkOnMonster(MonsterRarity rarity) => BerserkerList.Any(r => IsSameRarity(r, rarity));
+    public bool UseBerserkOnMonster(SpawnedMonster monster) =>
+        monster != null
+        && Matches(monster.Rarity, monster.Record?.CodeName, BerserkerList, BerserkerCodeList);
 }

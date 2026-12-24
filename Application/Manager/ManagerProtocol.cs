@@ -66,11 +66,29 @@ internal sealed class TrainingOptionsResponse
     public bool BerserkAvoidance { get; set; }
 }
 
+internal sealed class MonsterReferenceItem
+{
+    public uint Id { get; set; }
+    public string CodeName { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public int Level { get; set; }
+}
+
+internal sealed class MonsterListResponse
+{
+    public bool Available { get; set; }
+    public string Error { get; set; }
+    public MonsterReferenceItem[] Monsters { get; set; } = Array.Empty<MonsterReferenceItem>();
+}
+
 internal sealed class TrainingAvoidanceResponse
 {
     public string[] AvoidMonsters { get; set; } = Array.Empty<string>();
     public string[] PreferMonsters { get; set; } = Array.Empty<string>();
     public string[] BerserkMonsters { get; set; } = Array.Empty<string>();
+    public string[] AvoidMonsterCodes { get; set; } = Array.Empty<string>();
+    public string[] PreferMonsterCodes { get; set; } = Array.Empty<string>();
+    public string[] BerserkMonsterCodes { get; set; } = Array.Empty<string>();
 }
 
 internal sealed class ScriptOptionResponse

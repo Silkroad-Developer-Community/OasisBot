@@ -1,6 +1,7 @@
 ﻿import { api, withPathRepair } from './api.js';
 import { state, allProfiles, findClientForProfile, findSessionForProfile, saveUiState, syncSelectedProfiles } from './state.js';
 import { refreshIcons, setMessage, showViewLoading, hideViewLoading } from './ui/dom.js';
+import { isPageFocused } from './ui/page-focus.js';
 import { initLayout } from './ui/layout.js';
 import { initNavigation, switchView } from './views/navigation.js';
 import { initSidePanel } from './views/side-panel.js';
@@ -177,9 +178,12 @@ async function initialize() {
   });
   refreshIcons();
   await refresh();
-  logRefreshTimer = setInterval(refreshWorkerLogs, 2000);
+  logRefreshTimer = setInterval(() => {
+    if (!isPageFocused()) return;
+    void refreshWorkerLogs();
+  }, 2000);
   setInterval(() => {
-    if (document.hidden) return;
+    if (!isPageFocused()) return;
     void refreshSessionStates();
     if (!state.selectedProfile) return;
     refreshProfileState().then(renderCharacterPortrait);

@@ -42,7 +42,7 @@ internal class BerzerkBundle : IBundle
 
         if (Config.WhenTargetSpecificRartiyMonster)
         {
-            if (Game.SelectedEntity is SpawnedMonster e && Bundles.Avoidance.UseBerserkOnMonster(e.Rarity))
+            if (Game.SelectedEntity is SpawnedMonster e && Bundles.Avoidance.UseBerserkOnMonster(e))
             {
                 Game.Player.EnterBerzerkMode();
                 return;
@@ -55,7 +55,7 @@ internal class BerzerkBundle : IBundle
         if (Game.SelectedEntity is not SpawnedMonster entity)
             return;
 
-        if (Bundles.Avoidance.AvoidMonster(entity.Rarity))
+        if (Bundles.Avoidance.AvoidMonster(entity))
             Game.Player.EnterBerzerkMode();
     }
 

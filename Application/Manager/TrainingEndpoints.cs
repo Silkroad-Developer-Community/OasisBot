@@ -52,6 +52,12 @@ internal static class TrainingEndpoints
             return ManagerApiResponses.Json(HttpStatusCode.OK, response);
         });
 
+        router.MapGet("/v1/profiles/{profile}/monsters", context =>
+        {
+            var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            return ManagerApiResponses.Json(HttpStatusCode.OK, MonsterReferenceService.GetMonsters(profile));
+        });
+
         router.MapGet("/v1/profiles/{profile}/training/position", async context =>
         {
             var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));

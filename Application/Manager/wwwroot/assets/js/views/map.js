@@ -7,6 +7,7 @@ import { attachSkillTooltip } from '../ui/skill-tooltip.js';
 import { openItemContextMenu } from '../ui/item-context-menu.js';
 import { createItemIconElement } from '../ui/item-icon.js';
 import { getItemIconUrl } from '../ui/item-info-service.js';
+import { isPageFocused } from '../ui/page-focus.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const SECTOR_SIZE = 192;
@@ -2960,7 +2961,7 @@ async function setReverseScrollPoint(point) {
         reverseScrollMode: 7,
         reverseScrollTeleportId: Number(point.returnPointId)
       },
-      avoidance: plan.avoidance || { avoidMonsters: [], preferMonsters: [], berserkMonsters: [] },
+      avoidance: plan.avoidance || { avoidMonsters: [], preferMonsters: [], berserkMonsters: [], avoidMonsterCodes: [], preferMonsterCodes: [], berserkMonsterCodes: [] },
       pickup: plan.pickup || {}
     };
     const savedPlan = await saveProfileConfig(profile, 'training', request);
@@ -3846,7 +3847,7 @@ export function initMap() {
   applyViewBox();
   refreshMapPresentation();
   pollTimer = setInterval(() => {
-    if (document.hidden) return;
+    if (!isPageFocused()) return;
     if (!viewElement || viewElement.hidden) return;
     if (!state.selectedProfile) return;
     void refreshMap();

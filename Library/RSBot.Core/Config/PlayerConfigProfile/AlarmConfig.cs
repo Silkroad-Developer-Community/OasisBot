@@ -39,5 +39,8 @@ namespace RSBot.Core.PlayerConfigProfile
         public List<MonsterRarity> AvoidMonsters { get; set; } = new();
         public List<MonsterRarity> PreferMonsters { get; set; } = new();
         public List<MonsterRarity> BerserkMonsters { get; set; } = new();
+        public List<string> AvoidMonsterCodes { get; set; } = new();
+        public List<string> PreferMonsterCodes { get; set; } = new();
+        public List<string> BerserkMonsterCodes { get; set; } = new();
     }
 }

@@ -32,6 +32,16 @@ const trainingAutoSort = document.getElementById('training-auto-sort');
 const avoidMonstersContainer = document.getElementById('training-avoid-monsters');
 const preferMonstersContainer = document.getElementById('training-prefer-monsters');
 const berserkMonstersContainer = document.getElementById('training-berserk-monsters');
+const avoidMonsterCodesContainer = document.getElementById('training-avoid-monster-codes');
+const preferMonsterCodesContainer = document.getElementById('training-prefer-monster-codes');
+const berserkMonsterCodesContainer = document.getElementById('training-berserk-monster-codes');
+const monsterPickerConfigs = [
+  { container: avoidMonsterCodesContainer, key: 'avoidMonsterCodes', placeholder: 'Search monsters to ignore...' },
+  { container: preferMonsterCodesContainer, key: 'preferMonsterCodes', placeholder: 'Search monsters to prefer...' },
+  { container: berserkMonsterCodesContainer, key: 'berserkMonsterCodes', placeholder: 'Search monsters to berserk on...' }
+];
+const monsterPickers = [];
+const monsterCatalogCache = new Map();
 
 const rarityOptions = [
   ['General', 'General'],
@@ -104,11 +114,367 @@ function createDraft(plan) {
     avoidance: {
       avoidMonsters: [...(avoidance.avoidMonsters || [])],
       preferMonsters: [...(avoidance.preferMonsters || [])],
-      berserkMonsters: [...(avoidance.berserkMonsters || [])]
+      berserkMonsters: [...(avoidance.berserkMonsters || [])],
+      avoidMonsterCodes: normalizeMonsterCodes(avoidance.avoidMonsterCodes),
+      preferMonsterCodes: normalizeMonsterCodes(avoidance.preferMonsterCodes),
+      berserkMonsterCodes: normalizeMonsterCodes(avoidance.berserkMonsterCodes)
     },
     pickup: normalizePickup(plan.pickup),
     availableScripts: [...(plan.availableScripts || [])]
   };
+}
+
+function normalizeMonsterCodes(value) {
+  if (!Array.isArray(value)) return [];
+  const codes = [];
+  const seen = new Set();
+  for (const entry of value) {
+    const code = String(entry ?? '').trim();
+    if (!code) continue;
+    const key = code.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    codes.push(code);
+  }
+  return codes;
+}
+
+function getMonsterCatalogEntry(profile) {
+  const key = String(profile || '').trim().toLowerCase();
+  if (!key) return null;
+  let entry = monsterCatalogCache.get(key);
+  if (!entry) {
+    entry = {
+      key,
+      items: [],
+      lookup: new Map(),
+      loaded: false,
+      loading: false,
+      error: '',
+      promise: null
+    };
+    monsterCatalogCache.set(key, entry);
+  }
+  return entry;
+}
+
+function ensureMonsterCatalog(profile) {
+  const entry = getMonsterCatalogEntry(profile);
+  if (!entry || entry.loaded || entry.loading || entry.error) return entry;
+  entry.loading = true;
+  entry.promise = api(`/v1/profiles/${encodeURIComponent(profile)}/monsters`)
+    .then((response) => {
+      const items = Array.isArray(response?.monsters) ? response.monsters : [];
+      entry.items = items
+        .map((item) => ({
+          id: Number(item.id) || 0,
+          codeName: String(item.codeName || '').trim(),
+          name: String(item.name || item.codeName || '').trim(),
+          level: Number(item.level) || 0
+        }))
+        .filter((item) => item.codeName);
+      entry.lookup = new Map(entry.items.map((item) => [item.codeName.toLowerCase(), item]));
+      entry.loaded = true;
+      entry.error = response?.error || (!response?.available ? 'Monster data is unavailable.' : '');
+    })
+    .catch((error) => {
+      entry.error = error?.message || 'Could not load monster data.';
+    })
+    .finally(() => {
+      entry.loading = false;
+      entry.promise = null;
+      if ((state.selectedProfile || '').toLowerCase() === entry.key) {
+        for (const picker of monsterPickers) picker?.sync();
+      }
+    });
+  return entry;
+}
+
+function filterMonsters(entry, query, selectedCodes) {
+  if (!entry?.loaded) return [];
+  const tokens = String(query || '')
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean);
+  const selected = new Set((selectedCodes || []).map((code) => String(code).toLowerCase()));
+  const matches = [];
+  for (const item of entry.items) {
+    if (selected.has(item.codeName.toLowerCase())) continue;
+    const name = item.name.toLowerCase();
+    const code = item.codeName.toLowerCase();
+    const haystack = `${name} ${code} ${item.level}`;
+    if (tokens.length && !tokens.every((token) => haystack.includes(token))) continue;
+    let score = 2;
+    if (tokens.length) {
+      const first = tokens[0];
+      if (name === first || code === first) score = 0;
+      else if (name.startsWith(first) || code.startsWith(first)) score = 1;
+    }
+    matches.push({ item, score });
+  }
+  matches.sort(
+    (left, right) =>
+      left.score - right.score
+      || left.item.name.localeCompare(right.item.name, undefined, { sensitivity: 'base' })
+      || left.item.level - right.item.level
+      || left.item.codeName.localeCompare(right.item.codeName, undefined, { sensitivity: 'base' })
+  );
+  return matches.slice(0, 80).map((entry) => entry.item);
+}
+
+function createMonsterPicker({ container, key, placeholder }) {
+  if (!container) return null;
+  container.classList.add('monster-picker');
+  container.replaceChildren();
+
+  const selectedHost = document.createElement('div');
+  selectedHost.className = 'monster-picker-selected';
+
+  const search = document.createElement('div');
+  search.className = 'monster-picker-search';
+  const searchIcon = document.createElement('i');
+  searchIcon.setAttribute('data-lucide', 'search');
+  searchIcon.setAttribute('aria-hidden', 'true');
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.className = 'monster-picker-input';
+  input.placeholder = placeholder;
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-expanded', 'false');
+
+  const menu = document.createElement('div');
+  menu.className = 'monster-picker-menu';
+  menu.hidden = true;
+  menu.setAttribute('role', 'listbox');
+  search.append(searchIcon, input);
+  container.append(selectedHost, search, menu);
+
+  let disabled = false;
+  let menuOpen = false;
+  let suggestions = [];
+  let activeIndex = -1;
+
+  const selectedCodes = () => (draft?.avoidance?.[key] || []).filter(Boolean);
+  const currentEntry = () => getMonsterCatalogEntry(state.selectedProfile);
+
+  const closeMenu = () => {
+    if (!menuOpen) return;
+    menuOpen = false;
+    menu.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+    activeIndex = -1;
+  };
+
+  const renderSelected = () => {
+    selectedHost.replaceChildren();
+    const codes = selectedCodes();
+    if (!codes.length) return;
+    const entry = currentEntry();
+    for (const code of codes) {
+      const info = entry?.lookup?.get(String(code).toLowerCase());
+      const chip = document.createElement('span');
+      chip.className = 'monster-picker-chip';
+      chip.title = `${info?.name || code} · ${code}${info?.level ? ` · Lv.${info.level}` : ''}`;
+      const name = document.createElement('span');
+      name.className = 'monster-picker-chip-name';
+      name.textContent = info?.name || code;
+      const codeLabel = document.createElement('span');
+      codeLabel.className = 'monster-picker-chip-code';
+      codeLabel.textContent = code;
+      const removeButton = document.createElement('button');
+      removeButton.type = 'button';
+      removeButton.title = `Remove ${info?.name || code}`;
+      removeButton.setAttribute('aria-label', `Remove ${info?.name || code}`);
+      removeButton.disabled = disabled;
+      const removeIcon = document.createElement('i');
+      removeIcon.setAttribute('data-lucide', 'x');
+      removeIcon.setAttribute('aria-hidden', 'true');
+      removeButton.append(removeIcon);
+      removeButton.addEventListener('click', (event) => {
+        event.preventDefault();
+        if (!draft) return;
+        const values = draft.avoidance[key];
+        const index = values.findIndex((item) => item.toLowerCase() === String(code).toLowerCase());
+        if (index >= 0) values.splice(index, 1);
+        markDirty();
+        void saveTraining();
+        renderSelected();
+        if (menuOpen) renderMenu();
+        input.focus();
+      });
+      chip.append(name, codeLabel, removeButton);
+      selectedHost.append(chip);
+    }
+    refreshIcons();
+  };
+
+  const updateActiveOption = () => {
+    const options = Array.from(menu.querySelectorAll('.monster-picker-option'));
+    options.forEach((option, index) => {
+      const active = index === activeIndex;
+      option.classList.toggle('active', active);
+      option.setAttribute('aria-selected', String(active));
+      if (active) input.setAttribute('aria-activedescendant', option.id);
+    });
+    if (activeIndex < 0) input.removeAttribute('aria-activedescendant');
+    const activeElement = options[activeIndex];
+    if (activeElement) activeElement.scrollIntoView({ block: 'nearest' });
+  };
+
+  const renderMenu = () => {
+    menu.replaceChildren();
+    if (!menuOpen) return;
+    const appendEmpty = (text) => {
+      const empty = document.createElement('div');
+      empty.className = 'monster-picker-empty';
+      empty.textContent = text;
+      menu.append(empty);
+    };
+    if (!state.selectedProfile) {
+      suggestions = [];
+      appendEmpty('Select a profile to search monsters.');
+      return;
+    }
+    const entry = ensureMonsterCatalog(state.selectedProfile);
+    if (entry?.error) {
+      suggestions = [];
+      appendEmpty(entry.error);
+      return;
+    }
+    if (!entry?.loaded) {
+      suggestions = [];
+      appendEmpty('Loading monsters...');
+      return;
+    }
+    suggestions = filterMonsters(entry, input.value, selectedCodes());
+    if (activeIndex >= suggestions.length) activeIndex = suggestions.length ? 0 : -1;
+    if (!suggestions.length) {
+      activeIndex = -1;
+      appendEmpty(input.value.trim() ? 'No matching monsters.' : 'No more monsters to add.');
+      return;
+    }
+    suggestions.forEach((item, index) => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'monster-picker-option';
+      row.id = `monster-option-${key}-${index}`;
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-selected', String(index === activeIndex));
+      if (index === activeIndex) row.classList.add('active');
+      const main = document.createElement('span');
+      main.className = 'monster-picker-option-main';
+      const name = document.createElement('span');
+      name.className = 'monster-picker-option-name';
+      name.textContent = item.name || item.codeName;
+      const code = document.createElement('span');
+      code.className = 'monster-picker-option-code';
+      code.textContent = item.codeName;
+      main.append(name, code);
+      const level = document.createElement('span');
+      level.className = 'monster-picker-option-level';
+      level.textContent = item.level ? `Lv.${item.level}` : '—';
+      row.append(main, level);
+      row.addEventListener('pointerdown', (event) => event.preventDefault());
+      row.addEventListener('mouseenter', () => {
+        activeIndex = index;
+        updateActiveOption();
+      });
+      row.addEventListener('click', () => selectMonster(item));
+      menu.append(row);
+    });
+    if (activeIndex >= 0) input.setAttribute('aria-activedescendant', menu.children[activeIndex]?.id || '');
+  };
+
+  const openMenu = () => {
+    if (disabled) return;
+    menuOpen = true;
+    menu.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    activeIndex = -1;
+    suggestions = [];
+    renderMenu();
+  };
+
+  const selectMonster = (item) => {
+    if (!draft || !item) return;
+    const values = draft.avoidance[key];
+    if (!values.some((value) => value.toLowerCase() === item.codeName.toLowerCase())) {
+      values.push(item.codeName);
+      markDirty();
+      void saveTraining();
+    }
+    input.value = '';
+    activeIndex = -1;
+    renderSelected();
+    renderMenu();
+    input.focus();
+  };
+
+  input.addEventListener('focus', openMenu);
+  input.addEventListener('input', () => {
+    activeIndex = -1;
+    if (!menuOpen) openMenu();
+    else renderMenu();
+  });
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      if (!menuOpen) openMenu();
+      else if (suggestions.length) {
+        activeIndex = (activeIndex + 1) % suggestions.length;
+        updateActiveOption();
+      }
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!menuOpen) openMenu();
+      else if (suggestions.length) {
+        activeIndex = activeIndex <= 0 ? suggestions.length - 1 : activeIndex - 1;
+        updateActiveOption();
+      }
+    } else if (event.key === 'Enter') {
+      if (!menuOpen || !suggestions.length) return;
+      event.preventDefault();
+      const item = suggestions[Math.max(0, activeIndex)];
+      if (item) selectMonster(item);
+    } else if (event.key === 'Escape') {
+      if (!menuOpen) return;
+      event.preventDefault();
+      closeMenu();
+    } else if (event.key === 'Tab') {
+      closeMenu();
+    }
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!container.contains(event.target)) closeMenu();
+  }, true);
+  window.addEventListener('blur', closeMenu);
+
+  const sync = () => {
+    const nextDisabled = !state.training?.plan?.character;
+    if (nextDisabled !== disabled) {
+      disabled = nextDisabled;
+      input.disabled = disabled;
+      if (disabled) closeMenu();
+    }
+    renderSelected();
+    if (menuOpen) renderMenu();
+  };
+
+  const setDisabled = (nextDisabled) => {
+    disabled = Boolean(nextDisabled);
+    input.disabled = disabled;
+    if (disabled) closeMenu();
+    renderSelected();
+  };
+
+  renderSelected();
+  refreshIcons();
+  return { sync, setDisabled };
 }
 
 function normalizePickup(raw) {
@@ -178,6 +544,7 @@ function updateEditorAvailability() {
   ]) {
     control.disabled = disabled;
   }
+  for (const picker of monsterPickers) picker?.setDisabled(disabled);
   applyReverseScrollOptionsState();
 }
 
@@ -339,6 +706,8 @@ function renderAvoidance() {
   renderAvoidanceGroup(avoidMonstersContainer, 'avoidMonsters');
   renderAvoidanceGroup(preferMonstersContainer, 'preferMonsters');
   renderAvoidanceGroup(berserkMonstersContainer, 'berserkMonsters');
+  ensureMonsterCatalog(state.selectedProfile);
+  for (const picker of monsterPickers) picker?.sync();
 }
 
 function renderEditor() {
@@ -613,7 +982,10 @@ async function saveTraining() {
     avoidance: {
       avoidMonsters: [...draft.avoidance.avoidMonsters],
       preferMonsters: [...draft.avoidance.preferMonsters],
-      berserkMonsters: [...draft.avoidance.berserkMonsters]
+      berserkMonsters: [...draft.avoidance.berserkMonsters],
+      avoidMonsterCodes: [...draft.avoidance.avoidMonsterCodes],
+      preferMonsterCodes: [...draft.avoidance.preferMonsterCodes],
+      berserkMonsterCodes: [...draft.avoidance.berserkMonsterCodes]
     },
     pickup: { ...draft.pickup }
   };
@@ -788,6 +1160,10 @@ function initOptionEditing() {
 }
 
 export function initTraining() {
+  for (const config of monsterPickerConfigs) {
+    const picker = createMonsterPicker(config);
+    if (picker) monsterPickers.push(picker);
+  }
   window.addEventListener('training-plan-changed', (event) => {
     const detail = event?.detail || {};
     applyTrainingPlanChanged(detail.plan, detail.profile);
