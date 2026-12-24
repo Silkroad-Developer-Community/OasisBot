@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using RSBot.Core.Client;
 using RSBot.Core.Objects;
 
 namespace RSBot.Manager;
@@ -93,6 +94,7 @@ internal static partial class ManagerProfileStore
         var clientType = ValidateOptionalText(request.ClientType, "Client type", 64);
         if (string.IsNullOrWhiteSpace(clientType))
             clientType = "Vietnam";
+        var language = ValidateClientLanguage(request.Language);
 
         lock (SyncRoot)
         {
@@ -112,6 +114,7 @@ internal static partial class ManagerProfileStore
                 InstallPath = installPath,
                 Executable = executable,
                 ClientType = clientType,
+                Language = language,
                 Profiles = new List<string>(),
             };
             catalog.Clients.Add(client);
@@ -128,6 +131,7 @@ internal static partial class ManagerProfileStore
 
         var newName = string.IsNullOrWhiteSpace(request.Name) ? name : ValidateClientName(request.Name);
         var clientType = ValidateOptionalText(request.ClientType, "Client type", 64);
+        var language = request.Language == null ? null : ValidateClientLanguage(request.Language);
 
         lock (SyncRoot)
         {
@@ -169,6 +173,8 @@ internal static partial class ManagerProfileStore
             client.Executable = executable;
             if (!string.IsNullOrWhiteSpace(clientType))
                 client.ClientType = clientType;
+            if (language != null)
+                client.Language = language;
             WriteCatalog(catalog);
             return ToClientResponse(client);
         }
@@ -185,6 +191,20 @@ internal static partial class ManagerProfileStore
                 )
                 ?? throw new KeyNotFoundException($"Client '{name}' was not found.");
             return client.Profiles.ToArray();
+        }
+    }
+
+    public static string GetClientInstallPath(string name)
+    {
+        name = ValidateClientName(name);
+        lock (SyncRoot)
+        {
+            var client = ReadCatalog()
+                .Clients.FirstOrDefault(existing =>
+                    string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase)
+                )
+                ?? throw new KeyNotFoundException($"Client '{name}' was not found.");
+            return client.InstallPath;
         }
     }
 
@@ -264,7 +284,7 @@ internal static partial class ManagerProfileStore
 
         var username = ValidateRequiredText(request.Username, "Username", 128).Trim();
         var profile = ValidateProfileName(username);
-        var password = ValidateRequiredText(request.Password, "Password", 256);
+        var password = ValidateOptionalText(request.Password, "Password", 256);
         var secondaryPassword = ValidateOptionalText(request.SecondaryPassword, "Secondary password", 256);
         var serverName = ValidateOptionalText(request.ServerName, "Server name", 128);
         var character = ValidateOptionalText(request.Character, "Character", 128);
@@ -275,6 +295,8 @@ internal static partial class ManagerProfileStore
         {
             var catalog = ReadCatalog();
             var client = ResolveClientForNewProfile(catalog, request.Client);
+            if (!IsRuSroClient(client) && string.IsNullOrWhiteSpace(password))
+                throw new ArgumentException("Password is required for this client type.");
             if (
                 catalog.Clients.Any(existingClient =>
                     existingClient.Profiles.Any(existing =>
@@ -398,7 +420,7 @@ internal static partial class ManagerProfileStore
                 ?? accounts.FirstOrDefault(item => item != null);
             if (account == null)
             {
-                if (string.IsNullOrWhiteSpace(password))
+                if (string.IsNullOrWhiteSpace(password) && !IsRuSroClient(newClient))
                     throw new ArgumentException("Password is required when the profile has no stored account.");
                 account = new AutoLoginAccount { Username = username, Password = password };
                 accounts.Add(account);
@@ -494,7 +516,7 @@ internal static partial class ManagerProfileStore
 
         var requestedProfile = ValidateProfileName(request.Profile);
         var username = ValidateRequiredText(request.Username, "Username", 128).Trim();
-        var password = ValidateRequiredText(request.Password, "Password", 256);
+        var password = ValidateOptionalText(request.Password, "Password", 256);
         var secondaryPassword = ValidateOptionalText(request.SecondaryPassword, "Secondary password", 256);
         var serverName = ValidateOptionalText(request.ServerName, "Server name", 128);
         var character = ValidateOptionalText(request.Character, "Character", 128);
@@ -509,6 +531,8 @@ internal static partial class ManagerProfileStore
                 throw new KeyNotFoundException($"Profile '{requestedProfile}' was not found.");
             if (hasRunningSession)
                 throw new InvalidOperationException("Stop this profile's worker before changing autologin settings.");
+            if (!IsRuSroClient(client) && string.IsNullOrWhiteSpace(password))
+                throw new ArgumentException("Password is required for this client type.");
 
             var profileDirectory = GetProfileDirectory(client, existingProfile);
             Directory.CreateDirectory(profileDirectory);
@@ -1001,6 +1025,7 @@ internal static partial class ManagerProfileStore
             client.InstallPath ??= string.Empty;
             client.Executable ??= "sro_client.exe";
             client.ClientType ??= "Vietnam";
+            client.Language ??= ReferenceLanguageDetector.AutoLanguage;
             client.Profiles ??= new List<string>();
         }
         return catalog;
@@ -1046,6 +1071,23 @@ internal static partial class ManagerProfileStore
         ) ?? throw new KeyNotFoundException($"Client '{clientName}' was not found.");
     }
 
+    private static bool IsRuSroClient(ClientEntry client)
+    {
+        return string.Equals(client?.ClientType, "RuSro", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string ValidateClientLanguage(string language)
+    {
+        if (string.IsNullOrWhiteSpace(language))
+            return ReferenceLanguageDetector.AutoLanguage;
+        string value = language.Trim();
+        if (value.Equals(ReferenceLanguageDetector.AutoLanguage, StringComparison.OrdinalIgnoreCase))
+            return ReferenceLanguageDetector.AutoLanguage;
+        if (!ReferenceLanguageDetector.TryGetLanguage(value, out var definition))
+            throw new ArgumentException($"Unsupported language '{value}'.");
+        return definition.Name;
+    }
+
     private static ClientResponse ToClientResponse(ClientEntry client)
     {
         return new ClientResponse
@@ -1054,6 +1096,9 @@ internal static partial class ManagerProfileStore
             InstallPath = client.InstallPath,
             Executable = client.Executable,
             ClientType = client.ClientType,
+            Language = string.IsNullOrWhiteSpace(client.Language)
+                ? ReferenceLanguageDetector.AutoLanguage
+                : client.Language,
             Profiles = client.Profiles.ToArray(),
         };
     }
@@ -1599,6 +1644,7 @@ internal static partial class ManagerProfileStore
         public string InstallPath { get; set; }
         public string Executable { get; set; } = "sro_client.exe";
         public string ClientType { get; set; } = "Vietnam";
+        public string Language { get; set; } = ReferenceLanguageDetector.AutoLanguage;
         public List<string> Profiles { get; set; } = new();
     }
 

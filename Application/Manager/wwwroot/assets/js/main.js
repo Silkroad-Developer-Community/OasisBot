@@ -25,6 +25,8 @@ import { initManagerPlugins, refreshPluginView } from './plugins.js';
 import { initSkillInfo } from './ui/skill-info.js';
 import { initAdvancedSettings } from './ui/advanced-settings.js';
 import { initClickTolerance } from './ui/click-tolerance.js';
+import { initAuthPrompt } from './ui/auth-prompt.js';
+import { initClientOptions } from './views/client-options.js';
 
 const statusText = document.getElementById('status');
 const autologinSection = document.getElementById('autologin-section');
@@ -44,7 +46,9 @@ function render() {
   renderProfiles();
 
   const client = findClientForProfile(state.selectedProfile);
-  document.getElementById('title').textContent = state.selectedProfile || 'No profiles found';
+  const titleElement = document.getElementById('title');
+  titleElement.textContent = state.selectedProfile || 'No profiles found';
+  titleElement.title = state.selectedProfile || '';
   const session = findSessionForProfile(state.selectedProfile);
   statusText.textContent = state.selectedProfile
     ? `${client ? `${client.name} · ` : ''}${session ? `Worker ${session.processId} is running. Stop it before changing profile or autologin data.` : 'No running worker. Launching an option starts one for this profile.'}${state.selectedProfiles.length > 1 ? ` Synced edits enabled for ${state.selectedProfiles.length} profiles.` : ''}`
@@ -125,6 +129,8 @@ async function refreshSessionStates() {
 
 async function initialize() {
   initClickTolerance();
+  initAuthPrompt();
+  initClientOptions();
   initLayout();
   initProfiles({ refresh });
   initSetup({ refresh, switchView });

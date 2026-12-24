@@ -34,6 +34,7 @@ public class ProfileManager
             client.Name ??= string.Empty;
             client.InstallPath ??= string.Empty;
             client.Executable ??= "sro_client.exe";
+            client.Language ??= "auto";
             client.Profiles ??= new List<string>();
         }
     }
@@ -133,6 +134,11 @@ public class ProfileManager
         return GetClientForProfile(profileName).ClientType;
     }
 
+    public static string GetClientLanguage(string profileName)
+    {
+        return GetClientForProfile(profileName).Language;
+    }
+
     public static void ChangeClientPath(string profileName, string path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -215,6 +221,7 @@ public class ProfileManager
         public string InstallPath { get; set; } = string.Empty;
         public string Executable { get; set; } = "sro_client.exe";
         public GameClientType ClientType { get; set; } = GameClientType.Vietnam;
+        public string Language { get; set; } = "auto";
         public List<string> Profiles { get; set; } = new();
     }
 }

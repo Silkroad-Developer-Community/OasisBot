@@ -3,6 +3,7 @@ using System.Linq;
 using System.Net;
 using System.Text.Json;
 using System.Threading.Tasks;
+using RSBot.Core.Components;
 
 namespace RSBot.Manager;
 
@@ -37,6 +38,7 @@ internal static class SessionEndpoints
 
             request.Profile = ManagerProfileStore.ResolveExistingProfile(request.Profile);
             ManagerProfileStore.EnsureProfileClientPath(request.Profile);
+            AuthPromptStore.Clear(ManagerProfileStore.GetProfileDirectoryPath(request.Profile));
             var session = await context.Services.CreateAsync(request).ConfigureAwait(false);
             return ManagerApiResponses.Json(HttpStatusCode.Created, session);
         });
@@ -57,6 +59,8 @@ internal static class SessionEndpoints
             };
             if (session == null)
                 return ManagerApiResponses.Json(HttpStatusCode.OK, response);
+
+            response.AuthPrompt = AuthPromptStore.ReadRequest(ManagerProfileStore.GetProfileDirectoryPath(profile));
 
             try
             {
@@ -95,6 +99,33 @@ internal static class SessionEndpoints
             }
 
             return ManagerApiResponses.Json(HttpStatusCode.OK, response);
+        });
+
+        router.MapPost("/v1/profiles/{profile}/auth-prompt", context =>
+        {
+            var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            var request = context.ReadJson<AuthPromptResponse>();
+            if (request == null || string.IsNullOrWhiteSpace(request.Id) || string.IsNullOrWhiteSpace(request.Action))
+                return ManagerApiResponses.Error(
+                    HttpStatusCode.BadRequest,
+                    "An authorization prompt id and action are required."
+                );
+
+            string profileDirectory = ManagerProfileStore.GetProfileDirectoryPath(profile);
+            AuthPromptRequest pending = AuthPromptStore.ReadRequest(profileDirectory);
+            if (pending == null)
+                return ManagerApiResponses.Error(
+                    HttpStatusCode.NotFound,
+                    "There is no pending authorization prompt for this profile."
+                );
+            if (!string.Equals(pending.Id, request.Id, StringComparison.Ordinal))
+                return ManagerApiResponses.Error(
+                    HttpStatusCode.Conflict,
+                    "The authorization prompt is no longer current."
+                );
+
+            AuthPromptStore.WriteResponse(profileDirectory, request);
+            return ManagerApiResponses.Json(HttpStatusCode.OK, new { submitted = true });
         });
 
         router.MapGet("/v1/profiles/{profile}/character-portrait/{portrait}", context =>

@@ -259,12 +259,30 @@ public class ReferenceManager
 
     private void LoadTextData()
     {
-        var languageSuffix = LanguageTab.ToString(CultureInfo.InvariantCulture).Replace("-", "m");
-        var tableName = $"ref_text_lang_{languageSuffix}";
+        string configuredLanguage = ProfileManager.GetClientLanguage(ProfileManager.SelectedProfile);
+        string languageName = ReferenceLanguageDetector.ResolveLanguageName(Game.ClientType, configuredLanguage);
+        var tableName = ReferenceLanguageDetector.GetCacheTableName(languageName);
         if (ReferenceDatabase.TryOpenTable<string, RefText>(tableName, out var cached))
         {
             TextData = cached;
             return;
+        }
+
+        if (LanguageTab < 0)
+        {
+            LanguageTab = ReferenceLanguageDetector.ResolveColumn(
+                Game.ClientType,
+                configuredLanguage,
+                EnumerateTextProbeLines(),
+                out languageName,
+                out bool detected
+            );
+            Log.Debug(
+                detected
+                    ? $"[Reference] Detected text language '{languageName}' at column {LanguageTab}."
+                    : $"[Reference] Falling back to text language column {LanguageTab} ({languageName})."
+            );
+            tableName = ReferenceLanguageDetector.GetCacheTableName(languageName);
         }
 
         var records = new Dictionary<string, RefText>(70000);
@@ -300,9 +318,66 @@ public class ReferenceManager
             }
         }
 
+        ReferenceDatabase.DropTablesWithPrefix("ref_text_lang_");
         ReferenceDatabase.ReplaceTable(tableName, records);
         if (ReferenceDatabase.TryOpenTable<string, RefText>(tableName, out var stored))
             TextData = stored;
+    }
+
+    private IEnumerable<string> EnumerateTextProbeLines()
+    {
+        if (Game.MediaPk2 == null)
+            yield break;
+
+        const string fileName = "TextUISystem.txt";
+        if (Game.ClientType >= GameClientType.Chinese)
+        {
+            if (!Game.MediaPk2.TryGetFile($"{ServerDep}\\{fileName}", out var listFile))
+                yield break;
+
+            var filesToLoad = new List<string>();
+            using (var reader = new StreamReader(listFile.OpenRead().GetStream()))
+            {
+                var builder = new StringBuilder(1024);
+                while (!reader.EndOfStream)
+                {
+                    var line = reader.ReadLineByCRLF(builder);
+                    if (string.IsNullOrEmpty(line) || line.StartsWith("//"))
+                        continue;
+                    filesToLoad.Add(line);
+                }
+            }
+
+            var files = Game.MediaPk2.GetFileList(ServerDep, filesToLoad.ToArray());
+            foreach (var file in files)
+            {
+                using var reader = new StreamReader(file.OpenRead().GetStream());
+                var builder = new StringBuilder(1024);
+                while (!reader.EndOfStream)
+                {
+                    var line = reader.ReadLineByCRLF(builder);
+                    if (string.IsNullOrEmpty(line) || line.StartsWith("//"))
+                        continue;
+                    yield return line;
+                }
+            }
+            yield break;
+        }
+
+        if (!Game.MediaPk2.TryGetFile($"{ServerDep}\\{fileName}", out var textFile))
+            yield break;
+
+        using (var reader = new StreamReader(textFile.OpenRead().GetStream()))
+        {
+            var builder = new StringBuilder(1024);
+            while (!reader.EndOfStream)
+            {
+                var line = reader.ReadLineByCRLF(builder);
+                if (string.IsNullOrEmpty(line) || line.StartsWith("//"))
+                    continue;
+                yield return line;
+            }
+        }
     }
 
     private void LoadCharacterData()

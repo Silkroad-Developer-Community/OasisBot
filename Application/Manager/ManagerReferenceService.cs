@@ -17,6 +17,8 @@ namespace RSBot.Manager;
 internal static class ManagerReferenceService
 {
     private const string ServerDep = "server_dep\\silkroad\\textdata";
+    private const int ManagerSchemaVersion = 2;
+    private const int BusyTimeoutSeconds = 30;
     private static readonly object SyncRoot = new();
     private static readonly string CacheRoot = Path.Combine(AppContext.BaseDirectory, "Data", "References");
 
@@ -26,7 +28,14 @@ internal static class ManagerReferenceService
         {
             var source = ManagerProfileStore.GetSkillIconSource(profile);
             var clientType = ManagerProfileStore.GetProfileClientType(profile);
-            return EnsureDatabase(source.InstallHash, source.InstallPath, source.Pk2Key, clientType);
+            var configuredLanguage = ManagerProfileStore.GetProfileLanguage(profile);
+            return EnsureDatabase(
+                source.InstallHash,
+                source.InstallPath,
+                source.Pk2Key,
+                clientType,
+                configuredLanguage
+            );
         }
         catch (Exception exception)
         {
@@ -38,13 +47,17 @@ internal static class ManagerReferenceService
         string installHash,
         string installPath,
         string pk2Key,
-        GameClientType clientType
+        GameClientType clientType,
+        string configuredLanguage
     )
     {
+        string languageName = ReferenceLanguageDetector.ResolveLanguageName(clientType, configuredLanguage);
+        string cacheTableName = ReferenceLanguageDetector.GetCacheTableName(languageName);
         Directory.CreateDirectory(CacheRoot);
         var databasePath = Path.Combine(CacheRoot, installHash + ".sqlite");
         var markerPath = Path.Combine(CacheRoot, installHash + ".refresh");
         var stampPath = databasePath + ".stamp";
+        var managerStampPath = databasePath + ".manager.stamp";
         var mediaPath = Path.Combine(installPath, "media.pk2");
         var expectedStamp = ReferenceDataCache.GetMediaStamp(installPath);
 
@@ -52,71 +65,363 @@ internal static class ManagerReferenceService
         {
             try
             {
-                if (File.Exists(markerPath))
-                {
-                    SqliteConnection.ClearAllPools();
-                    if (File.Exists(databasePath))
-                        File.Delete(databasePath);
-                    if (File.Exists(stampPath))
-                        File.Delete(stampPath);
-                    File.Delete(markerPath);
-                }
-
-                if (File.Exists(databasePath))
-                {
-                    var savedStamp = File.Exists(stampPath) ? File.ReadAllText(stampPath).Trim() : string.Empty;
-                    var fresh =
-                        !string.IsNullOrWhiteSpace(expectedStamp)
-                        && string.Equals(savedStamp, expectedStamp, StringComparison.Ordinal)
-                        && HasTable(databasePath, "map_points")
-                        && HasColumn(databasePath, "map_points", "Services")
-                        && HasTable(databasePath, "ref_magic_option");
-                    if (fresh)
-                        return null;
-
-                    SqliteConnection.ClearAllPools();
-                    File.Delete(databasePath);
-                    if (File.Exists(stampPath))
-                        File.Delete(stampPath);
-                }
-
                 if (!File.Exists(mediaPath))
                     return $"media.pk2 was not found for client install '{installPath}'.";
                 if (string.IsNullOrWhiteSpace(expectedStamp))
                     return $"media.pk2 could not be read for client install '{installPath}'.";
 
-                var temporaryPath = $"{databasePath}.{Guid.NewGuid():N}.tmp";
-                Directory.CreateDirectory(Path.GetDirectoryName(databasePath));
-                try
+                var refreshRequested = File.Exists(markerPath);
+                if (File.Exists(databasePath) && !refreshRequested)
                 {
-                    BuildDatabase(temporaryPath, installPath, mediaPath, pk2Key, clientType);
-                    SqliteConnection.ClearAllPools();
-                    if (File.Exists(databasePath))
-                        File.Delete(databasePath);
-                    File.Move(temporaryPath, databasePath);
-                    File.WriteAllText(stampPath, expectedStamp);
-                    ManagerLog.Info($"Built manager reference cache for '{installPath}' at '{databasePath}'.");
-                    return null;
-                }
-                catch (Exception exception)
-                {
-                    try
+                    var savedStamp = File.Exists(stampPath) ? File.ReadAllText(stampPath).Trim() : string.Empty;
+                    if (
+                        string.Equals(savedStamp, expectedStamp, StringComparison.Ordinal)
+                        && HasCoreTables(databasePath, cacheTableName)
+                    )
                     {
-                        if (File.Exists(temporaryPath))
-                            File.Delete(temporaryPath);
+                        if (IsManagerCacheFresh(databasePath, managerStampPath, expectedStamp, cacheTableName))
+                            return null;
+
+                        return EnsureManagerTables(
+                            databasePath,
+                            managerStampPath,
+                            expectedStamp,
+                            installPath,
+                            mediaPath,
+                            pk2Key,
+                            clientType,
+                            cacheTableName
+                        );
                     }
-                    catch
-                    {
-                        // Best-effort cleanup of the temporary database.
-                    }
-                    ManagerLog.Error($"Could not build reference cache for '{installPath}': {exception}");
-                    return exception.Message;
                 }
+
+                return RebuildDatabase(
+                    databasePath,
+                    markerPath,
+                    stampPath,
+                    managerStampPath,
+                    installPath,
+                    mediaPath,
+                    pk2Key,
+                    clientType,
+                    configuredLanguage,
+                    cacheTableName,
+                    expectedStamp
+                );
             }
             catch (Exception exception)
             {
                 ManagerLog.Error($"Could not prepare reference cache for '{installPath}': {exception}");
                 return exception.Message;
+            }
+        }
+    }
+
+    private static bool HasCoreTables(string databasePath, string textTableName)
+    {
+        return HasTable(databasePath, "ref_item")
+            && HasTable(databasePath, "ref_character")
+            && HasTable(databasePath, "ref_skill")
+            && HasTable(databasePath, "ref_skill_mastery")
+            && HasTable(databasePath, textTableName);
+    }
+
+    private static bool HasTextTable(string databasePath)
+    {
+        try
+        {
+            using var connection = new SqliteConnection(
+                new SqliteConnectionStringBuilder
+                {
+                    DataSource = databasePath,
+                    Mode = SqliteOpenMode.ReadOnly,
+                    Pooling = true,
+                    DefaultTimeout = BusyTimeoutSeconds,
+                }.ToString()
+            );
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText =
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name LIKE 'ref_text_lang_%' LIMIT 1;";
+            return command.ExecuteScalar() != null;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static string GetManagerStamp(string mediaStamp, string cacheTableName)
+    {
+        return $"{ManagerSchemaVersion}:{cacheTableName}:{mediaStamp}";
+    }
+
+    private static bool IsManagerCacheFresh(
+        string databasePath,
+        string managerStampPath,
+        string expectedStamp,
+        string cacheTableName
+    )
+    {
+        var savedStamp = File.Exists(managerStampPath) ? File.ReadAllText(managerStampPath).Trim() : string.Empty;
+        if (
+            !string.Equals(
+                savedStamp,
+                GetManagerStamp(expectedStamp, cacheTableName),
+                StringComparison.Ordinal
+            )
+        )
+            return false;
+
+        return HasTable(databasePath, "map_points")
+            && HasColumn(databasePath, "map_points", "Services")
+            && HasTable(databasePath, "ref_item_grouping")
+            && HasTable(databasePath, "ref_magic_option");
+    }
+
+    private static string EnsureManagerTables(
+        string databasePath,
+        string managerStampPath,
+        string expectedStamp,
+        string installPath,
+        string mediaPath,
+        string pk2Key,
+        GameClientType clientType,
+        string cacheTableName
+    )
+    {
+        try
+        {
+            using var fileSystem = new PackFileSystem(mediaPath, pk2Key);
+            var dataPath = Path.Combine(installPath, "data.pk2");
+            using var dataFileSystem = File.Exists(dataPath) ? new PackFileSystem(dataPath, pk2Key) : null;
+            var mapPath = Path.Combine(installPath, "map.pk2");
+            using var mapFileSystem = File.Exists(mapPath) ? new PackFileSystem(mapPath, pk2Key) : null;
+
+            using var connection = new SqliteConnection(
+                new SqliteConnectionStringBuilder
+                {
+                    DataSource = databasePath,
+                    Mode = SqliteOpenMode.ReadWrite,
+                    Pooling = true,
+                    DefaultTimeout = BusyTimeoutSeconds,
+                }.ToString()
+            );
+            connection.Open();
+            var characters = LoadCharactersFromDatabase(connection);
+            var texts = LoadTextsFromDatabase(connection, cacheTableName);
+
+            using var transaction = connection.BeginTransaction();
+            WriteMapPoints(
+                connection,
+                transaction,
+                fileSystem,
+                dataFileSystem,
+                mapFileSystem,
+                characters,
+                texts
+            );
+
+            var itemGroupings = new Dictionary<string, ItemGroupingRecord>(600);
+            LoadItemGrouping(fileSystem, itemGroupings);
+            WriteTable(connection, transaction, "ref_item_grouping", itemGroupings);
+
+            var magicOptions = new Dictionary<uint, MagicOptionRecord>(512);
+            LoadMagicOptions(fileSystem, magicOptions, clientType);
+            WriteTable(connection, transaction, "ref_magic_option", magicOptions);
+            transaction.Commit();
+
+            File.WriteAllText(managerStampPath, GetManagerStamp(expectedStamp, cacheTableName));
+            ManagerLog.Info($"Built manager reference tables for '{installPath}' in '{databasePath}'.");
+            return null;
+        }
+        catch (Exception exception)
+        {
+            ManagerLog.Error($"Could not build manager reference tables for '{installPath}': {exception}");
+            return exception.Message;
+        }
+    }
+
+    private static Dictionary<uint, RefObjChar> LoadCharactersFromDatabase(SqliteConnection connection)
+    {
+        var result = new Dictionary<uint, RefObjChar>(20000);
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT \"Value\" FROM \"ref_character\";";
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            try
+            {
+                var character = JsonConvert.DeserializeObject<RefObjChar>(reader.GetString(0));
+                if (character != null)
+                    result[character.ID] = character;
+            }
+            catch
+            {
+                // Ignore malformed character rows.
+            }
+        }
+        return result;
+    }
+
+    private static Dictionary<string, RefText> LoadTextsFromDatabase(
+        SqliteConnection connection,
+        string preferredTableName
+    )
+    {
+        var result = new Dictionary<string, RefText>(StringComparer.OrdinalIgnoreCase);
+        string tableName;
+        using (var tableCommand = connection.CreateCommand())
+        {
+            tableCommand.CommandText =
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'ref_text_lang_%' "
+                + "ORDER BY CASE WHEN name = $preferred THEN 0 ELSE 1 END, name LIMIT 1;";
+            tableCommand.Parameters.AddWithValue("$preferred", preferredTableName);
+            tableName = tableCommand.ExecuteScalar() as string;
+        }
+        if (string.IsNullOrWhiteSpace(tableName))
+            return result;
+
+        using var command = connection.CreateCommand();
+        command.CommandText = $"SELECT \"Value\" FROM \"{tableName}\";";
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            try
+            {
+                var text = JsonConvert.DeserializeObject<RefText>(reader.GetString(0));
+                if (text != null && !string.IsNullOrWhiteSpace(text.NameStrId))
+                    result[text.NameStrId] = text;
+            }
+            catch
+            {
+                // Ignore malformed text rows.
+            }
+        }
+        return result;
+    }
+
+    private static string RebuildDatabase(
+        string databasePath,
+        string markerPath,
+        string stampPath,
+        string managerStampPath,
+        string installPath,
+        string mediaPath,
+        string pk2Key,
+        GameClientType clientType,
+        string configuredLanguage,
+        string cacheTableName,
+        string expectedStamp
+    )
+    {
+        var existed = File.Exists(databasePath);
+        try
+        {
+            SqliteConnection.ClearAllPools();
+            BuildDatabase(databasePath, installPath, mediaPath, pk2Key, clientType, configuredLanguage);
+            File.WriteAllText(stampPath, expectedStamp);
+            File.WriteAllText(managerStampPath, GetManagerStamp(expectedStamp, cacheTableName));
+            if (File.Exists(markerPath))
+                TryDeleteFile(markerPath);
+            ManagerLog.Info($"Built manager reference cache for '{installPath}' at '{databasePath}'.");
+            return null;
+        }
+        catch (Exception exception)
+        {
+            if (!existed)
+            {
+                SqliteConnection.ClearAllPools();
+                TryDeleteFile(databasePath);
+            }
+            ManagerLog.Error($"Could not build reference cache for '{installPath}': {exception}");
+            return exception.Message;
+        }
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch
+        {
+            // Best-effort cleanup; the cache stamp controls freshness.
+        }
+    }
+
+    public static string[] GetAvailableClientLanguages(string installPath)
+    {
+        string mediaPath = ResolveMediaPath(installPath);
+        if (!File.Exists(mediaPath))
+            throw new FileNotFoundException("media.pk2 was not found for the selected client path.", mediaPath);
+
+        using var fileSystem = new PackFileSystem(mediaPath, "169841");
+        return ReferenceLanguageDetector.GetAvailableLanguages(ReadTextUISystemLines(fileSystem));
+    }
+
+    private static string ResolveMediaPath(string installPath)
+    {
+        if (string.IsNullOrWhiteSpace(installPath))
+            throw new ArgumentException("A client install path is required.", nameof(installPath));
+
+        string path = installPath.Trim().Trim('"');
+        if (path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+            path = Path.GetDirectoryName(path) ?? string.Empty;
+        return Path.Combine(Path.GetFullPath(path), "media.pk2");
+    }
+
+    private static IEnumerable<string> ReadTextUISystemLines(PackFileSystem fileSystem)
+    {
+        if (!fileSystem.TryGetFile($"{ServerDep}\\TextUISystem.txt", out var file))
+            yield break;
+
+        var firstLines = new List<string>();
+        bool isList = false;
+        using (var stream = file.OpenRead().GetStream())
+        using (var reader = new StreamReader(stream, Encoding.UTF8, true))
+        {
+            while (!reader.EndOfStream)
+            {
+                string line = (reader.ReadLine() ?? string.Empty).TrimStart('\uFEFF');
+                if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith("//", StringComparison.Ordinal))
+                    continue;
+                isList = !line.Contains('\t');
+                firstLines.Add(line);
+                break;
+            }
+
+            if (!isList)
+            {
+                while (!reader.EndOfStream)
+                {
+                    string line = (reader.ReadLine() ?? string.Empty).TrimStart('\uFEFF');
+                    if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith("//", StringComparison.Ordinal))
+                        continue;
+                    firstLines.Add(line);
+                }
+            }
+        }
+
+        if (!isList)
+        {
+            foreach (string line in firstLines)
+                yield return line;
+            yield break;
+        }
+
+        foreach (var subFile in fileSystem.GetFileList(ServerDep, firstLines.ToArray()))
+        {
+            using var stream = subFile.OpenRead().GetStream();
+            using var reader = new StreamReader(stream, Encoding.UTF8, true);
+            while (!reader.EndOfStream)
+            {
+                string line = (reader.ReadLine() ?? string.Empty).TrimStart('\uFEFF');
+                if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith("//", StringComparison.Ordinal))
+                    continue;
+                yield return line;
             }
         }
     }
@@ -241,7 +546,8 @@ internal static class ManagerReferenceService
         string installPath,
         string mediaPath,
         string pk2Key,
-        GameClientType clientType
+        GameClientType clientType,
+        string configuredLanguage
     )
     {
         using var fileSystem = new PackFileSystem(mediaPath, pk2Key);
@@ -255,6 +561,7 @@ internal static class ManagerReferenceService
                 DataSource = databasePath,
                 Mode = SqliteOpenMode.ReadWriteCreate,
                 Pooling = true,
+                DefaultTimeout = BusyTimeoutSeconds,
             }.ToString()
         );
         connection.Open();
@@ -293,8 +600,10 @@ internal static class ManagerReferenceService
         WriteTable(connection, transaction, "ref_skill_mastery", masteries);
 
         var texts = new Dictionary<string, RefText>(70000);
-        LoadTextData(fileSystem, texts, clientType);
-        WriteTable(connection, transaction, "ref_text_lang_m1", texts);
+        LoadTextData(fileSystem, texts, clientType, configuredLanguage);
+        string languageName = ReferenceLanguageDetector.ResolveLanguageName(clientType, configuredLanguage);
+        DropTablesWithPrefix(connection, transaction, "ref_text_lang_");
+        WriteTable(connection, transaction, ReferenceLanguageDetector.GetCacheTableName(languageName), texts);
 
         WriteMapPoints(connection, transaction, fileSystem, dataFileSystem, mapFileSystem, characters, texts);
 
@@ -726,6 +1035,30 @@ internal static class ManagerReferenceService
         }
     }
 
+    private static void DropTablesWithPrefix(SqliteConnection connection, SqliteTransaction transaction, string prefix)
+    {
+        var tables = new List<string>();
+        using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText =
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND substr(name, 1, $length) = $prefix;";
+            command.Parameters.AddWithValue("$length", prefix.Length);
+            command.Parameters.AddWithValue("$prefix", prefix);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                tables.Add(reader.GetString(0));
+        }
+
+        foreach (string table in tables)
+        {
+            using var dropCommand = connection.CreateCommand();
+            dropCommand.Transaction = transaction;
+            dropCommand.CommandText = $"DROP TABLE IF EXISTS \"{table}\";";
+            dropCommand.ExecuteNonQuery();
+        }
+    }
+
     private static void WriteTable<TKey, TValue>(
         SqliteConnection connection,
         SqliteTransaction transaction,
@@ -944,7 +1277,8 @@ internal static class ManagerReferenceService
     private static void LoadTextData(
         PackFileSystem fileSystem,
         IDictionary<string, RefText> destination,
-        GameClientType clientType
+        GameClientType clientType,
+        string configuredLanguage
     )
     {
         var files = new List<(string Name, bool List)>();
@@ -967,6 +1301,19 @@ internal static class ManagerReferenceService
             files.Add(("TextQuest.txt", list));
         }
 
+        int languageColumn = ReferenceLanguageDetector.ResolveColumn(
+            clientType,
+            configuredLanguage,
+            ReadRecordLines(fileSystem, "TextUISystem.txt", clientType >= GameClientType.Chinese, false),
+            out string detectedLanguage,
+            out bool detected
+        );
+        ManagerLog.Info(
+            detected
+                ? $"Detected text language '{detectedLanguage}' at column {languageColumn}."
+                : $"Falling back to text language column {languageColumn} ({detectedLanguage})."
+        );
+
         foreach (var (fileName, listFile) in files)
         {
             foreach (var line in ReadRecordLines(fileSystem, fileName, listFile, false))
@@ -981,12 +1328,7 @@ internal static class ManagerReferenceService
                     if (!parser.TryParse(nameIndex, out string nameStrId) || string.IsNullOrWhiteSpace(nameStrId))
                         continue;
 
-                    var languageTab = 8;
-                    if (clientType == GameClientType.RuSro)
-                        languageTab = 12;
-                    else if (clientType == GameClientType.Japanese)
-                        languageTab = 9;
-
+                    var languageTab = languageColumn;
                     var maxColumns = parser.GetColumnCount();
                     parser.TryParse(languageTab, out string data);
                     while (IsEmptyText(data) && languageTab <= maxColumns)

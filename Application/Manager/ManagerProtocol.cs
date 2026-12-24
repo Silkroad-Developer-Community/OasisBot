@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using RSBot.Core.Components;
 
 namespace RSBot.Manager;
 
@@ -158,12 +159,18 @@ internal sealed class CustomCssRequest
     public string Css { get; set; }
 }
 
+internal sealed class ClientLanguagesRequest
+{
+    public string InstallPath { get; set; }
+}
+
 internal sealed class ClientRequest
 {
     public string Name { get; set; }
     public string InstallPath { get; set; }
     public string Executable { get; set; }
     public string ClientType { get; set; }
+    public string Language { get; set; }
 }
 
 internal sealed class ClientResponse
@@ -172,7 +179,37 @@ internal sealed class ClientResponse
     public string InstallPath { get; set; }
     public string Executable { get; set; }
     public string ClientType { get; set; }
+    public string Language { get; set; }
     public string[] Profiles { get; set; }
+}
+
+internal sealed class ClientOptionsResponse
+{
+    public string Client { get; set; }
+    public string Path { get; set; }
+    public uint Version { get; set; }
+    public SROptionResponse[] Options { get; set; } = Array.Empty<SROptionResponse>();
+}
+
+internal sealed class SROptionResponse
+{
+    public uint Id { get; set; }
+    public string Tab { get; set; }
+    public string Scope { get; set; }
+    public string Name { get; set; }
+    public string Type { get; set; }
+    public string Value { get; set; }
+}
+
+internal sealed class SROptionSetUpdateRequest
+{
+    public SROptionUpdate[] Options { get; set; } = Array.Empty<SROptionUpdate>();
+}
+
+internal sealed class SROptionUpdate
+{
+    public uint Id { get; set; }
+    public string Value { get; set; }
 }
 
 internal sealed class CreateAutoLoginRequest
@@ -288,6 +325,7 @@ internal sealed class ProfileStateResponse
     public string CharacterRace { get; set; }
     public uint CharacterUniqueId { get; set; }
     public string CharacterPortrait { get; set; }
+    public AuthPromptRequest AuthPrompt { get; set; }
     public string Error { get; set; }
 }
 

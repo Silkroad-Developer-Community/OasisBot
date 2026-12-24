@@ -5,6 +5,7 @@ import { createContextMenu } from '../ui/context-menu.js';
 import { loadPlayerInfo } from '../ui/info-loaders.js';
 import { openPlayerInspector } from './map.js';
 import { openAddClientForm, openAddProfileForm, openEditClientForm, openEditProfileForm } from './setup.js';
+import { openClientOptions } from './client-options.js';
 import { fetchProfileState, getActionDefinition, getProfileActionIds, runAction, runActionOnProfiles } from './actions.js';
 
 const clientsList = document.getElementById('clients');
@@ -512,6 +513,11 @@ export function initProfiles({ refresh }) {
           label: 'Edit',
           icon: 'pencil',
           action: () => openEditClientForm(client)
+        },
+        {
+          label: 'Game options',
+          icon: 'sliders-horizontal',
+          action: () => void openClientOptions(client.name)
         },
         { separator: true },
         {

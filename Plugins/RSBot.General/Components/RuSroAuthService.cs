@@ -156,10 +156,22 @@ internal static class RuSroAuthService
 
         if (resumePendingCode)
         {
-            await WaitForEmailCodeResendAsync(codeRequestedAt);
-            signInToken = await ResendEmailCodeAsync(authClient, signInToken, requestGroupId);
-            codeRequestedAt = DateTimeOffset.UtcNow;
-            SavePendingEmailCode(email, signInToken, requestGroupId, codeRequestedAt);
+            try
+            {
+                await WaitForEmailCodeResendAsync(codeRequestedAt);
+                signInToken = await ResendEmailCodeAsync(authClient, signInToken, requestGroupId);
+                codeRequestedAt = DateTimeOffset.UtcNow;
+                SavePendingEmailCode(email, signInToken, requestGroupId, codeRequestedAt);
+            }
+            catch (Exception ex)
+            {
+                Log.Debug(
+                    "[RuSroAuthService]: Pending email code could not be resumed, starting a new sign-in. "
+                        + ex.Message
+                );
+                ResetAuthorizationState();
+                return await AuthorizeWithEmailCodeAsync(email);
+            }
         }
         else
         {
@@ -181,45 +193,60 @@ internal static class RuSroAuthService
 
         DateTimeOffset resendAvailableAt = codeRequestedAt.AddSeconds(EmailCodeResendDelaySeconds);
 
-        string emailCode;
         while (true)
         {
-            emailCode = PromptForEmailCode(email);
-            if (emailCode != null)
-                break;
-
-            Console.Write("The email code did not arrive. Request a new code? [y/N]: ");
-            if (!string.Equals(Console.ReadLine()?.Trim(), "y", StringComparison.OrdinalIgnoreCase))
+            AuthPromptResponse prompt = await PromptForEmailCodeAsync(email);
+            if (
+                prompt == null
+                || string.Equals(prompt.Action, "cancel", StringComparison.OrdinalIgnoreCase)
+            )
             {
                 ResetAuthorizationState();
                 return null;
             }
 
-            TimeSpan resendDelay = resendAvailableAt - DateTimeOffset.UtcNow;
-            if (resendDelay > TimeSpan.Zero)
+            if (string.Equals(prompt.Action, "resend", StringComparison.OrdinalIgnoreCase))
             {
-                int seconds = (int)Math.Ceiling(resendDelay.TotalSeconds);
-                Log.Notify($"A new 4game email code will be requested in {seconds} seconds.");
-                await Task.Delay(resendDelay);
+                TimeSpan resendDelay = resendAvailableAt - DateTimeOffset.UtcNow;
+                if (resendDelay > TimeSpan.Zero)
+                {
+                    int seconds = (int)Math.Ceiling(resendDelay.TotalSeconds);
+                    Log.Notify($"A new 4game email code will be requested in {seconds} seconds.");
+                    await Task.Delay(resendDelay);
+                }
+
+                signInToken = await ResendEmailCodeAsync(authClient, signInToken, requestGroupId);
+                codeRequestedAt = DateTimeOffset.UtcNow;
+                resendAvailableAt = codeRequestedAt.AddSeconds(EmailCodeResendDelaySeconds);
+                SavePendingEmailCode(email, signInToken, requestGroupId, codeRequestedAt);
+                continue;
             }
 
-            signInToken = await ResendEmailCodeAsync(authClient, signInToken, requestGroupId);
-            codeRequestedAt = DateTimeOffset.UtcNow;
-            resendAvailableAt = codeRequestedAt.AddSeconds(EmailCodeResendDelaySeconds);
-            SavePendingEmailCode(email, signInToken, requestGroupId, codeRequestedAt);
-        }
+            string emailCode = prompt.Value?.Trim();
+            if (string.IsNullOrWhiteSpace(emailCode))
+                continue;
 
-        await SendAuthJsonRequestAsync(
-            authClient,
-            AuthApiEndpoint + "/signin/confirm",
-            new
+            try
             {
-                signinToken = signInToken,
-                code = emailCode,
-                clientId = ClientId,
-            },
-            requestGroupId
-        );
+                await SendAuthJsonRequestAsync(
+                    authClient,
+                    AuthApiEndpoint + "/signin/confirm",
+                    new
+                    {
+                        signinToken = signInToken,
+                        code = emailCode,
+                        clientId = ClientId,
+                    },
+                    requestGroupId
+                );
+                break;
+            }
+            catch (InvalidOperationException ex)
+                when (ex.Message.Contains("Invalid sign-in code", StringComparison.OrdinalIgnoreCase))
+            {
+                Log.Warn("The 4game email code was rejected. Enter the latest code or request a new one.");
+            }
+        }
 
         string authorizationCode = await RequestAuthorizationCodeAsync(authClient, state);
         var tokenParameters = new List<KeyValuePair<string, string>>
@@ -328,19 +355,22 @@ internal static class RuSroAuthService
         return content;
     }
 
-    private static string PromptForEmailCode(string email)
+    private static async Task<AuthPromptResponse> PromptForEmailCodeAsync(string email)
     {
-        const string dialogFormTitle = "Confirmation code";
-        const string dialogTitle = "You have got an email with PIN";
-        const string dialogContent = "Enter it and press OK";
-
-        Console.WriteLine($"{dialogTitle}\n{dialogContent}\n{email}");
-        Console.Write($"{dialogFormTitle}: ");
-        string code = Console.ReadLine()?.Trim();
-        if (string.IsNullOrWhiteSpace(code))
-            return null;
-
-        return code;
+        string profileDirectory = ProfileManager.GetProfileDirectory(ProfileManager.SelectedProfile);
+        Log.Notify($"Waiting for the 4game email confirmation code for {email} from the manager.");
+        return await AuthPromptStore
+            .RequestAsync(
+                profileDirectory,
+                new AuthPromptRequest
+                {
+                    Type = "rusro-email-code",
+                    Title = "4game email verification",
+                    Message = "Enter the confirmation code sent to your email.",
+                    Email = email,
+                }
+            )
+            .ConfigureAwait(false);
     }
 
     private static async Task<string> ResendEmailCodeAsync(

@@ -54,16 +54,11 @@ public class RefText : IReference<string>
         if (!parser.TryParse(nameStrIndex, out NameStrId))
             return false;
 
-        var languageTab = 8;
-        if (Game.ClientType == GameClientType.RuSro)
-            languageTab = 12;
-
-        if (Game.ClientType == GameClientType.Japanese)
-            languageTab = 9;
-
-        // Override if custom translation index is set
-        if (Game.ReferenceManager.LanguageTab >= 0)
-            languageTab = Game.ReferenceManager.LanguageTab;
+        // Override if custom translation index is set, otherwise use the resolved language column
+        var languageTab =
+            Game.ReferenceManager.LanguageTab >= 0
+                ? Game.ReferenceManager.LanguageTab
+                : ReferenceLanguageDetector.GetFallbackColumn(Game.ClientType);
 
         var maxTabs = parser.GetColumnCount();
 

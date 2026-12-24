@@ -11,6 +11,53 @@ let refreshCallback = null;
 let switchViewCallback = null;
 let editingClientName = null;
 let editingProfileName = null;
+let clientLanguageRequestSeq = 0;
+const clientLanguageOptions = Array.from(createClientForm.elements.language.options).map((option) => ({
+  value: option.value,
+  label: option.textContent
+}));
+
+function setClientLanguageOptions(availableLanguages, selectedValue) {
+  const select = createClientForm.elements.language;
+  const selected = selectedValue || 'auto';
+  const available = Array.isArray(availableLanguages) ? availableLanguages : [];
+  const availableSet = new Set(available.map((language) => String(language).toLowerCase()));
+  let options = available.length
+    ? clientLanguageOptions.filter((option) => option.value === 'auto' || availableSet.has(option.value.toLowerCase()))
+    : clientLanguageOptions;
+  if (!options.some((option) => option.value === selected)) {
+    const existing = clientLanguageOptions.find((option) => option.value === selected);
+    if (existing) options = [...options, existing];
+  }
+  select.replaceChildren(
+    ...options.map((option) => {
+      const element = document.createElement('option');
+      element.value = option.value;
+      element.textContent = option.label;
+      return element;
+    })
+  );
+  select.value = options.some((option) => option.value === selected) ? selected : 'auto';
+}
+
+async function refreshClientLanguageOptions(installPath, selectedValue) {
+  const requestSeq = ++clientLanguageRequestSeq;
+  if (!installPath || !installPath.trim()) {
+    setClientLanguageOptions(null, selectedValue);
+    return;
+  }
+  try {
+    const result = await api('/v1/clients/available-languages', {
+      method: 'POST',
+      body: JSON.stringify({ installPath: installPath.trim() })
+    });
+    if (requestSeq !== clientLanguageRequestSeq) return;
+    setClientLanguageOptions(result?.languages || [], selectedValue || createClientForm.elements.language.value);
+  } catch {
+    if (requestSeq !== clientLanguageRequestSeq) return;
+    setClientLanguageOptions(null, selectedValue);
+  }
+}
 
 async function saveClientWithPathRetry(method, url, payload) {
   while (true) {
@@ -41,6 +88,37 @@ function populateProfileClientSelect(preferredClientName) {
     option.selected = preferred ? option.value === preferred.name : option.value === state.clients[0]?.name;
     select.append(option);
   }
+}
+
+function isRuSroClientSelected() {
+  const clientName = createProfileForm.elements.client.value;
+  const client = state.clients.find((item) => item.name === clientName);
+  return String(client?.clientType || '').toLowerCase() === 'rusro';
+}
+
+function updateProfileClientFields() {
+  const isRuSro = isRuSroClientSelected();
+  const isEdit = Boolean(editingProfileName);
+  const usernameInput = createProfileForm.elements.username;
+  const usernameLabel = usernameInput.closest('label');
+  const passwordInput = createProfileForm.elements.password;
+  const passwordLabel = passwordInput.closest('label');
+
+  if (usernameLabel) {
+    for (const node of usernameLabel.childNodes) {
+      if (node.nodeType === Node.TEXT_NODE && node.textContent.trim()) {
+        node.nodeValue = isRuSro ? '4game email ' : 'Username / email ';
+        break;
+      }
+    }
+  }
+  usernameInput.placeholder = isRuSro ? 'you@example.com' : '';
+
+  if (passwordLabel) passwordLabel.hidden = isRuSro;
+  passwordInput.disabled = isRuSro;
+  passwordInput.required = !isRuSro && !isEdit;
+  passwordInput.placeholder = isRuSro ? '' : isEdit ? 'Leave blank to keep current password' : '';
+  if (isRuSro) passwordInput.value = '';
 }
 
 function setModalHeading(modal, title, subtitle) {
@@ -88,6 +166,7 @@ export function openAddClientForm() {
   editingProfileName = null;
   createClientForm.reset();
   createClientForm.elements.executable.value = 'sro_client.exe';
+  setClientLanguageOptions(null, 'auto');
   showSetupForm(createClientForm);
 }
 
@@ -100,7 +179,9 @@ export function openEditClientForm(client) {
   createClientForm.elements.installPath.value = client.installPath || '';
   createClientForm.elements.executable.value = client.executable || 'sro_client.exe';
   if (client.clientType) createClientForm.elements.clientType.value = client.clientType;
+  setClientLanguageOptions(null, client.language || 'auto');
   showSetupForm(createClientForm);
+  void refreshClientLanguageOptions(client.installPath, client.language || 'auto');
 }
 
 export function openAddProfileForm(preferredClientName) {
@@ -112,10 +193,9 @@ export function openAddProfileForm(preferredClientName) {
   editingClientName = null;
   createProfileForm.reset();
   createProfileForm.elements.channel.value = '1';
-  createProfileForm.elements.password.required = true;
-  createProfileForm.elements.password.placeholder = '';
   createProfileForm.elements.secondaryPassword.placeholder = '';
   populateProfileClientSelect(preferredClientName);
+  updateProfileClientFields();
   showSetupForm(createProfileForm);
 }
 
@@ -141,13 +221,12 @@ export async function openEditProfileForm(profile) {
   populateProfileClientSelect(client?.name);
   createProfileForm.elements.username.value = account?.username || profile;
   createProfileForm.elements.password.value = '';
-  createProfileForm.elements.password.required = false;
-  createProfileForm.elements.password.placeholder = 'Leave blank to keep current password';
   createProfileForm.elements.secondaryPassword.value = '';
   createProfileForm.elements.secondaryPassword.placeholder = 'Leave blank to keep current secondary password';
   createProfileForm.elements.serverName.value = account?.serverName || '';
   createProfileForm.elements.channel.value = String(account?.channel || 1);
   createProfileForm.elements.character.value = account?.selectedCharacter || '';
+  updateProfileClientFields();
   showSetupForm(createProfileForm);
 }
 
@@ -164,6 +243,13 @@ export function initSetup({ refresh, switchView }) {
       if (event.target === modal) closeSetupForm();
     });
   }
+  createProfileForm.elements.client.addEventListener('change', updateProfileClientFields);
+  createClientForm.elements.installPath.addEventListener('change', () => {
+    void refreshClientLanguageOptions(
+      createClientForm.elements.installPath.value,
+      createClientForm.elements.language.value
+    );
+  });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && (!clientModal.hidden || !profileModal.hidden)) closeSetupForm();
   });
@@ -175,7 +261,8 @@ export function initSetup({ refresh, switchView }) {
       name: fields.get('name'),
       installPath: fields.get('installPath'),
       executable: fields.get('executable'),
-      clientType: fields.get('clientType')
+      clientType: fields.get('clientType'),
+      language: fields.get('language')
     };
     const originalName = editingClientName;
     try {
@@ -198,7 +285,7 @@ export function initSetup({ refresh, switchView }) {
     const payload = {
       client: clientName,
       username: fields.get('username'),
-      password: fields.get('password'),
+      password: fields.get('password') || '',
       secondaryPassword: fields.get('secondaryPassword'),
       serverName: fields.get('serverName'),
       channel: Number(fields.get('channel')),
@@ -218,8 +305,6 @@ export function initSetup({ refresh, switchView }) {
       state.selectedProfile = result?.profile || originalProfile || payload.username;
       createProfileForm.reset();
       createProfileForm.elements.channel.value = '1';
-      createProfileForm.elements.password.required = true;
-      createProfileForm.elements.password.placeholder = '';
       createProfileForm.elements.secondaryPassword.placeholder = '';
       closeSetupForm();
       await refreshCallback();

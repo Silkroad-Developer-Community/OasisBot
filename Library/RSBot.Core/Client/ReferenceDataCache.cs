@@ -130,36 +130,78 @@ public static class ReferenceDataCache
         var stampPath = GetStampPath(installPath);
         var expectedStamp = GetMediaStamp(installPath);
         Directory.CreateDirectory(Path.GetDirectoryName(databasePath));
-        if (File.Exists(markerPath))
-        {
-            SqliteConnection.ClearAllPools();
-            if (File.Exists(databasePath))
-                File.Delete(databasePath);
-            if (File.Exists(stampPath))
-                File.Delete(stampPath);
 
-            File.Delete(markerPath);
-        }
-
-        if (File.Exists(databasePath))
+        var refreshRequested = File.Exists(markerPath);
+        var stale = false;
+        if (!refreshRequested && File.Exists(databasePath))
         {
-            var stale = false;
             if (!string.IsNullOrWhiteSpace(expectedStamp))
             {
                 var savedStamp = File.Exists(stampPath) ? File.ReadAllText(stampPath).Trim() : string.Empty;
                 stale = !string.Equals(savedStamp, expectedStamp, StringComparison.Ordinal);
             }
+        }
 
-            if (stale)
-            {
-                SqliteConnection.ClearAllPools();
-                File.Delete(databasePath);
-                if (File.Exists(stampPath))
-                    File.Delete(stampPath);
-            }
+        if (refreshRequested || stale)
+        {
+            if (File.Exists(databasePath))
+                ResetCoreTables(databasePath);
+            TryDeleteFile(stampPath);
+            if (refreshRequested)
+                TryDeleteFile(markerPath);
         }
 
         return new ReferenceDataDatabase(databasePath);
+    }
+
+    private static void ResetCoreTables(string databasePath)
+    {
+        SqliteConnection.ClearAllPools();
+        using var connection = new SqliteConnection(
+            new SqliteConnectionStringBuilder
+            {
+                DataSource = databasePath,
+                Mode = SqliteOpenMode.ReadWrite,
+                Pooling = false,
+                DefaultTimeout = 30,
+            }.ToString()
+        );
+        connection.Open();
+        using var transaction = connection.BeginTransaction();
+        var tables = new List<string>();
+        using (var list = connection.CreateCommand())
+        {
+            list.Transaction = transaction;
+            list.CommandText =
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND "
+                + "(name IN ('ref_item', 'ref_character', 'ref_skill', 'ref_skill_mastery', "
+                + "'map_points', 'ref_item_grouping', 'ref_magic_option') OR name LIKE 'ref_text_lang_%');";
+            using var reader = list.ExecuteReader();
+            while (reader.Read())
+                tables.Add(reader.GetString(0));
+        }
+
+        foreach (var table in tables)
+        {
+            using var drop = connection.CreateCommand();
+            drop.Transaction = transaction;
+            drop.CommandText = $"DROP TABLE IF EXISTS \"{table.Replace("\"", "\"\"")}\";";
+            drop.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+
+    private static void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+                File.Delete(path);
+        }
+        catch
+        {
+            // Best-effort cleanup; the cache stamp controls freshness.
+        }
     }
 
     private static string GetDatabasePath(string installPath)
@@ -184,6 +226,7 @@ public static class ReferenceDataCache
             DataSource = databasePath,
             Mode = SqliteOpenMode.ReadWriteCreate,
             Pooling = true,
+            DefaultTimeout = 30,
         }.ToString();
     }
 }
@@ -248,6 +291,39 @@ internal sealed class ReferenceDataDatabase
             command.Parameters["$key"].Value = JsonConvert.SerializeObject(record.Key);
             command.Parameters["$value"].Value = JsonConvert.SerializeObject(record.Value);
             command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    public void DropTablesWithPrefix(string prefix)
+    {
+        if (string.IsNullOrWhiteSpace(prefix))
+            return;
+
+        using var connection = new SqliteConnection(_connectionString);
+        connection.Open();
+        using var transaction = connection.BeginTransaction();
+
+        var tables = new List<string>();
+        using (var command = connection.CreateCommand())
+        {
+            command.Transaction = transaction;
+            command.CommandText =
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND substr(name, 1, $length) = $prefix;";
+            command.Parameters.AddWithValue("$length", prefix.Length);
+            command.Parameters.AddWithValue("$prefix", prefix);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                tables.Add(reader.GetString(0));
+        }
+
+        foreach (string table in tables)
+        {
+            using var dropCommand = connection.CreateCommand();
+            dropCommand.Transaction = transaction;
+            dropCommand.CommandText = $"DROP TABLE IF EXISTS \"{table}\";";
+            dropCommand.ExecuteNonQuery();
         }
 
         transaction.Commit();

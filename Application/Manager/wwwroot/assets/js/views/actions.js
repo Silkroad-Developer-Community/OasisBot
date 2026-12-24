@@ -1,6 +1,7 @@
 import { api, withPathRepair } from '../api.js';
 import { state, findClientForProfile, findSessionForProfile } from '../state.js';
 import { createIcon, refreshIcons, setMessage } from '../ui/dom.js';
+import { updateAuthPrompt } from '../ui/auth-prompt.js';
 
 const actionsContainer = document.getElementById('actions');
 const actionsButtons = document.getElementById('actions-buttons');
@@ -63,6 +64,7 @@ function fallbackProfileState(profile) {
 export function renderActions() {
   actionsButtons.replaceChildren();
   actionsProfile.textContent = state.selectedProfile || '';
+  actionsProfile.title = state.selectedProfile || '';
   if (!state.selectedProfile) {
     actionsContainer.hidden = Boolean(actionsMessage.hidden);
     return;
@@ -119,6 +121,7 @@ export async function refreshProfileState() {
   if (profile !== state.selectedProfile) return;
   state.profileState = profileState;
   renderActions();
+  updateAuthPrompt(profile, profileState?.authPrompt || null);
 }
 
 async function executeProfileAction(action, profile) {

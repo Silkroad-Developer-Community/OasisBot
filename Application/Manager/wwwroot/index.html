@@ -1166,6 +1166,36 @@
       </aside>
     </div>
     <div id="profile-hotkey-hint" class="profile-hotkey-hint" role="status" aria-live="polite" hidden></div>
+    <div id="auth-prompt-modal" class="modal-backdrop" hidden>
+      <div class="item-info-modal-card client-modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-prompt-title">
+        <div class="item-info-modal-header">
+          <div class="item-info-heading-text">
+            <h3 id="auth-prompt-title">4game email verification</h3>
+            <code id="auth-prompt-subtitle">RuSro authentication</code>
+          </div>
+        </div>
+        <div class="item-info-modal-body client-modal-body">
+          <form id="auth-prompt-form" class="setup-form" autocomplete="off">
+            <p id="auth-prompt-message" class="muted"></p>
+            <p id="auth-prompt-email" class="muted"></p>
+            <label
+              >Confirmation code<input
+                id="auth-prompt-code"
+                type="text"
+                inputmode="numeric"
+                maxlength="32"
+                autocomplete="one-time-code"
+                required
+            /></label>
+            <div class="form-actions">
+              <button type="submit"><i data-lucide="check"></i> Submit code</button>
+              <button id="auth-prompt-resend" type="button"><i data-lucide="send"></i> Resend code</button>
+              <button id="auth-prompt-cancel" type="button" class="danger-action"><i data-lucide="x"></i> Cancel</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
     <div id="profile-modal" class="modal-backdrop" hidden>
       <div class="item-info-modal-card client-modal-card" role="dialog" aria-modal="true" aria-labelledby="profile-modal-title">
         <div class="item-info-modal-header">
@@ -1223,6 +1253,28 @@
         </div>
       </div>
     </div>
+    <div id="client-options-modal" class="modal-backdrop" hidden>
+      <div class="item-info-modal-card client-options-card" role="dialog" aria-modal="true" aria-labelledby="client-options-title">
+        <div class="item-info-modal-header">
+          <div class="item-info-heading-text">
+            <h3 id="client-options-title">Client options</h3>
+            <code id="client-options-subtitle">setting/SROptionSet.dat</code>
+          </div>
+          <button type="button" id="client-options-close" class="icon-button" title="Close" aria-label="Close">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+        <div class="item-info-modal-body client-modal-body">
+          <p class="muted">Settings are written to <code>setting/SROptionSet.dat</code> and applied the next time the game client starts.</p>
+          <p id="client-options-status" class="muted" role="status" aria-live="polite"></p>
+          <div id="client-options-content" class="client-options-content"></div>
+          <div class="form-actions">
+            <button type="button" id="client-options-save"><i data-lucide="save"></i> Save options</button>
+            <button type="button" id="client-options-close-footer"><i data-lucide="x"></i> Close</button>
+          </div>
+        </div>
+      </div>
+    </div>
     <div id="client-modal" class="modal-backdrop" hidden>
       <div class="item-info-modal-card client-modal-card" role="dialog" aria-modal="true" aria-labelledby="client-modal-title">
         <div class="item-info-modal-header">
@@ -1258,6 +1310,24 @@
                 <option value="RuSro">RuSro</option>
                 <option value="Rigid">Rigid</option>
                 <option value="Thailand">Thailand</option>
+              </select>
+            </label>
+            <label
+              >Language
+              <select name="language">
+                <option value="auto">Auto (from client type)</option>
+                <option value="Korean">Korean</option>
+                <option value="ChineseTraditional">Chinese (Traditional)</option>
+                <option value="ChineseSimplified">Chinese (Simplified)</option>
+                <option value="German">German</option>
+                <option value="Japanese">Japanese</option>
+                <option value="English">English</option>
+                <option value="Vietnamese">Vietnamese</option>
+                <option value="Portuguese">Portuguese</option>
+                <option value="Russian">Russian</option>
+                <option value="Turkish">Turkish</option>
+                <option value="Spanish">Spanish</option>
+                <option value="Arabic">Arabic</option>
               </select>
             </label>
             <div class="form-actions">

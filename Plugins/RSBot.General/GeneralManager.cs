@@ -320,14 +320,15 @@ namespace RSBot.General
             });
         }
 
-        public async Task StartClientAsync()
+        public async Task<bool> StartClientAsync()
         {
             var userAuthenticated = await HandleRegionalAuth();
 
-            if (userAuthenticated)
-            {
-                await StartClientProcess();
-            }
+            if (!userAuthenticated)
+                return false;
+
+            await StartClientProcess();
+            return true;
         }
 
         public static async Task AttachClientAsync()

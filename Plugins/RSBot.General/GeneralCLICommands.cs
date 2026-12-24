@@ -17,8 +17,8 @@ public class StartClientCommand : ICLICommand
         {
             try
             {
-                await GeneralPlugin.Instance.Manager.StartClientAsync().ConfigureAwait(false);
-                Log.Notify("Client started");
+                if (await GeneralPlugin.Instance.Manager.StartClientAsync().ConfigureAwait(false))
+                    Log.Notify("Client started");
             }
             catch (Exception ex)
             {
