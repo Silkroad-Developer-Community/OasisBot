@@ -41,7 +41,6 @@ Project has a modular structure.
 | `Loader.Library` | `.\Library\RSBot.Loader.Library` | A C++ library for loading the bot (x86)                              |
 | `NavMeshApi`     | `.\Library\RSBot.NavMeshApi`     | Provides navigation mesh functionalities                             |
 | `Chat`           | `.\Plugins\RSBot.Chat`           | Manages in-game chat                                                 |
-| `CommandCenter`  | `.\Plugins\RSBot.CommandCenter`  | A central command center for the bot                                 |
 | `General`        | `.\Plugins\RSBot.General`        | General purpose functionalities                                      |
 | `Inventory`      | `.\Plugins\RSBot.Inventory`      | Manages the character's inventory                                    |
 | `Items`          | `.\Plugins\RSBot.Items`          | Handles item-related operations                                      |
@@ -53,10 +52,6 @@ Project has a modular structure.
 | `ServerInfo`     | `.\Plugins\RSBot.ServerInfo`     | Retrieves and displays server information                            |
 | `Skills`         | `.\Plugins\RSBot.Skills`         | Manages character skills                                             |
 | `Statistics`     | `.\Plugins\RSBot.Statistics`     | Collects and displays statistics                                     |
-| `SDUI`           | `.\SDUI`                         | User interface library                                               |
-
-UI is handled by the submodule `.\SDUI`. If you encounter any issues where it doesn't exist, the build script should automatically resolve it.
-
 ### Build structure
 
 | Name           | Directory              | Description                                                         |

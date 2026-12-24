@@ -63,7 +63,6 @@ body:
         - label: Map / Navigation
         - label: Party
         - label: Protection / Skills / Quests
-        - label: SDUI (User Interface)
         - label: Core / FileSystem
   - type: textarea
     id: reproduction-steps

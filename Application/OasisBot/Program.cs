@@ -2,9 +2,7 @@ using System;
 using System.Globalization;
 using System.Linq;
 using System.Reflection;
-using System.Runtime.InteropServices;
 using System.Text;
-using System.Windows.Forms;
 using CommandLine;
 using CommandLine.Text;
 using RSBot.Core;
@@ -12,15 +10,11 @@ using RSBot.Core.Components;
 using RSBot.Core.Components.Command;
 using RSBot.Core.Event;
 using RSBot.Core.Objects;
-using RSBot.Views;
 
 namespace RSBot;
 
 internal static class Program
 {
-    [DllImport("kernel32.dll")]
-    private static extern bool FreeConsole();
-
     public static string AssemblyTitle = Assembly
         .GetExecutingAssembly()
         .GetCustomAttribute<AssemblyProductAttribute>()
@@ -51,9 +45,6 @@ internal static class Program
         [Option("launch-clientless", Required = false, HelpText = "Start clientless")]
         public bool LaunchClientless { get; set; }
 
-        [Option("headless", Required = false, HelpText = "Start the bot without graphical user interface")]
-        public bool Headless { get; set; }
-
         [Option('h', "help", Required = false, HelpText = "Show help message.")]
         public bool Help { get; set; }
     }
@@ -79,13 +70,18 @@ internal static class Program
         Console.WriteLine(string.Join(Environment.NewLine, filteredLines));
     }
 
-    [STAThread]
     private static void Main(string[] args)
     {
+        //CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+
+        // We need "." instead of "," while saving float numbers
+        // Also client data is "." based float digit numbers
+        CultureInfo.CurrentCulture = new CultureInfo("en-US");
+
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
         var parser = new Parser(with => with.HelpWriter = null);
         var parserResult = parser.ParseArguments<CommandLineOptions>(args);
-
-        bool isHeadless = false;
 
         parserResult
             .WithParsed(options =>
@@ -97,40 +93,13 @@ internal static class Program
                 }
 
                 RunOptions(options);
-                isHeadless = options.Headless;
+                RunHeadless();
             })
             .WithNotParsed(errs =>
             {
                 DisplayHelp(parserResult);
                 Environment.Exit(1);
             });
-
-        //CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-
-        // We need "." instead of "," while saving float numbers
-        // Also client data is "." based float digit numbers
-        CultureInfo.CurrentCulture = new CultureInfo("en-US");
-
-        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-
-        if (isHeadless)
-        {
-            RunHeadless();
-        }
-        else
-        {
-            FreeConsole();
-
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
-
-            Main mainForm = new Main();
-            SplashScreen splashScreen = new SplashScreen(mainForm);
-            splashScreen.ShowDialog();
-
-            Application.Run(mainForm);
-        }
     }
 
     private static void RunHeadless()

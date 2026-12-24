@@ -32,7 +32,6 @@ public class Bot
     ///     The base.
     /// </value>
     public IBotbase Botbase { get; private set; }
-    public IBotbaseView BotbaseView { get; private set; }
 
     /// <summary>
     ///     Sets the botbase.
@@ -43,12 +42,6 @@ public class Bot
         Botbase = botBase;
 
         EventManager.FireEvent("OnSetBotbase", botBase);
-    }
-
-    public void SetBotbaseView(IBotbaseView botBaseView)
-    {
-        BotbaseView = botBaseView;
-        EventManager.FireEvent("OnSetBotbaseView", botBaseView);
     }
 
     /// <summary>

@@ -25,10 +25,8 @@ internal class AlchemyEventsSubscriber
         Globals.Botbase.EnhanceBundleConfig = null;
         Globals.Botbase.MagicBundleConfig = null;
 
-        Globals.View.SelectedItem = null;
-        Globals.View.AddLog(
-            oldItem.Record.GetRealName(),
-            Game.ReferenceManager.GetTranslation("UIIT_MSG_REINFORCERR_BREAKDOWN")
+        Log.Notify(
+            $"{oldItem.Record.GetRealName()}: {Game.ReferenceManager.GetTranslation("UIIT_MSG_REINFORCERR_BREAKDOWN")}"
         );
         Log.Warn("[Alchemy] The item has been destroyed, stopping now...");
 
@@ -64,25 +62,21 @@ internal class AlchemyEventsSubscriber
         switch (type)
         {
             case AlchemyType.Elixir:
-                Globals.View.AddLog(item?.Record.GetRealName(), $"Fusing elixir [{ingredient.Record.GetRealName()}]");
+                Log.Notify($"{item?.Record.GetRealName()}: Fusing elixir [{ingredient.Record.GetRealName()}]");
                 break;
 
             case AlchemyType.MagicStone:
-                Globals.View.AddLog(
-                    item?.Record.GetRealName(),
-                    $"Fusing magic stone [{ingredient.Record.GetRealName()}]"
-                );
+                Log.Notify($"{item?.Record.GetRealName()}: Fusing magic stone [{ingredient.Record.GetRealName()}]");
                 break;
 
             case AlchemyType.AttributeStone:
-                Globals.View.AddLog(
-                    item?.Record.GetRealName(),
-                    $"Fusing attribute stone [{ingredient.Record.GetRealName()}]"
+                Log.Notify(
+                    $"{item?.Record.GetRealName()}: Fusing attribute stone [{ingredient.Record.GetRealName()}]"
                 );
                 break;
 
             default:
-                Globals.View.AddLog(item?.Record.GetRealName(), $"Fusing [{ingredient.Record.GetRealName()}]");
+                Log.Notify($"{item?.Record.GetRealName()}: Fusing [{ingredient.Record.GetRealName()}]");
                 break;
         }
     }

@@ -3,14 +3,12 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Forms;
 using RSBot.Core;
 using RSBot.Core.Components;
 using RSBot.Core.Event;
 using RSBot.Core.Objects;
 using RSBot.Core.Objects.Spawn;
 using RSBot.Trade.Components;
-using SDUI.Controls;
 
 namespace RSBot.Trade.Bundle;
 
@@ -19,7 +17,6 @@ namespace RSBot.Trade.Bundle;
 /// </summary>
 internal class RouteBundle
 {
-    private bool _blockedByRouteDialog;
     private bool _checkForTownScript;
     private bool _lastScriptIsTownScript;
 
@@ -161,9 +158,6 @@ internal class RouteBundle
             return;
         }
 
-        if (_blockedByRouteDialog)
-            return;
-
         //Can continue?
         if (!CheckHunterNearby() || !CheckTracePlayer())
             return;
@@ -201,14 +195,14 @@ internal class RouteBundle
             return;
 
         //Pick next route
-        if (CurrentRouteFile == null && !ScriptManager.Running && TradeBase.IsActive && !_blockedByRouteDialog)
+        if (CurrentRouteFile == null && !ScriptManager.Running && TradeBase.IsActive)
         {
             var restartNearby = false;
 
             CurrentRouteFile = GetNextRouteFile();
             if (CurrentRouteFile == null)
             {
-                CurrentRouteFile = ShowRouteDialog();
+                CurrentRouteFile = SelectRouteScript();
                 restartNearby = true;
             }
 
@@ -219,8 +213,6 @@ internal class RouteBundle
 
                 return;
             }
-
-            _blockedByRouteDialog = false;
 
             Game.ShowNotification($"[RSBot] Picked trade route {Path.GetFileNameWithoutExtension(CurrentRouteFile)}");
 
@@ -302,51 +294,39 @@ internal class RouteBundle
     }
 
     /// <summary>
-    ///     Shows the route picker dialog and waits for user input.
+    ///     Selects a route from the configured route list.
     /// </summary>
     /// <returns></returns>
-    private string ShowRouteDialog()
+    private string SelectRouteScript()
     {
-        _blockedByRouteDialog = true;
-
-        var inputDialog = new InputDialog(
-            "Select route",
-            "Select route",
-            "Select the route to start from at the current location.",
-            InputDialog.InputType.Combobox
-        )
+        var routeLists = TradeConfig.RouteScriptList;
+        if (TradeConfig.SelectedRouteListIndex < 0 || TradeConfig.SelectedRouteListIndex >= routeLists.Count)
         {
-            TopLevel = true,
-            StartPosition = FormStartPosition.CenterScreen,
-            ShowInTaskbar = true,
-        };
-
-        if (TradeConfig.RouteScriptList.Count < TradeConfig.SelectedRouteListIndex)
-            return null;
-
-        var selectedRouteList = TradeConfig.RouteScriptList[TradeConfig.SelectedRouteListIndex];
-        if (selectedRouteList == null || !TradeConfig.RouteScripts.ContainsKey(selectedRouteList))
-            return null;
-
-        foreach (var fileName in TradeConfig.RouteScripts[selectedRouteList].Select(Path.GetFileNameWithoutExtension))
-            inputDialog.Selector.Items.Add(fileName);
-
-        if (inputDialog.ShowDialog(Application.OpenForms[0]) != DialogResult.OK)
-        {
-            Log.Error("[Trade] No route found!");
-
+            Log.Error("[Trade] The selected route list does not exist.");
             Kernel.Bot.Stop();
-
-            _blockedByRouteDialog = false;
-
             return null;
         }
 
-        _blockedByRouteDialog = false;
+        var selectedRouteList = routeLists[TradeConfig.SelectedRouteListIndex];
+        if (selectedRouteList == null || !TradeConfig.RouteScripts.ContainsKey(selectedRouteList))
+        {
+            Log.Error("[Trade] The selected route list does not exist.");
+            Kernel.Bot.Stop();
+            return null;
+        }
 
-        return TradeConfig
-            .RouteScripts[selectedRouteList]
-            .FirstOrDefault(s => Path.GetFileNameWithoutExtension(s) == inputDialog.Selector.SelectedItem.ToString());
+        var routes = TradeConfig.RouteScripts[selectedRouteList];
+        if (routes == null || routes.Count == 0)
+        {
+            Log.Error($"[Trade] Route list '{selectedRouteList}' does not contain any routes.");
+            Kernel.Bot.Stop();
+            return null;
+        }
+
+        if (routes.Count > 1)
+            Log.Warn($"[Trade] Multiple routes are configured in '{selectedRouteList}'; selecting the first route.");
+
+        return routes[0];
     }
 
     /// <summary>
@@ -355,9 +335,20 @@ internal class RouteBundle
     /// <returns></returns>
     public string GetNextRouteFile()
     {
-        var selectedRouteList = TradeConfig.RouteScriptList[TradeConfig.SelectedRouteListIndex];
+        var routeLists = TradeConfig.RouteScriptList;
+        if (
+            TradeConfig.SelectedRouteListIndex < 0
+            || TradeConfig.SelectedRouteListIndex >= routeLists.Count
+        )
+            return null;
 
-        if (!TradeConfig.RouteScripts.ContainsKey(selectedRouteList))
+        var selectedRouteList = routeLists[TradeConfig.SelectedRouteListIndex];
+
+        if (
+            !TradeConfig.RouteScripts.TryGetValue(selectedRouteList, out var routes)
+            || routes == null
+            || routes.Count == 0
+        )
         {
             Log.Warn("[Trade] Next route not found!");
 
@@ -367,7 +358,7 @@ internal class RouteBundle
         var random = new Random();
 
         //Randomize next route
-        foreach (var file in TradeConfig.RouteScripts[selectedRouteList].OrderBy(_ => random.Next(0, 100)))
+        foreach (var file in routes.OrderBy(_ => random.Next(0, 100)))
         {
             ScriptManager.Load(file);
 
@@ -395,7 +386,6 @@ internal class RouteBundle
         WaitingForHunter = false;
         WaitingForTracePlayer = false;
 
-        _blockedByRouteDialog = false;
         _lastScriptIsTownScript = false;
 
         ScriptManager.Stop();

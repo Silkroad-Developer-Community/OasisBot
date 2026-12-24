@@ -4,7 +4,6 @@ using System.Net;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
-using System.Windows.Forms;
 using RSBot.Core;
 using RSBot.Core.Extensions;
 
@@ -45,7 +44,7 @@ internal static class JSROAuthService
 
         if (selectedAccount == null)
         {
-            MessageBox.Show("No account selected", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Log.Error("No account selected");
             return false;
         }
 

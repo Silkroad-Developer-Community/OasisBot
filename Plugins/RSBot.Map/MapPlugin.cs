@@ -14,9 +14,6 @@ namespace RSBot.Map
             Manager = new MapManager();
         }
 
-        public void OnLoadCharacter()
-        {
-            Views.View.Instance?.InitUniqueObjects();
-        }
+        public void OnLoadCharacter() { }
     }
 }

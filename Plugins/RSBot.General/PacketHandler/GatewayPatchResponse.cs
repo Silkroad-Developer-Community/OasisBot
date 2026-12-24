@@ -1,5 +1,4 @@
-﻿using System.Windows.Forms;
-using RSBot.Core;
+﻿using RSBot.Core;
 using RSBot.Core.Components;
 using RSBot.Core.Network;
 
@@ -48,35 +47,24 @@ public class GatewayPatchResponse : IPacketHandler
                 Log.WarnLang("ClientUpdateWarn", Game.ReferenceManager.VersionInfo.Version, version);
             }
 
-            var title = string.Empty;
-            var message = string.Empty;
+            string message;
 
             switch (flag)
             {
                 case 2:
-
-                    title = LanguageManager.GetLang("PatchMsgBoxTitle2");
                     message = LanguageManager.GetLang("PatchMsgBoxContent2");
-                    MessageBox.Show(message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
-
                     break;
 
                 case 1:
-
-                    title = LanguageManager.GetLang("PatchMsgBoxTitle1");
                     message = LanguageManager.GetLang("PatchMsgBoxContent1");
-
-                    MessageBox.Show(message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
                     break;
 
                 default:
-
-                    title = LanguageManager.GetLang("PatchMsgBoxTitle");
                     message = LanguageManager.GetLang("PatchMsgBoxContent");
-
-                    MessageBox.Show(message, title, MessageBoxButtons.OK, MessageBoxIcon.Error);
                     break;
             }
+
+            Log.Error(message);
         }
     }
 }

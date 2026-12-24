@@ -1,5 +1,4 @@
 ﻿using System.Linq;
-using System.Windows.Forms;
 using RSBot.Core;
 using RSBot.Core.Components;
 using RSBot.Core.Objects;
@@ -33,11 +32,8 @@ public class TradeBase : IBotbase
     {
         if (!AssertPlayerIsTrader())
         {
-            MessageBox.Show(
-                "The active character can't trade goods! Make sure that you have the correct job and suite equiped.",
-                "Can't trade",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error
+            Log.Error(
+                "The active character can't trade goods! Make sure that you have the correct job and suit equipped."
             );
             Kernel.Bot.Stop();
 

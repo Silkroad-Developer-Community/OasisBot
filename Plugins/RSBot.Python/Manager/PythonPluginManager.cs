@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.VisualBasic.Logging;
 using Python.Runtime;
 using RSBot.Core;
 using RSBot.Python.API.Handler;
@@ -17,14 +16,12 @@ namespace RSBot.Python.Manager
     {
         private readonly PythonManager _manager;
         private readonly PythonExecutor _executor;
-        private readonly PythonGuiHost _guiHost;
         private readonly Action<string> _log;
         private readonly ConcurrentDictionary<string, PyObject> _loadedPlugins = new(StringComparer.OrdinalIgnoreCase);
 
         public PythonPluginManager(
             PythonManager manager,
             PythonExecutor executor,
-            PythonGuiHost guiHost,
             Action<string> log
         )
         {
@@ -36,7 +33,6 @@ namespace RSBot.Python.Manager
             }
             _manager = manager;
             _executor = executor;
-            _guiHost = guiHost;
         }
 
         public IReadOnlyList<PythonPluginInfo> ScanPlugins()
@@ -122,7 +118,6 @@ namespace RSBot.Python.Manager
                 })
                 .ConfigureAwait(false);
 
-            _guiHost.RemovePluginPage(pluginId);
             _log?.Invoke($"Deactivated Python plugin {displayName ?? pluginId}");
         }
 

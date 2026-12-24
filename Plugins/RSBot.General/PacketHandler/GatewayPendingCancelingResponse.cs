@@ -1,5 +1,5 @@
 using RSBot.Core.Network;
-using RSBot.General.Views;
+using RSBot.General.Components;
 
 namespace RSBot.General.PacketHandler;
 
@@ -29,7 +29,7 @@ internal class GatewayPendingCancelingResponse : IPacketHandler
     {
         if (packet.ReadByte() == 0x01)
         {
-            View.PendingWindow?.End();
+            PendingQueueManager.End();
         }
     }
 }

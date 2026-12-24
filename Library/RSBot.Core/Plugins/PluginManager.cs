@@ -25,49 +25,30 @@ public class PluginManager
     ///     The extensions.
     /// </value>
     public Dictionary<string, IPlugin> Extensions { get; private set; }
-    public Dictionary<string, IPluginView> ExtensionsViews { get; private set; }
 
     /// <summary>
     ///     Loads the assemblies.
     /// </summary>
-    public bool LoadAssemblies(bool isHeadless = false)
+    public bool LoadAssemblies()
     {
         if (Extensions != null)
             return false;
 
         Extensions = new Dictionary<string, IPlugin>();
-        ExtensionsViews = new Dictionary<string, IPluginView>();
 
         try
         {
             var files = Directory.GetFiles(InitialDirectory, "*.dll");
             foreach (var file in files)
             {
-                var (plugins, views) = GetExtensionsFromAssembly(file);
+                var plugins = GetExtensionsFromAssembly(file);
 
                 foreach (var plugin in plugins)
                 {
                     if (!Extensions.ContainsKey(plugin.Key))
-                    {
                         Extensions.Add(plugin.Key, plugin.Value);
-                    }
-                }
-                if (!isHeadless)
-                {
-                    foreach (var view in views)
-                    {
-                        if (!ExtensionsViews.ContainsKey(view.Key))
-                        {
-                            ExtensionsViews.Add(view.Key, view.Value);
-                            Log.Debug($"Loaded view [{view.Value.InternalName}]");
-                        }
-                    }
                 }
             }
-            //order by index, not alphabeticaly
-            ExtensionsViews = ExtensionsViews
-                .OrderBy(entry => entry.Value.Index)
-                .ToDictionary(x => x.Key, x => x.Value);
 
             EventManager.FireEvent("OnLoadPlugins");
 
@@ -88,11 +69,9 @@ public class PluginManager
     /// </summary>
     /// <param name="file">The file.</param>
     /// <returns></returns>
-    private static (Dictionary<string, IPlugin>, Dictionary<string, IPluginView>) GetExtensionsFromAssembly(string file)
+    private static Dictionary<string, IPlugin> GetExtensionsFromAssembly(string file)
     {
         var plugins = new Dictionary<string, IPlugin>();
-        var views = new Dictionary<string, IPluginView>();
-        ;
 
         try
         {
@@ -101,24 +80,15 @@ public class PluginManager
 
             foreach (var type in assemblyTypes.Where(t => t.IsPublic && !t.IsAbstract))
             {
-                object instance = null;
+                if (!typeof(IPlugin).IsAssignableFrom(type))
+                    continue;
 
-                if (typeof(IPlugin).IsAssignableFrom(type))
-                {
-                    instance = Activator.CreateInstance(type);
-                    var plugin = (IPlugin)instance;
-                    plugins[plugin.InternalName] = plugin;
-                }
-
-                if (typeof(IPluginView).IsAssignableFrom(type))
-                {
-                    instance ??= Activator.CreateInstance(type);
-                    var view = (IPluginView)instance;
-                    views[view.InternalName] = view;
-                }
+                var plugin = (IPlugin)Activator.CreateInstance(type);
+                plugins[plugin.InternalName] = plugin;
             }
-            if (plugins.Count == 0 && views.Count == 0)
-                return (plugins, views);
+
+            if (plugins.Count == 0)
+                return plugins;
 
             var handlerType = typeof(IPacketHandler);
             var hookType = typeof(IPacketHook);
@@ -138,6 +108,6 @@ public class PluginManager
             /* ignore, it's an invalid extension */
         }
 
-        return (plugins, views);
+        return plugins;
     }
 }

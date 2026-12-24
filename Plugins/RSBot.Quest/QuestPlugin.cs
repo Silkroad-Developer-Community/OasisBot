@@ -1,9 +1,7 @@
-﻿using System.Windows.Forms;
-using RSBot.Core;
+﻿using RSBot.Core;
 using RSBot.Core.Components;
 using RSBot.Core.Event;
 using RSBot.Core.Plugins;
-using RSBot.Quest.Views.Sidebar;
 
 namespace RSBot.Quest;
 

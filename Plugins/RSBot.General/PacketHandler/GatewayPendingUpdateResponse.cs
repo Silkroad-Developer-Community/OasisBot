@@ -1,5 +1,5 @@
 ﻿using RSBot.Core.Network;
-using RSBot.General.Views;
+using RSBot.General.Components;
 
 namespace RSBot.General.PacketHandler;
 
@@ -27,6 +27,6 @@ internal class GatewayPendingUpdateResponse : IPacketHandler
     /// <param name="packet">The packet.</param>
     public void Invoke(Packet packet)
     {
-        View.PendingWindow?.Update(packet);
+        PendingQueueManager.Update(packet);
     }
 }

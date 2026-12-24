@@ -10,14 +10,11 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows.Forms;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using RSBot.Core;
 using RSBot.Core.Components;
 using RSBot.Core.Extensions;
-using RSBot.General.Views;
-using SDUI.Controls;
 
 namespace RSBot.General.Components;
 
@@ -58,7 +55,7 @@ internal static class RuSroAuthService
 
         if (selectedAccount == null)
         {
-            MessageBox.Show("No account selected", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Log.Error("No account selected");
             return false;
         }
 
@@ -66,12 +63,7 @@ internal static class RuSroAuthService
 
         if (string.IsNullOrWhiteSpace(email))
         {
-            MessageBox.Show(
-                "The selected account has no email address",
-                "Error",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error
-            );
+            Log.Error("The selected account has no email address");
             return false;
         }
 
@@ -88,7 +80,6 @@ internal static class RuSroAuthService
         catch (Exception ex)
         {
             Log.Error("[RuSroAuthService]: " + ex.Message);
-            MessageBox.Show(ex.Message, "4game authorization error", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
 
         return false;
@@ -197,13 +188,8 @@ internal static class RuSroAuthService
             if (emailCode != null)
                 break;
 
-            DialogResult resendResult = MessageBox.Show(
-                "The email code did not arrive? Request a new code?",
-                "4game authorization",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question
-            );
-            if (resendResult != DialogResult.Yes)
+            Console.Write("The email code did not arrive. Request a new code? [y/N]: ");
+            if (!string.Equals(Console.ReadLine()?.Trim(), "y", StringComparison.OrdinalIgnoreCase))
             {
                 ResetAuthorizationState();
                 return null;
@@ -290,7 +276,6 @@ internal static class RuSroAuthService
 
         var requestUri = new Uri(url);
         Uri currentUri = requestUri;
-        Uri captchaUri;
         for (int redirectCount = 0; ; redirectCount++)
         {
             using HttpResponseMessage response = await authClient.GetAsync(currentUri);
@@ -298,7 +283,7 @@ internal static class RuSroAuthService
             if (response.IsSuccessStatusCode)
                 return true;
 
-            if (TryGetCaptchaRedirect(response, currentUri, out captchaUri))
+            if (TryGetCaptchaRedirect(response, currentUri, out _))
                 break;
 
             if (!TryGetRedirectUri(response, currentUri, out Uri redirectUri) || !IsSameOrigin(requestUri, redirectUri))
@@ -317,8 +302,8 @@ internal static class RuSroAuthService
             currentUri = redirectUri;
         }
 
-        Log.Notify("4game requires additional verification. Complete it in the opened window.");
-        return await CaptchaWindow.ShowAsync(captchaUri, requestUri, cookieContainer);
+        Log.Error("4game requires additional verification, which cannot be completed in headless mode.");
+        return false;
     }
 
     private static async Task<string> SendAuthJsonRequestAsync(
@@ -361,13 +346,11 @@ internal static class RuSroAuthService
             "Enter it and press OK"
         );
 
-        var inputDialog = new InputDialog(dialogFormTitle, dialogTitle, $"{dialogContent}\n{email}");
-        if (inputDialog.ShowDialog() != DialogResult.OK)
-            return null;
-
-        string code = inputDialog.Value?.ToString()?.Trim();
+        Console.WriteLine($"{dialogTitle}\n{dialogContent}\n{email}");
+        Console.Write($"{dialogFormTitle}: ");
+        string code = Console.ReadLine()?.Trim();
         if (string.IsNullOrWhiteSpace(code))
-            throw new InvalidOperationException("The email confirmation code is empty.");
+            return null;
 
         return code;
     }

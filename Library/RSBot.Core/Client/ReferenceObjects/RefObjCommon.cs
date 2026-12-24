@@ -1,6 +1,4 @@
 ﻿using System.Diagnostics;
-using System.Drawing;
-using RSBot.Core.Extensions;
 
 namespace RSBot.Core.Client.ReferenceObjects;
 
@@ -103,32 +101,6 @@ public abstract class RefObjCommon : IReference<uint>
     public virtual string GetRealName(bool displayRarity = false)
     {
         return Game.ReferenceManager.GetTranslation(NameStrID);
-    }
-
-    /// <summary>
-    ///     Gets the icon.
-    /// </summary>
-    /// <returns></returns>
-    public Image GetIcon()
-    {
-        Image bitmap = null;
-        try
-        {
-            var path = $"icon\\{AssocFileIcon}";
-
-            if (!Game.MediaPk2.TryGetFile(path, out var file))
-                file = Game.MediaPk2.GetFile("icon\\icon_default.ddj");
-
-            bitmap = file.ToImage();
-        }
-        catch { }
-        finally
-        {
-            if (bitmap == null)
-                bitmap = new Bitmap(24, 24);
-        }
-
-        return bitmap;
     }
 
     #region Fields

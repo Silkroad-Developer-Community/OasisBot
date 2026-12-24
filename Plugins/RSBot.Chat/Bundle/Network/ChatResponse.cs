@@ -1,7 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.Numerics;
 using System.Text.RegularExpressions;
-using RSBot.Chat.Views;
 using RSBot.Core;
 using RSBot.Core.Components;
 using RSBot.Core.Event;
@@ -68,7 +67,7 @@ internal class ChatResponse : IPacketHandler
 
                 message = ReadChatWithLinkedItems(message);
 
-                View.Instance.AppendMessage(message, "Notice", type);
+                Log.Notify($"(Notice): {message}");
                 EventManager.FireEvent("OnMessageReceived", message, "Notice", type);
                 break;
 
@@ -82,7 +81,7 @@ internal class ChatResponse : IPacketHandler
 
                 message = ReadChatWithLinkedItems(message);
 
-                View.Instance.AppendMessage(message, sender, type);
+                Log.Notify($"({sender}): {message}");
                 EventManager.FireEvent("OnMessageReceived", message, sender, type);
                 break;
         }

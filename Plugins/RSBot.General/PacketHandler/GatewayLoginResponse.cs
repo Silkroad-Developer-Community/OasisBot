@@ -1,7 +1,6 @@
 using RSBot.Core;
 using RSBot.Core.Network;
 using RSBot.General.Components;
-using View = RSBot.General.Views.View;
 
 namespace RSBot.General.PacketHandler;
 
@@ -32,7 +31,7 @@ internal class GatewayLoginResponse : IPacketHandler
         if (packet.ReadByte() == 0x01)
         {
             Log.NotifyLang("AuthGetewaySuccess");
-            View.PendingWindow?.End();
+            PendingQueueManager.End();
 
             if (Game.ClientType == GameClientType.Japanese)
             {
@@ -96,7 +95,7 @@ internal class GatewayLoginResponse : IPacketHandler
                 var count = packet.ReadUShort();
                 var timestamp = packet.ReadInt();
 
-                View.PendingWindow.Start(count, timestamp);
+                PendingQueueManager.Start(count, timestamp);
 
                 break;
 

@@ -10,11 +10,6 @@ param(
     [switch]$DoNotStart
 )
 
-if (-not (Test-Path ".\SDUI\SDUI\SDUI.csproj")) {
-    Write-Output "SDUI submodule is missing or incomplete. Initializing and updating submodules..."
-    git submodule update --init --recursive
-}
-
 taskkill /F /IM OasisBot.exe
 taskkill /F /IM sro_client.exe
 

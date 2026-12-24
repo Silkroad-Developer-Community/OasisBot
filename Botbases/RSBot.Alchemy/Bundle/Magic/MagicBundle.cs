@@ -273,7 +273,7 @@ internal class MagicBundle : IAlchemyBundle
                 .ReferenceManager.GetTranslation("UIIT_MSG_ALCHEMY_APPEND_ATTR")
                 .JoymaxFormat(record.GetGroupTranslation(), newItem.Record.GetRealName());
 
-        Globals.View.AddLog(newItem.Record.GetRealName(), message);
+        Log.Notify($"{newItem.Record.GetRealName()}: {message}");
 
         _shouldRun = true;
     }
@@ -287,9 +287,8 @@ internal class MagicBundle : IAlchemyBundle
         if (type != AlchemyType.MagicStone || !AlchemyBase.IsActive)
             return;
 
-        Globals.View.AddLog(
-            newItem.Record.GetRealName(),
-            Game.ReferenceManager.GetTranslation("UIIT_MSG_REINFORCERR_FAIL")
+        Log.Notify(
+            $"{newItem.Record.GetRealName()}: {Game.ReferenceManager.GetTranslation("UIIT_MSG_REINFORCERR_FAIL")}"
         );
 
         _shouldRun = true;
@@ -306,11 +305,8 @@ internal class MagicBundle : IAlchemyBundle
 
         var translationName = GetErrorTranslationName(errorCode);
 
-        Globals.View.AddLog(
-            AlchemyManager.ActiveAlchemyItems?.Count > 0
-                ? AlchemyManager.ActiveAlchemyItems.First().Record.GetRealName()
-                : "",
-            Game.ReferenceManager.GetTranslation(translationName)
+        Log.Notify(
+            $"{(AlchemyManager.ActiveAlchemyItems?.Count > 0 ? AlchemyManager.ActiveAlchemyItems.First().Record.GetRealName() : "")}: {Game.ReferenceManager.GetTranslation(translationName)}"
         );
 
         _shouldRun = true;

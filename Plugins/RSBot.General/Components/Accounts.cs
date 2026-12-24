@@ -29,7 +29,7 @@ internal class Accounts
     ///     Get the data file path
     /// </summary>
     private static string _filePath =>
-        Path.Combine(Kernel.BasePath, "User", ProfileManager.SelectedProfile, "autologin.data");
+        Path.Combine(Kernel.BasePath, "User", ProfileManager.SelectedProfile, "autologin.json");
 
     /// <summary>
     ///     Check the saving directory
@@ -56,15 +56,9 @@ internal class Accounts
             if (!File.Exists(_filePath))
                 return;
 
-            var buffer = File.ReadAllBytes(_filePath);
-            if (buffer.Length == 0)
+            var serialized = File.ReadAllText(_filePath, Encoding.UTF8).Trim('\0');
+            if (string.IsNullOrWhiteSpace(serialized))
                 return;
-
-            //Decode credentials
-            var blowfish = new Blowfish();
-            buffer = blowfish.Decode(buffer);
-
-            var serialized = Encoding.UTF8.GetString(buffer).Trim('\0');
 
             SavedAccounts = JsonSerializer.Deserialize<List<Account>>(serialized) ?? new List<Account>(4);
         }
@@ -87,14 +81,12 @@ internal class Accounts
 
         try
         {
-            //Encode user credentials
-            var buffer = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(SavedAccounts));
+            var json = JsonSerializer.Serialize(SavedAccounts, new JsonSerializerOptions
+            {
+                WriteIndented = true
+            });
 
-            //Maybe add some password protection and use blowfish.initialize(password)
-            var blowfish = new Blowfish();
-            buffer = blowfish.Encode(buffer);
-
-            File.WriteAllBytes(_filePath, buffer);
+            File.WriteAllText(_filePath, json, Encoding.UTF8);
         }
         catch
         {

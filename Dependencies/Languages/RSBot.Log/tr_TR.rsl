@@ -1,7 +1,0 @@
-DisplayName="Log"
-RSBot.Log.Main.Panel.checkNormal="Normal"
-RSBot.Log.Main.Panel.checkError="Hata"
-RSBot.Log.Main.Panel.checkWarning="Uyarı"
-RSBot.Log.Main.Panel.checkDebug="Hata ayıklama"
-RSBot.Log.Main.Panel.btnReset="Temizlemek"
-RSBot.Log.Main.Panel.checkEnabled="Etkinleştirilmiş"

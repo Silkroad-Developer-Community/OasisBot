@@ -152,9 +152,8 @@ internal class AttributeBundle : IAlchemyBundle
             var attributeGroup = ItemAttributesInfo.GetAttributeGroupBySlot(newItem.Record, slot);
             var attributeValue = newItem.Attributes.GetPercentage(slot);
 
-            Globals.View.AddLog(
-                newItem.Record.GetRealName(),
-                $"The attribute [{attributeGroup.GetTranslation()}] changed to [+{attributeValue}%]"
+            Log.Notify(
+                $"{newItem.Record.GetRealName()}: The attribute [{attributeGroup.GetTranslation()}] changed to [+{attributeValue}%]"
             );
         }
 
@@ -172,9 +171,8 @@ internal class AttributeBundle : IAlchemyBundle
         if (type != AlchemyType.AttributeStone || !AlchemyBase.IsActive)
             return;
 
-        Globals.View.AddLog(
-            newItem.Record.GetRealName(),
-            Game.ReferenceManager.GetTranslation("UIIT_MSG_REINFORCERR_FAIL")
+        Log.Notify(
+            $"{newItem.Record.GetRealName()}: {Game.ReferenceManager.GetTranslation("UIIT_MSG_REINFORCERR_FAIL")}"
         );
 
         _shouldRun = true;
@@ -192,9 +190,8 @@ internal class AttributeBundle : IAlchemyBundle
 
         _shouldRun = true;
 
-        Globals.View.AddLog(
-            Globals.Botbase.AttributeBundleConfig?.Item?.Record?.GetRealName(),
-            Game.ReferenceManager.GetTranslation("UIIT_MSG_REINFORCERR_FAIL")
+        Log.Notify(
+            $"{Globals.Botbase.AttributeBundleConfig?.Item?.Record?.GetRealName()}: {Game.ReferenceManager.GetTranslation("UIIT_MSG_REINFORCERR_FAIL")}"
         );
     }
 

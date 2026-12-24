@@ -16,18 +16,13 @@ namespace RSBot.Core.GlobalConfigProfile
         public string StaticCaptcha { get; set; } = string.Empty;
         public bool EnableStaticCaptcha { get; set; } = false;
         public bool StayConnected { get; set; } = false;
-        public bool TrayWhenMinimize { get; set; } = false;
         public bool EnableLoginDelay { get; set; } = false;
         public decimal LoginDelay { get; set; } = 3;
         public bool EnableWaitAfterDC { get; set; } = false;
         public decimal WaitAfterDC { get; set; } = 3;
-        public bool HideOnStartClient { get; set; } = false;
         public bool CharacterAutoSelect { get; set; } = false;
         public bool CharacterAutoSelectFirst { get; set; } = true;
         public bool CharacterAutoSelectHigher { get; set; } = false;
-        public bool AutoHidePendingWindow { get; set; } = false;
         public bool PendingEnableQueueLogs { get; set; } = false;
-        public bool EnableQueueNotification { get; set; } = false;
-        public decimal QueueLeft { get; set; } = 30;
     }
 }

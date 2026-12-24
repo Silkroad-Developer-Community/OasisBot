@@ -24,12 +24,11 @@ public class BotbaseManager
     ///     The extensions.
     /// </value>
     public Dictionary<string, IBotbase> Bots { get; private set; }
-    public Dictionary<string, IBotbaseView> BotsViews { get; private set; }
 
     /// <summary>
     ///     Loads the assemblies.
     /// </summary>
-    public bool LoadAssemblies(bool isHeadless = false)
+    public bool LoadAssemblies()
     {
         if (Bots != null)
             return false;
@@ -37,25 +36,15 @@ public class BotbaseManager
         try
         {
             Bots = new Dictionary<string, IBotbase>();
-            BotsViews = new Dictionary<string, IBotbaseView>();
 
             foreach (var file in Directory.GetFiles(DirectoryPath, "*.dll"))
             {
-                var result = GetExtensionsFromAssembly(file);
+                var bots = GetExtensionsFromAssembly(file);
 
-                foreach (var bot in result.bots)
+                foreach (var bot in bots)
                 {
                     Bots[bot.Key] = bot.Value;
                     bot.Value.Register();
-                }
-
-                if (!isHeadless)
-                {
-                    foreach (var view in result.views)
-                    {
-                        BotsViews[view.Key] = view.Value;
-                        Log.Debug($"Loaded botbase [{view.Value.Name}]");
-                    }
                 }
             }
 
@@ -78,13 +67,9 @@ public class BotbaseManager
     /// </summary>
     /// <param name="file">The file.</param>
     /// <returns></returns>
-    private static (
-        Dictionary<string, IBotbase> bots,
-        Dictionary<string, IBotbaseView> views
-    ) GetExtensionsFromAssembly(string file)
+    private static Dictionary<string, IBotbase> GetExtensionsFromAssembly(string file)
     {
         var bots = new Dictionary<string, IBotbase>();
-        var views = new Dictionary<string, IBotbaseView>();
 
         var assembly = Assembly.LoadFrom(file);
 
@@ -94,21 +79,11 @@ public class BotbaseManager
 
             foreach (var type in types.Where(t => t.IsPublic && !t.IsAbstract))
             {
-                object instance = null;
+                if (!typeof(IBotbase).IsAssignableFrom(type))
+                    continue;
 
-                if (typeof(IBotbase).IsAssignableFrom(type))
-                {
-                    instance = Activator.CreateInstance(type);
-                    var bot = (IBotbase)instance;
-                    bots[bot.Name] = bot;
-                }
-
-                if (typeof(IBotbaseView).IsAssignableFrom(type))
-                {
-                    instance ??= Activator.CreateInstance(type);
-                    var view = (IBotbaseView)instance;
-                    views[view.Name] = view;
-                }
+                var bot = (IBotbase)Activator.CreateInstance(type);
+                bots[bot.Name] = bot;
             }
         }
         catch
@@ -116,6 +91,6 @@ public class BotbaseManager
             /* ignore, it's an invalid botbase */
         }
 
-        return (bots, views);
+        return bots;
     }
 }

@@ -63,12 +63,10 @@ public static class PlayerConfig
         public LureConfig Lure { get; set; } = new();
         public AlarmConfig Alarms { get; set; } = new();
         public AvoidanceConfig Avoidance { get; set; } = new();
-        public CommandsConfig Commands { get; set; } = new();
         public StatisticsConfig Statistics { get; set; } = new();
         public QuestConfig Quests { get; set; } = new();
 
         public bool AutoSelectUniqueOnMap { get; set; } = false;
-        public bool EnableCommandCenter { get; set; } = false;
         public string LastWhisper { get; set; } = string.Empty;
     }
 }

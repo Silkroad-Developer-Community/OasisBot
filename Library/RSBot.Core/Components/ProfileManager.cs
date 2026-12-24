@@ -169,8 +169,8 @@ public class ProfileManager
         {
             var oldProfileFilePath = GetProfileFile(SelectedProfile);
             var newProfileFilePath = GetProfileFile(profile);
-            var oldAutoLoginFile = Path.Combine(GetProfileDirectory(SelectedProfile), "autologin.data");
-            var newAutoLoginFile = Path.Combine(GetProfileDirectory(profile), "autologin.data");
+            var oldAutoLoginFile = Path.Combine(GetProfileDirectory(SelectedProfile), "autologin.json");
+            var newAutoLoginFile = Path.Combine(GetProfileDirectory(profile), "autologin.json");
 
             if (File.Exists(oldProfileFilePath))
                 File.Copy(oldProfileFilePath, newProfileFilePath);

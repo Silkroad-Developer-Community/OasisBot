@@ -1,5 +1,4 @@
 ﻿using RSBot.Training.Bot;
-using RSBot.Training.Views;
 
 namespace RSBot.Training;
 

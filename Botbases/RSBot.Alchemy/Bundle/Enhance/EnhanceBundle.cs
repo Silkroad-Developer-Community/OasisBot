@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows.Forms;
 using RSBot.Alchemy.Bot;
 using RSBot.Alchemy.Extension;
 using RSBot.Alchemy.Helper;
@@ -128,12 +127,6 @@ internal class EnhanceBundle : IAlchemyBundle
             Log.Warn("[Alchemy] No lucky powder left, stopping alchemy now!");
 
             Kernel.Bot.Stop();
-            MessageBox.Show(
-                "No more lucky powder left in the inventory.",
-                "Lucky powder",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Information
-            );
             return;
         }
 
@@ -142,9 +135,8 @@ internal class EnhanceBundle : IAlchemyBundle
         {
             Log.Warn($"[Alchemy] Item is already +{config.Item.OptLevel}");
 
-            Globals.View.AddLog(
-                config.Item.Record.GetRealName(),
-                $"The item's option level is {config.Item.OptLevel}/{config.MaxOptLevel}"
+            Log.Notify(
+                $"{config.Item.Record.GetRealName()}: The item's option level is {config.Item.OptLevel}/{config.MaxOptLevel}"
             );
             Kernel.Bot.Stop();
 
@@ -311,8 +303,6 @@ internal class EnhanceBundle : IAlchemyBundle
             .JoymaxFormat(newItem.OptLevel);
 
         Log.Notify(message);
-        Globals.View.AddLog(newItem.Record.GetRealName(), message);
-
         if (_config != null)
             _config.Item = newItem;
 
@@ -342,8 +332,6 @@ internal class EnhanceBundle : IAlchemyBundle
         _shouldRun = true;
         var message = Game.ReferenceManager.GetTranslation("UIIT_MSG_REINFORCERR_FAIL");
         Log.Warn(message);
-        Globals.View.AddLog(newItem.Record.GetRealName(), message);
-
         if (oldItem == null)
             return;
 
@@ -364,8 +352,7 @@ internal class EnhanceBundle : IAlchemyBundle
         //Additional message
         if (message != string.Empty)
         {
-            Log.Debug(message);
-            Globals.View.AddLog(newItem.Record.GetRealName(), message);
+            Log.Notify(message);
         }
 
         if (_config != null)

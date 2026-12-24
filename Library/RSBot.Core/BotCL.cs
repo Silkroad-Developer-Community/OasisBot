@@ -13,8 +13,8 @@ namespace RSBot.Core
             Game.Initialize();
             Game.InitializeArchiveFiles();
             Game.ReferenceManager.Load();
-            Kernel.PluginManager.LoadAssemblies(true);
-            Kernel.BotbaseManager.LoadAssemblies(true);
+            Kernel.PluginManager.LoadAssemblies();
+            Kernel.BotbaseManager.LoadAssemblies();
 
             var botName = GlobalConfig.Profile.Bot.BotbaseName;
             var selectedBotbase = Kernel.BotbaseManager.Bots.FirstOrDefault(bot => bot.Value.Name == botName);

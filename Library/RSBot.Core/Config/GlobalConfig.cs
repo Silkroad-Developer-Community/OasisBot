@@ -68,17 +68,11 @@ public static class GlobalConfig
 
         public bool EnableCollisionDetection { get; set; } = false;
         public bool DebugEnvironment { get; set; } = false;
-        public bool TrayWhenMinimize { get; set; } = true;
-        public bool ShowSidebar { get; set; } = true;
-        public bool ShowPythonPlugins { get; set; } = true;
         public bool LoaderDebugMode { get; set; } = false;
         public string Pk2Key { get; set; } = "169841";
         public int DivisionIndex { get; set; } = 0;
         public int GatewayIndex { get; set; } = 0;
         public string SilkroadDirectory { get; set; } = string.Empty;
         public string SilkroadExecutable { get; set; } = string.Empty;
-        public int TranslationIndex { get; set; } = -1;
-        public int ThemeColor { get; set; } = 0;
-        public int[] CustomColors { get; set; } = [];
     }
 }

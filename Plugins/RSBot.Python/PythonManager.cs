@@ -27,16 +27,14 @@ namespace RSBot.Python
         public PythonManager()
         {
             Executor = new PythonExecutor();
-            GuiHost = new PythonGuiHost();
             Runtime = new PythonRuntimeManager(LogMessage);
             ModuleLoader = new ModuleLoader(LogMessage);
-            PluginManager = new PythonPluginManager(this, Executor, GuiHost, LogMessage);
+            PluginManager = new PythonPluginManager(this, Executor, LogMessage);
 
             _eventLoopTimer = new Timer(OnEventLoopTick, null, Timeout.Infinite, Timeout.Infinite);
         }
 
         public PythonExecutor Executor { get; }
-        public PythonGuiHost GuiHost { get; }
         public PythonRuntimeManager Runtime { get; }
         public ModuleLoader ModuleLoader { get; }
         public PythonPluginManager PluginManager { get; }
@@ -59,7 +57,7 @@ namespace RSBot.Python
                 Executor
                     .ExecuteAsync(() =>
                     {
-                        ModuleLoader.InitAll(new PythonContext(this, GuiHost, Executor, LogMessage));
+                        ModuleLoader.InitAll(new PythonContext(this, Executor, LogMessage));
                         PythonStubGenerator.Generate(ModuleLoader.Plugins, PythonPaths.StubPath);
                     })
                     .GetAwaiter()
@@ -202,8 +200,6 @@ namespace RSBot.Python
                     }
                 }
 
-                GuiHost.Clear();
-
                 FindPlugins();
 
                 await RestoreSavedPluginsAsync().ConfigureAwait(false);
@@ -308,13 +304,7 @@ namespace RSBot.Python
             }
         }
 
-        public string ResolvePluginIdForGui()
-        {
-            if (!string.IsNullOrWhiteSpace(CurrentLoadingPluginId))
-                return CurrentLoadingPluginId;
 
-            return "python_gui_" + Guid.NewGuid().ToString("N");
-        }
 
         private void LogMessage(string message)
         {

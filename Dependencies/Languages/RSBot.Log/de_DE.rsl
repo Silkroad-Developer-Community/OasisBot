@@ -1,7 +1,0 @@
-DisplayName="Log"
-RSBot.Log.Main.Panel.checkNormal="Normal"
-RSBot.Log.Main.Panel.checkError="Fehler"
-RSBot.Log.Main.Panel.checkWarning="Warnung"
-RSBot.Log.Main.Panel.checkDebug="Debuggen"
-RSBot.Log.Main.Panel.btnReset="Klar"
-RSBot.Log.Main.Panel.checkEnabled="Ermöglicht"

@@ -3,7 +3,7 @@
 namespace RSBot.Python.API
 {
     /// <summary>
-    /// Every API module (Core, Inventory, GUI, etc.) should implement this interface
+    /// Every API module should implement this interface.
     /// </summary>
     public interface IPythonPlugin
     {

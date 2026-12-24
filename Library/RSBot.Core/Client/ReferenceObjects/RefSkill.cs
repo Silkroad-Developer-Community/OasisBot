@@ -1,6 +1,4 @@
 ﻿using System.Collections.Generic;
-using System.Drawing;
-using RSBot.Core.Extensions;
 using RSBot.Core.Objects;
 
 namespace RSBot.Core.Client.ReferenceObjects;
@@ -19,32 +17,6 @@ public class RefSkill : IReference<uint>
     public string GetRealName()
     {
         return Game.ReferenceManager.GetTranslation(UI_SkillName);
-    }
-
-    /// <summary>
-    ///     Gets the icon.
-    /// </summary>
-    /// <returns></returns>
-    public Image GetIcon()
-    {
-        Image bitmap = null;
-
-        try
-        {
-            var path = $"icon\\{UI_IconFile}";
-            if (!Game.MediaPk2.TryGetFile(path, out var file))
-                bitmap = Game.MediaPk2.GetFile("icon\\icon_default.ddj").ToImage();
-
-            bitmap = file.ToImage();
-        }
-        catch { }
-        finally
-        {
-            if (bitmap == null)
-                bitmap = new Bitmap(24, 24);
-        }
-
-        return bitmap;
     }
 
     public override string ToString()

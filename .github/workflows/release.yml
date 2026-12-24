@@ -37,7 +37,7 @@ jobs:
           echo "latest_tag=$latest_tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
 
           # Only proceed if changes occurred in these core directories since the last tag
-          $relevantChanges = @(git log "$latestTagCommitSha..HEAD" --oneline -- Application Botbases Dependencies Library Plugins SDUI)
+          $relevantChanges = @(git log "$latestTagCommitSha..HEAD" --oneline -- Application Botbases Dependencies Library Plugins)
           if ($relevantChanges.Count -gt 0 -or "${{ github.event_name }}" -eq "workflow_dispatch") {
             echo "has_new_commits=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
             echo "latest_tag_sha=$latestTagCommitSha" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append

@@ -1,8 +1,6 @@
-﻿using System.Windows.Forms;
-using RSBot.Core;
+﻿using RSBot.Core;
 using RSBot.Core.Components;
 using RSBot.Core.Network;
-using View = RSBot.Chat.Views.View;
 
 namespace RSBot.Chat.Network;
 
@@ -44,7 +42,7 @@ internal class AgentNotifyResponse : IPacketHandler
 
                 string realName = obj.GetRealName();
 
-                View.Instance.UniqueText.Write(LanguageManager.GetLang("UniqueAppeared", realName));
+                Log.Notify(LanguageManager.GetLang("UniqueAppeared", realName));
 
                 // Play sound.
                 Game.Player.NotificationSounds.PlayUniqueAppeared(realName);
@@ -63,13 +61,11 @@ internal class AgentNotifyResponse : IPacketHandler
                 // If name equals "???" then "[%s] has disappeared." is displayed.
                 if (characterName == "???")
                 {
-                    View.Instance.UniqueText.Write($"{obj.GetRealName()} has disappeared.");
+                    Log.Notify($"{obj.GetRealName()} has disappeared.");
                     return;
                 }
 
-                View.Instance.UniqueText.Write(
-                    LanguageManager.GetLang("UniqueKilled", characterName, obj.GetRealName())
-                );
+                Log.Notify(LanguageManager.GetLang("UniqueKilled", characterName, obj.GetRealName()));
 
                 break;
         }

@@ -1,5 +1,4 @@
-﻿using System.Windows.Forms;
-using RSBot.Core.Objects;
+﻿using RSBot.Core.Objects;
 
 namespace RSBot.Core.Plugins;
 

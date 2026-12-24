@@ -1,5 +1,4 @@
-﻿using System.Windows.Forms;
-using RSBot.Alchemy.Bot;
+﻿using RSBot.Alchemy.Bot;
 using RSBot.Alchemy.Subscriber;
 using RSBot.Core;
 using RSBot.Core.Components;
@@ -40,7 +39,7 @@ public class AlchemyBase : IBotbase
 
     public void Tick()
     {
-        if (!Globals.View.IsRefreshing && !AlchemyManager.IsFusing)
+        if (!AlchemyManager.IsFusing)
             Globals.Botbase.Tick();
     }
 

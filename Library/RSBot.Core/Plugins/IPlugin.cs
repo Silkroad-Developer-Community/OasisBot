@@ -1,6 +1,4 @@
-﻿using System.Windows.Forms;
-
-namespace RSBot.Core.Plugins;
+﻿namespace RSBot.Core.Plugins;
 
 public interface IPlugin
 {
