@@ -2,6 +2,7 @@
 using System.Linq;
 using System.Threading;
 using RSBot.Core.Client.ReferenceObjects;
+using RSBot.Core.Components;
 using RSBot.Core.Network;
 using RSBot.Core.Objects.Inventory;
 using RSBot.Core.Objects.Item;
@@ -233,20 +234,23 @@ public class InventoryItem
     /// <param name="slot">The slot</param>
     public bool Equip(byte slot)
     {
-        var attempt = 0;
-        while (
-            !Game.Player.Inventory.MoveItem(Slot, slot)
-            && Kernel.Bot.Running
-            && Game.Player.State.ScrollState == ScrollState.Cancel
-        )
+        using (InventoryAutoSortGuard.Suppress())
         {
-            if (attempt++ > 5)
-                return false;
+            var attempt = 0;
+            while (
+                !Game.Player.Inventory.MoveItem(Slot, slot)
+                && Kernel.Bot.Running
+                && Game.Player.State.ScrollState == ScrollState.Cancel
+            )
+            {
+                if (attempt++ > 5)
+                    return false;
 
-            Thread.Sleep(250);
+                Thread.Sleep(250);
+            }
+
+            return true;
         }
-
-        return true;
     }
 
     /// <summary>

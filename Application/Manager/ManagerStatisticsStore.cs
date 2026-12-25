@@ -12,20 +12,8 @@ internal static partial class ManagerProfileStore
         var profile = ValidateProfileName(requestedProfile);
         lock (SyncRoot)
         {
-            var catalog = ReadCatalog();
-            var (client, existingProfile) = FindProfile(catalog, profile);
-            if (existingProfile == null)
-                throw new KeyNotFoundException($"Profile '{profile}' was not found.");
-
-            var profileDirectory = GetProfileDirectory(client, existingProfile);
-            var profilePath = Path.Combine(profileDirectory, "#profile.json");
-            var accounts = ReadAccounts(Path.Combine(profileDirectory, "#autologin.json"));
-            var character = ResolveSelectedCharacter(profilePath, accounts);
-            if (string.IsNullOrWhiteSpace(character))
-                return new StatisticsConfigResponse();
-
-            var configPath = Path.Combine(profileDirectory, $"{character}.json");
-            if (!File.Exists(configPath))
+            var (_, _, _, configPath) = ResolveProfileConfigPath(profile, false);
+            if (string.IsNullOrWhiteSpace(configPath) || !File.Exists(configPath))
                 return new StatisticsConfigResponse();
 
             var root = ReadProfileSettings(configPath);
@@ -48,19 +36,7 @@ internal static partial class ManagerProfileStore
         var profile = ValidateProfileName(requestedProfile);
         lock (SyncRoot)
         {
-            var catalog = ReadCatalog();
-            var (client, existingProfile) = FindProfile(catalog, profile);
-            if (existingProfile == null)
-                throw new KeyNotFoundException($"Profile '{profile}' was not found.");
-
-            var profileDirectory = GetProfileDirectory(client, existingProfile);
-            var profilePath = Path.Combine(profileDirectory, "#profile.json");
-            var accounts = ReadAccounts(Path.Combine(profileDirectory, "#autologin.json"));
-            var character = ResolveSelectedCharacter(profilePath, accounts);
-            if (string.IsNullOrWhiteSpace(character))
-                throw new System.ArgumentException("No character is selected for this profile.");
-
-            var configPath = Path.Combine(profileDirectory, $"{character}.json");
+            var (existingProfile, _, _, configPath) = ResolveProfileConfigPath(profile, true);
             var root = File.Exists(configPath) ? ReadProfileSettings(configPath) : new JsonObject();
             var statistics = GetOrCreateObject(root, "Statistics", configPath);
 

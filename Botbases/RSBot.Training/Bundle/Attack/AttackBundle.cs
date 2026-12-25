@@ -4,6 +4,8 @@ using RSBot.Core;
 using RSBot.Core.Components;
 using RSBot.Core.Event;
 using RSBot.Core.Objects;
+using RSBot.Core.Objects.Skill;
+using RSBot.Core.Objects.Spawn;
 
 namespace RSBot.Training.Bundle.Attack;
 
@@ -17,6 +19,19 @@ internal class AttackBundle : IBundle
     ///     The last tick count for checking func call
     /// </summary>
     private int _lastTick = Kernel.TickCount;
+
+    /// <summary>
+    ///     The unique identifier of the entity targeted by the current attack action.
+    /// </summary>
+    private uint _currentAttackTargetId;
+
+    private uint _pendingSkillTargetId;
+    private SkillInfo _pendingSkill;
+
+    /// <summary>
+    ///     Whether the server has confirmed that the current attack action is running.
+    /// </summary>
+    private bool _attackActionObserved;
 
     public AttackBundle()
     {
@@ -42,7 +57,36 @@ internal class AttackBundle : IBundle
     /// </summary>
     public void Invoke()
     {
+        if (_currentAttackTargetId != 0)
+        {
+            if (Game.Player.InAction)
+                _attackActionObserved = true;
+
+            var targetStillAlive =
+                SpawnManager.TryGetEntity<SpawnedBionic>(_currentAttackTargetId, out var actionTarget)
+                && actionTarget.State.LifeState != LifeState.Dead
+                && actionTarget.Health > 0;
+
+            if (!targetStillAlive)
+            {
+                if (Game.Player.InAction)
+                {
+                    _currentAttackTargetId = 0;
+                    _attackActionObserved = false;
+                    SkillManager.CancelAction(0);
+                }
+            }
+            else if (_attackActionObserved && !Game.Player.InAction)
+            {
+                _currentAttackTargetId = 0;
+                _attackActionObserved = false;
+            }
+        }
+
         if (Game.SelectedEntity == null || !Game.Player.CanAttack)
+            return;
+
+        if (Game.SelectedEntity.State.LifeState != LifeState.Alive)
             return;
 
         if (Game.SelectedEntity.IsBehindObstacle)
@@ -78,6 +122,9 @@ internal class AttackBundle : IBundle
             return;
         }
 
+        if (Game.Player.InAction && !SkillManager.IsLastCastedBasic)
+            return;
+
         var respectCooldowns = PlayerConfig.Profile.Training.RespectCooldowns;
         if (
             SkillManager.ImbueSkill != null
@@ -100,32 +147,85 @@ internal class AttackBundle : IBundle
 
         //var stopwatch = System.Diagnostics.Stopwatch.StartNew();
 
-        var skill = SkillManager.GetNextSkill();
+        var target = Game.SelectedEntity;
+        if (_pendingSkillTargetId != target.UniqueId)
+        {
+            _pendingSkillTargetId = target.UniqueId;
+            _pendingSkill = null;
+        }
+
+        var skill = _pendingSkill ?? SkillManager.GetNextSkill();
+        if (skill != null)
+            _pendingSkill = skill;
 
         //Log.Debug($"Getnextskill: {stopwatch.ElapsedMilliseconds} Action:{Game.Player.InAction} Entity:{Game.SelectedEntity != null} LA:{SkillManager.IsLastCastedBasic} Skill:{skill}");
-
-        if (!Game.Player.InAction)
-            Log.Status("Attacking");
 
         if (skill == null)
         {
             if (Game.Player.InAction)
                 return;
 
-            if (PlayerConfig.Profile.Skills.UseDefaultAttack)
-                SkillManager.CastAutoAttack();
+            if (!PlayerConfig.Profile.Skills.UseDefaultAttack)
+                return;
+
+            if (!TryMoveIntoRange(target, SkillManager.GetWeaponRange()))
+                return;
+
+            if (SkillManager.CastAutoAttack())
+            {
+                _currentAttackTargetId = target.UniqueId;
+                _attackActionObserved = false;
+                Log.Status("Attacking");
+            }
 
             return;
         }
 
+        // Prepare the required weapon before closing distance so equipment swaps do not happen in melee range.
+        if (!SkillManager.CheckSkillRequired(skill.Record))
+        {
+            _pendingSkill = null;
+            _pendingSkillTargetId = 0;
+            return;
+        }
+
+        var skillRange = SkillManager.GetSkillRange(skill);
+        if (!TryMoveIntoRange(target, skillRange))
+            return;
+
         if (Game.Player.InAction && SkillManager.IsLastCastedBasic)
             SkillManager.CancelAction();
 
-        var uniqueId = Game.SelectedEntity?.UniqueId;
-        if (uniqueId == null)
-            return;
+        var uniqueId = target.UniqueId;
+        if (SkillManager.CastSkill(skill, uniqueId))
+        {
+            _currentAttackTargetId = uniqueId;
+            _attackActionObserved = false;
+            _pendingSkill = null;
+            _pendingSkillTargetId = 0;
+            Log.Status("Attacking");
+        }
+    }
 
-        skill?.Cast(uniqueId.Value);
+    private const float AttackRangeTolerance = 0.75f;
+
+    /// <summary>
+    ///     Moves toward the target when it is outside the attack range.
+    /// </summary>
+    /// <returns><c>true</c> if the target is in range and attacking can continue.</returns>
+    private static bool TryMoveIntoRange(SpawnedBionic target, float range)
+    {
+        if (target == null)
+            return false;
+
+        var distance = target.DistanceToPlayer;
+        if (distance <= range + AttackRangeTolerance)
+            return true;
+
+        if (!Game.Player.InAction && !Game.Player.Movement.Moving)
+            Game.Player.MoveTo(target.Position, false);
+
+        return false;
     }
 
     /// <summary>
@@ -134,11 +234,19 @@ internal class AttackBundle : IBundle
     public void Refresh()
     {
         _lastHitTicks.Clear();
+        _currentAttackTargetId = 0;
+        _attackActionObserved = false;
+        _pendingSkill = null;
+        _pendingSkillTargetId = 0;
     }
 
     public void Stop()
     {
         _lastHitTicks.Clear();
+        _currentAttackTargetId = 0;
+        _attackActionObserved = false;
+        _pendingSkill = null;
+        _pendingSkillTargetId = 0;
     }
 
     /// <summary>

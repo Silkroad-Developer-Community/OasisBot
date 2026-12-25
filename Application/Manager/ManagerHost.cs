@@ -43,6 +43,7 @@ internal static class ManagerHost
         ProfileEndpoints.Map(router);
         TrainingEndpoints.Map(router);
         SkillsEndpoints.Map(router);
+        QualityOfLifeEndpoints.Map(router);
         LevelingEndpoints.Map(router);
         ProtectionEndpoints.Map(router);
         InventoryEndpoints.Map(router);

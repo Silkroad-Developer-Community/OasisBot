@@ -45,7 +45,8 @@ export function initNavigation({
   onPetsViewActivated,
   onItemsViewActivated,
   onQuestsViewActivated,
-  onPartyViewActivated
+  onPartyViewActivated,
+  onQualityOfLifeViewActivated
 }) {
   viewHandlers = {
     ...viewHandlers,
@@ -58,7 +59,8 @@ export function initNavigation({
     items: onItemsViewActivated,
     pets: onPetsViewActivated,
     quests: onQuestsViewActivated,
-    party: onPartyViewActivated
+    party: onPartyViewActivated,
+    'quality-of-life': onQualityOfLifeViewActivated
   };
   viewNav.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-view]');

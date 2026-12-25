@@ -1,4 +1,5 @@
 ﻿using RSBot.Core;
+using RSBot.Core.Components;
 using RSBot.Core.Event;
 
 namespace RSBot.Inventory.Subscriber;
@@ -18,6 +19,9 @@ internal static class InventoryUpdateSubscriber
 
     private static void OnInventoryUpdate()
     {
+        if (InventoryAutoSortGuard.IsSuppressed)
+            return;
+
         var autoSort = PlayerConfig.Profile.Inventory.AutoSort;
         if (!autoSort)
             return;

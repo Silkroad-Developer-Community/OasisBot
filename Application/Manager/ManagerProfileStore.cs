@@ -47,12 +47,8 @@ internal static partial class ManagerProfileStore
         var profile = ValidateProfileName(requestedProfile);
         lock (SyncRoot)
         {
-            var catalog = ReadCatalog();
-            var (client, existingProfile) = FindProfile(catalog, profile);
-            if (existingProfile == null)
-                throw new KeyNotFoundException($"Profile '{profile}' was not found.");
-
-            return GetProfileDirectory(client, existingProfile);
+            var (_, profileDirectory) = ResolveProfileDirectory(profile);
+            return profileDirectory;
         }
     }
 
@@ -61,15 +57,8 @@ internal static partial class ManagerProfileStore
         var profile = ValidateProfileName(requestedProfile);
         lock (SyncRoot)
         {
-            var catalog = ReadCatalog();
-            var (client, existingProfile) = FindProfile(catalog, profile);
-            if (existingProfile == null)
-                throw new KeyNotFoundException($"Profile '{profile}' was not found.");
-
-            var profileDirectory = GetProfileDirectory(client, existingProfile);
-            var profilePath = Path.Combine(profileDirectory, "#profile.json");
-            var accounts = ReadAccounts(Path.Combine(profileDirectory, "#autologin.json"));
-            return ResolveSelectedCharacter(profilePath, accounts) ?? string.Empty;
+            var (_, _, character, _) = ResolveProfileConfigPath(profile, false);
+            return character ?? string.Empty;
         }
     }
 
@@ -568,17 +557,8 @@ internal static partial class ManagerProfileStore
         var profile = ValidateProfileName(requestedProfile);
         lock (SyncRoot)
         {
-            var catalog = ReadCatalog();
-            var (client, existingProfile) = FindProfile(catalog, profile);
-            if (existingProfile == null)
-                throw new KeyNotFoundException($"Profile '{profile}' was not found.");
-
-            var profileDirectory = GetProfileDirectory(client, existingProfile);
-            var profilePath = Path.Combine(profileDirectory, "#profile.json");
-            var accounts = ReadAccounts(Path.Combine(profileDirectory, "#autologin.json"));
-            var character = ResolveSelectedCharacter(profilePath, accounts);
+            var (existingProfile, _, character, configPath) = ResolveProfileConfigPath(profile, false);
             var configFile = string.IsNullOrWhiteSpace(character) ? string.Empty : $"{character}.json";
-            var configPath = string.IsNullOrWhiteSpace(configFile) ? null : Path.Combine(profileDirectory, configFile);
             var hasConfig = configPath != null && File.Exists(configPath);
 
             var plan = new TrainingPlanResponse
@@ -730,20 +710,8 @@ internal static partial class ManagerProfileStore
         var profile = ValidateProfileName(requestedProfile);
         lock (SyncRoot)
         {
-            var catalog = ReadCatalog();
-            var (client, existingProfile) = FindProfile(catalog, profile);
-            if (existingProfile == null)
-                throw new KeyNotFoundException($"Profile '{profile}' was not found.");
-
-            var profileDirectory = GetProfileDirectory(client, existingProfile);
-            var profilePath = Path.Combine(profileDirectory, "#profile.json");
-            var accounts = ReadAccounts(Path.Combine(profileDirectory, "#autologin.json"));
-            var character = ResolveSelectedCharacter(profilePath, accounts);
-            if (string.IsNullOrWhiteSpace(character))
-                throw new ArgumentException("No character is selected for this profile.");
-
+            var (existingProfile, _, character, configPath) = ResolveProfileConfigPath(profile, true);
             var configFile = $"{character}.json";
-            var configPath = Path.Combine(profileDirectory, configFile);
             var root = File.Exists(configPath) ? ReadProfileSettings(configPath) : new JsonObject();
             var training = GetOrCreateObject(root, "Training", configPath);
             var options = request.Options ?? new TrainingOptionsResponse();
@@ -1266,6 +1234,40 @@ internal static partial class ManagerProfileStore
         SetProperty(bot, "CharacterAutoSelectFirst", JsonValue.Create(request.CharacterAutoSelectFirst));
         SetProperty(bot, "CharacterAutoSelectHigher", JsonValue.Create(request.CharacterAutoSelectHigher));
         return profile.ToJsonString(JsonOptions);
+    }
+
+    private static (string Profile, string ProfileDirectory) ResolveProfileDirectory(string profile)
+    {
+        var catalog = ReadCatalog();
+        var (client, existingProfile) = FindProfile(catalog, profile);
+        if (existingProfile == null)
+            throw new KeyNotFoundException($"Profile '{profile}' was not found.");
+
+        return (existingProfile, GetProfileDirectory(client, existingProfile));
+    }
+
+    private static (string Profile, string ProfileDirectory, string Character, string ConfigPath) ResolveProfileConfigPath(
+        string profile,
+        bool requireCharacter
+    )
+    {
+        var catalog = ReadCatalog();
+        var (client, existingProfile) = FindProfile(catalog, profile);
+        if (existingProfile == null)
+            throw new KeyNotFoundException($"Profile '{profile}' was not found.");
+
+        var profileDirectory = GetProfileDirectory(client, existingProfile);
+        var profilePath = Path.Combine(profileDirectory, "#profile.json");
+        var accounts = ReadAccounts(Path.Combine(profileDirectory, "#autologin.json"));
+        var character = ResolveSelectedCharacter(profilePath, accounts);
+        if (string.IsNullOrWhiteSpace(character))
+        {
+            if (requireCharacter)
+                throw new ArgumentException("No character is selected for this profile.");
+            return (existingProfile, profileDirectory, string.Empty, null);
+        }
+
+        return (existingProfile, profileDirectory, character, Path.Combine(profileDirectory, $"{character}.json"));
     }
 
     private static JsonObject ReadProfileSettings(string path)

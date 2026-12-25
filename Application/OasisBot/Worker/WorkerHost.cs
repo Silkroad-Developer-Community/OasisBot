@@ -721,6 +721,11 @@ internal static class WorkerHost
                 EventManager.FireEvent("OnSavePlayerConfig");
                 return Success(request);
 
+            case "reload-global-config":
+                GlobalConfig.Load();
+                EventManager.FireEvent("OnSaveGlobalConfig");
+                return Success(request);
+
             case "training-position":
                 if (!Game.Ready || Game.Player == null)
                     return Failure(request, "The session is not connected to a character.");

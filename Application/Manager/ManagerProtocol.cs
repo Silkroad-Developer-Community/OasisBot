@@ -178,6 +178,13 @@ internal sealed class CustomCssRequest
     public string Css { get; set; }
 }
 
+internal sealed class QualityOfLifeConfigResponse
+{
+    public bool WeaponSwitching { get; set; } = true;
+    public bool HideFrostSecurityUpdateWindow { get; set; } = true;
+    public bool IsRuSro { get; set; }
+}
+
 internal sealed class ClientLanguagesRequest
 {
     public string InstallPath { get; set; }

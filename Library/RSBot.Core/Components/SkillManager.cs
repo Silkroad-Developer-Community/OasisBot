@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -17,6 +18,8 @@ public static class SkillManager
     ///     Get the skill using index
     /// </summary>
     private static int _lastIndex;
+
+    private static readonly ConcurrentDictionary<int, InventoryItem> WeaponCache = new();
 
     /// <summary>
     ///     The last casted skill id
@@ -136,37 +139,40 @@ public static class SkillManager
         var rarity = MonsterRarity.General;
 
         if (entity is SpawnedMonster monster)
-            if (Skills[monster.Rarity].Count > 0)
+            if (Skills.TryGetValue(monster.Rarity, out var raritySkills) && raritySkills.Count > 0)
                 rarity = monster.Rarity;
+
+        if (!Skills.TryGetValue(rarity, out var availableSkills) || availableSkills.Count == 0)
+            return null;
 
         var distance = Game.Player.Movement.Source.DistanceTo(entity.Movement.Source);
 
-        var minDifference = int.MaxValue;
+        var minDifference = double.MaxValue;
         //var weaponRange = 0;
         var closestSkill = default(SkillInfo);
 
         if (entity.State.HitState == ActionHitStateFlag.KnockDown)
         {
             // try to get attack skill for only knockdown states
-            closestSkill = Skills[rarity].Find(p => p.Record.Params.Contains(25697));
+            closestSkill = availableSkills.Find(p => p.Record.Params.Contains(25697));
         }
         else if (UseSkillsInOrder || distance < 10)
         {
             var respectCooldowns = PlayerConfig.Profile?.Training?.RespectCooldowns == true;
             var counter = -1;
-            var skillCount = Skills[rarity].Count;
+            var skillCount = availableSkills.Count;
             while (skillCount > 0 && counter < skillCount)
             {
                 counter++;
                 _lastIndex++;
 
-                if (_lastIndex > Skills[rarity].Count - 1)
+                if (_lastIndex > availableSkills.Count - 1)
                     _lastIndex = 0;
 
-                if (!Skills.ContainsKey(rarity) || Skills[rarity].Count < _lastIndex)
+                if (!Skills.ContainsKey(rarity) || availableSkills.Count < _lastIndex)
                     continue;
 
-                var selectedSkill = Skills[rarity][_lastIndex];
+                var selectedSkill = availableSkills[_lastIndex];
                 if (!selectedSkill.CanBeCastedWithCooldownPolicy(respectCooldowns))
                     continue;
 
@@ -184,18 +190,20 @@ public static class SkillManager
             */
 
             var respectCooldowns = PlayerConfig.Profile?.Training?.RespectCooldowns == true;
-            for (var i = 0; i < Skills[rarity].Count; i++)
+            for (var i = 0; i < availableSkills.Count; i++)
             {
-                var s = Skills[rarity][i];
+                var s = availableSkills[i];
                 if (!s.CanBeCastedWithCooldownPolicy(respectCooldowns))
                     continue;
 
-                var difference = Math.Abs(
-                    s.Record.Action_Range / 10 - distance /* + weaponRange*/
-                );
+                var range = GetSkillRange(s);
+                var canReach = range >= distance - 0.5;
+                var difference = canReach
+                    ? Math.Max(0, range - distance)
+                    : 1000 + Math.Max(0, distance - range);
                 if (minDifference > difference)
                 {
-                    minDifference = (short)difference;
+                    minDifference = difference;
                     closestSkill = s;
                 }
             }
@@ -203,6 +211,151 @@ public static class SkillManager
         }
 
         return closestSkill;
+    }
+
+    /// <summary>
+    ///     Peeks the next attack skill that would be selected for the given rarity without
+    ///     advancing the skill rotation.
+    /// </summary>
+    public static SkillInfo PeekNextSkill(MonsterRarity rarity = MonsterRarity.General)
+    {
+        if (Skills == null || !Skills.TryGetValue(rarity, out var availableSkills) || availableSkills.Count == 0)
+            return null;
+
+        var respectCooldowns = PlayerConfig.Profile?.Training?.RespectCooldowns == true;
+        var index = _lastIndex;
+        for (var step = 0; step < availableSkills.Count; step++)
+        {
+            index++;
+            if (index > availableSkills.Count - 1)
+                index = 0;
+
+            var skill = availableSkills[index];
+            if (skill.CanBeCastedWithCooldownPolicy(respectCooldowns))
+                return skill;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Prepares the required weapon for the next attack skill before a target is selected.
+    /// </summary>
+    public static bool PrepareNextAttackWeapon(MonsterRarity rarity = MonsterRarity.General)
+    {
+        if (Game.Player == null || Game.Player.InAction || Game.Player.HasActiveVehicle || !Game.Ready)
+            return false;
+
+        var skill = PeekNextSkill(rarity);
+        return skill != null && CheckSkillRequired(skill.Record);
+    }
+
+    private static bool IsCachedWeaponValid(InventoryItem item)
+    {
+        return item != null && ReferenceEquals(Game.Player?.Inventory?.GetItemAt(item.Slot), item);
+    }
+
+    private static InventoryItem FindBestWeaponForSkill(RefSkill skill)
+    {
+        if (skill.ReqCast_Weapon1 == WeaponType.Any)
+            return null;
+
+        var key = (int)skill.ReqCast_Weapon1 | ((int)skill.ReqCast_Weapon2 << 8);
+        if (WeaponCache.TryGetValue(key, out var cached) && IsCachedWeaponValid(cached))
+            return cached;
+
+        var filter = new TypeIdFilter(p =>
+            p.TypeID2 == 1
+            && p.TypeID3 == 6
+            && (
+                p.TypeID4 == (byte)skill.ReqCast_Weapon1
+                || ((byte)skill.ReqCast_Weapon2 != 0xFF && p.TypeID4 == (byte)skill.ReqCast_Weapon2)
+            )
+        );
+
+        var weapon = Game.Player.Inventory.GetItemBest(filter);
+        if (weapon != null)
+            WeaponCache[key] = weapon;
+        else
+            WeaponCache.TryRemove(key, out _);
+
+        return weapon;
+    }
+
+    /// <summary>
+    ///     Gets the effective attack range of the currently equipped weapon.
+    /// </summary>
+    public static float GetWeaponRange(float fallback = 3f)
+    {
+        var weapon = Game.Player?.Inventory?.GetItemAt(6);
+        var range = weapon?.Record?.Range / 10f ?? 0f;
+        return range > 0 ? range : fallback;
+    }
+
+    /// <summary>
+    ///     Gets the effective attack range of a skill. Weapon-dependent skills with no explicit
+    ///     action range use the range of the weapon required by the skill.
+    /// </summary>
+    public static float GetSkillRange(SkillInfo skill, float fallback = 3f)
+    {
+        if (skill?.Record == null)
+            return fallback;
+
+        var actionRange = skill.Record.Action_Range / 10f;
+        if (actionRange > 0)
+            return actionRange;
+
+        var currentWeapon = Game.Player?.Inventory?.GetItemAt(6);
+        var weapon = skill.Record.ReqCast_Weapon1 == WeaponType.Any
+            ? currentWeapon
+            : FindBestWeaponForSkill(skill.Record) ?? currentWeapon;
+
+        var range = weapon?.Record?.Range / 10f ?? 0f;
+        return range > 0 ? range : fallback;
+    }
+
+    /// <summary>
+    ///     Checks whether the currently equipped weapon already satisfies the skill requirement
+    ///     without performing any equipment swap.
+    /// </summary>
+    public static bool IsSkillWeaponReady(RefSkill skill)
+    {
+        if (skill == null || skill.ReqCommon_Mastery1 == 1)
+            return true;
+
+        var currentWeapon = Game.Player?.Inventory?.GetItemAt(6);
+        if (currentWeapon == null)
+            return false;
+
+        if (skill.ReqCast_Weapon1 == WeaponType.Any)
+        {
+            var hasRequirement = false;
+            for (var i = 0; i < skill.Params.Count; i++)
+            {
+                if (skill.Params[i] != RefSkill.REQUIRED_ITEM)
+                    continue;
+
+                hasRequirement = true;
+                var typeId3 = (byte)skill.Params[++i];
+                var typeId4 = (byte)skill.Params[++i];
+                if (
+                    currentWeapon.Record.TypeID3 == typeId3
+                    && currentWeapon.Record.TypeID4 == typeId4
+                )
+                    return true;
+            }
+
+            return !hasRequirement;
+        }
+
+        if (currentWeapon.Record.TypeID2 != 1 || currentWeapon.Record.TypeID3 != 6)
+            return false;
+
+        return currentWeapon.Record.TypeID4 == (byte)skill.ReqCast_Weapon1
+            || (
+                (byte)skill.ReqCast_Weapon2 != 0xFF
+                && currentWeapon.Record.TypeID4 == (byte)skill.ReqCast_Weapon2
+            );
     }
 
     /// <summary>
@@ -225,7 +378,7 @@ public static class SkillManager
             for (var i = 0; i < skill.Params.Count; i++)
             {
                 var param = skill.Params[i];
-                if (param != 1919250793)
+                if (param != RefSkill.REQUIRED_ITEM)
                     continue;
 
                 var paramTypeId3 = (byte)skill.Params[++i];
@@ -246,17 +399,13 @@ public static class SkillManager
         }
         else
         {
-            filter = new TypeIdFilter(p =>
-                p.TypeID2 == 1
-                && p.TypeID3 == 6
-                && (
-                    p.TypeID4 == (byte)skill.ReqCast_Weapon1
-                    || ((byte)skill.ReqCast_Weapon2 != 0xFF && p.TypeID4 == (byte)skill.ReqCast_Weapon2)
-                )
-            );
+            requiredItem = FindBestWeaponForSkill(skill);
+            if (requiredItem == null)
+                return false;
         }
 
-        requiredItem = Game.Player.Inventory.GetItemBest(filter);
+        if (requiredItem == null)
+            requiredItem = Game.Player.Inventory.GetItemBest(filter);
         if (requiredItem == null)
             return false;
 

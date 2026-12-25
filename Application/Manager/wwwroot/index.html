@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="/assets/css/views/map.css" />
     <link rel="stylesheet" href="/assets/css/views/pets.css" />
     <link rel="stylesheet" href="/assets/css/views/quests.css" />
+    <link rel="stylesheet" href="/assets/css/views/quality-of-life.css" />
     <link rel="stylesheet" href="/assets/css/side-panel.css" />
   </head>
   <body>
@@ -77,6 +78,9 @@
         </button>
         <button type="button" data-view="chat" title="Chat" aria-label="Chat">
           <i data-lucide="message-square"></i>
+        </button>
+        <button type="button" data-view="quality-of-life" title="OasisBot.QualityOfLife" aria-label="OasisBot.QualityOfLife">
+          <i data-lucide="sparkles"></i>
         </button>
       </nav>
       <main>
@@ -205,7 +209,9 @@
                   <label class="check-row"><input type="checkbox" data-training-option="attackWeakerFirst" /> Attack weaker first</label>
                   <label class="check-row"><input type="checkbox" data-training-option="dontFollowMobs" /> Do not follow mobs</label>
                   <label class="check-row"><input type="checkbox" data-training-option="ignoreDimensionPillar" /> Ignore dimension pillar</label>
-                  <label class="check-row" title="When off, training tries castable skills even if a local/restored cooldown is shown and only waits after the server refuses the cast."><input type="checkbox" data-training-option="respectCooldowns" /> Respect cooldowns</label>
+                  <label class="check-row" title="When off, training tries castable skills even if a local/restored cooldown is shown and only waits after the server refuses the cast."
+                    ><input type="checkbox" data-training-option="respectCooldowns" /> Respect cooldowns</label
+                  >
                 </fieldset>
                 <fieldset class="training-section">
                   <legend>Avoidance</legend>
@@ -1104,6 +1110,21 @@
             </div>
           </section>
         </section>
+        <section id="view-quality-of-life" class="view" hidden>
+          <section id="quality-of-life-section">
+            <div class="section-heading">
+              <h3>Quality of Life</h3>
+            </div>
+            <label class="check-row quality-of-life-toggle">
+              <input id="quality-of-life-enabled" type="checkbox" />
+              <span>Weapon switching</span>
+            </label>
+            <label id="quality-of-life-frost-window-toggle" class="check-row quality-of-life-toggle" hidden>
+              <input id="quality-of-life-hide-frost-window" type="checkbox" />
+              <span>Hide FrostSecurity update window</span>
+            </label>
+          </section>
+        </section>
         <div id="actions" hidden>
           <div class="actions-header">
             <span class="actions-title">Actions</span>
@@ -1217,15 +1238,7 @@
           <form id="auth-prompt-form" class="setup-form" autocomplete="off">
             <p id="auth-prompt-message" class="muted"></p>
             <p id="auth-prompt-email" class="muted"></p>
-            <label
-              >Confirmation code<input
-                id="auth-prompt-code"
-                type="text"
-                inputmode="numeric"
-                maxlength="32"
-                autocomplete="one-time-code"
-                required
-            /></label>
+            <label>Confirmation code<input id="auth-prompt-code" type="text" inputmode="numeric" maxlength="32" autocomplete="one-time-code" required /></label>
             <div class="form-actions">
               <button type="submit"><i data-lucide="check"></i> Submit code</button>
               <button id="auth-prompt-resend" type="button"><i data-lucide="send"></i> Resend code</button>
@@ -1450,25 +1463,25 @@
         <div id="item-info-body" class="item-info-modal-body"></div>
       </div>
     </div>
-<div id="map-inspector-panel" class="modal-backdrop" hidden>
-  <div class="item-info-modal-card map-info-modal-card" role="dialog" aria-modal="true" aria-labelledby="map-inspector-title">
-    <div class="item-info-modal-header">
-      <div class="map-info-modal-heading">
-        <h3 id="map-inspector-title">Map info</h3>
-        <div id="map-inspector-subtitle" class="muted"></div>
-      </div>
-      <div class="map-inspector-header-actions">
-        <button type="button" id="map-inspector-copy" class="icon-button" title="Copy JSON" aria-label="Copy info JSON">
-          <i data-lucide="copy"></i>
-        </button>
-        <button type="button" id="map-inspector-close" class="icon-button" title="Close info" aria-label="Close info">
-          <i data-lucide="x"></i>
-        </button>
+    <div id="map-inspector-panel" class="modal-backdrop" hidden>
+      <div class="item-info-modal-card map-info-modal-card" role="dialog" aria-modal="true" aria-labelledby="map-inspector-title">
+        <div class="item-info-modal-header">
+          <div class="map-info-modal-heading">
+            <h3 id="map-inspector-title">Map info</h3>
+            <div id="map-inspector-subtitle" class="muted"></div>
+          </div>
+          <div class="map-inspector-header-actions">
+            <button type="button" id="map-inspector-copy" class="icon-button" title="Copy JSON" aria-label="Copy info JSON">
+              <i data-lucide="copy"></i>
+            </button>
+            <button type="button" id="map-inspector-close" class="icon-button" title="Close info" aria-label="Close info">
+              <i data-lucide="x"></i>
+            </button>
+          </div>
+        </div>
+        <div id="map-inspector-content" class="item-info-modal-body map-inspector-content"></div>
       </div>
     </div>
-    <div id="map-inspector-content" class="item-info-modal-body map-inspector-content"></div>
-  </div>
-</div>
     <script src="/assets/lucide.min.js"></script>
     <script type="module" src="/assets/js/main.js"></script>
   </body>

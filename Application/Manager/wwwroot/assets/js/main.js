@@ -20,6 +20,7 @@ import { initPets, refreshPets } from './views/pets.js';
 import { initItems, refreshItems } from './views/items.js';
 import { initQuests, refreshQuests } from './views/quests.js';
 import { initChat, refreshChat } from './views/chat.js';
+import { initQualityOfLife, refreshQualityOfLife } from './views/quality-of-life.js';
 import { initStatistics, refreshStatisticsConfig } from './views/statistics.js';
 import { initParty, refreshParty } from './views/party.js';
 import { initItemInfo } from './ui/item-info.js';
@@ -109,6 +110,7 @@ async function refresh() {
     if (state.activeView === 'quests') await refreshQuests();
     if (state.activeView === 'chat') void refreshChat();
     if (state.activeView === 'party') await refreshParty();
+    if (state.activeView === 'quality-of-life') refreshQualityOfLife();
     await refreshPluginView(state.activeView);
   } catch (error) {
     if (error.code === 'client_path_missing' && state.selectedProfile) {
@@ -153,6 +155,7 @@ async function initialize() {
   initQuests();
   initChat();
   initParty();
+  initQualityOfLife();
   initItemInfo();
   initSkillInfo();
   initAdvancedSettings();
@@ -165,6 +168,7 @@ async function initialize() {
   });
   await initManagerPlugins();
   initNavigation({
+    onQualityOfLifeViewActivated: refreshQualityOfLife,
     onMapViewActivated: refreshMap,
     onTrainingViewActivated: refreshTraining,
     onSkillsViewActivated: refreshSkills,
@@ -195,6 +199,7 @@ async function initialize() {
     if (state.activeView === 'quests') refreshQuests();
     if (state.activeView === 'chat') void refreshChat();
     if (state.activeView === 'party') void refreshParty();
+    if (state.activeView === 'quality-of-life') refreshQualityOfLife();
     void refreshPluginView(state.activeView);
   }, 3000);
 }

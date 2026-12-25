@@ -1,5 +1,5 @@
 ﻿const STORAGE_KEY = 'oasisbot.manager.ui';
-const supportedViews = ['overview', 'map', 'training', 'skills', 'leveling', 'protection', 'inventory', 'items', 'pets', 'quests', 'chat', 'party'];
+const supportedViews = ['overview', 'map', 'training', 'skills', 'leveling', 'protection', 'inventory', 'items', 'pets', 'quests', 'chat', 'party', 'quality-of-life'];
 
 function loadSavedUiState() {
   try {

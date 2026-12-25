@@ -30,6 +30,9 @@ public static class NativeExtensions
     [DllImport("user32.dll")]
     public static extern int ShowWindow(IntPtr hwnd, uint nCmdShow);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    public static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
+
     [DllImport("user32.dll")]
     public static extern bool PostMessage(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
 

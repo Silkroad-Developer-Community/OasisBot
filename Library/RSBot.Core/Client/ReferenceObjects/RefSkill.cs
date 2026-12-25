@@ -11,6 +11,12 @@ public class RefSkill : IReference<uint>
     private const int DURATION = 1685418593; //dura
 
     /// <summary>
+    ///     Param tag for required equipment entries: ASCII "reqi" (0x72657169).
+    ///     Each entry is followed by TypeID3, TypeID4.
+    /// </summary>
+    public const int REQUIRED_ITEM = 1919250793;
+
+    /// <summary>
     ///     Gets the ingame name of the spell
     /// </summary>
     /// <returns></returns>
@@ -225,28 +231,3 @@ public class RefSkill : IReference<uint>
     #endregion IReference
 }
 
-//Params:
-//6386804 = att
-//  Param1: Type
-//          Types:
-//             5 = Phy. atk. pwr.
-//             6 =
-//  Param2: Physical percentage
-//  Param3: Min
-//  Param4: Max
-//  Param5: Magical percentage?
-
-//1734702198 = getv -> "getVariable"
-//  Param1: Name
-
-//1936028790 = setv -> "setVariable"
-//  Param1: Name
-//  Param2: Value
-//  Param3: Value2
-
-//Variables:
-//1296122196 = MAAT -> ""
-//1160860481 = E1SA -> ""
-//1380992085 = RPDU -> "Rouge poison damage up"
-//1380996181 = RPTU -> "Rouge poison time up
-//to be continued...
