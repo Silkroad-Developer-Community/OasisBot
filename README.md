@@ -97,6 +97,8 @@ This branch introduces many breaking features, breaks the previous usage flow, p
 - GET /v1/profiles/{profile}/map/static-points
 - GET /v1/profiles/{profile}/map/sector/{x}/{y}
 - GET /v1/profiles/{profile}/map/npc-shop/{code}
+- GET /v1/profiles/{profile}/map/npc-supplies/{code}
+- POST /v1/profiles/{profile}/map/npc-supplies/claim
 - POST /v1/profiles/{profile}/map/npc-open
 - POST /v1/profiles/{profile}/map/npc-buy
 - POST /v1/profiles/{profile}/map/npc-storage
@@ -183,10 +185,12 @@ Handled by `Plugins/OasisBot.Python/MapWorkerPlugin`
 - map-npc-open ...
 - map-npc-buy ...
 - map-npc-storage ...
+- map-npc-supplies {code}
+- map-npc-supplies-claim {code} {rewardId}
 
 Other worker-side endpoints consumed by manager (not all Python-specific):
 
-- Inventory: inventory-use, inventory-use-item, inventory-drop, inventory-move, inventory-pet-deposit, inventory-pet-withdraw, inventory-sort, inventory-equip, inventory-unequip
+- Inventory: inventory-use, inventory-use-item, inventory-sell, inventory-drop, inventory-move, inventory-pet-deposit, inventory-pet-withdraw, inventory-sort, inventory-equip, inventory-unequip
 - Pets: pet-state, pet-action
 - Skills/leveling: learn-skill, raise-mastery, cast-skill
 - State/config: leveling-state, skills-state, training-position, training-report, reload-player-config, session-state

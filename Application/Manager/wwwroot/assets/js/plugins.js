@@ -4,8 +4,7 @@ import { createIcon, createTextElement, refreshIcons, setMessage } from './ui/do
 import { registerViewHandler } from './views/navigation.js';
 
 const viewNav = document.getElementById('view-nav');
-const main = document.querySelector('main');
-const actions = document.getElementById('actions');
+const viewPanes = document.getElementById('view-panes') || document.querySelector('main');
 const instances = new Map();
 
 function createContext(view, container) {
@@ -48,7 +47,7 @@ function createSection(view) {
   container.className = 'plugin-view';
   container.dataset.pluginView = view.id;
   section.append(container);
-  main.insertBefore(section, actions || null);
+  viewPanes.append(section);
   return { section, container };
 }
 

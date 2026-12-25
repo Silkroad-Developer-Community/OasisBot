@@ -21,6 +21,8 @@ export const state = {
   selectedProfile: typeof savedUi.selectedProfile === 'string' ? savedUi.selectedProfile : '',
   selectedProfiles: [],
   activeView: typeof savedUi.activeView === 'string' && savedUi.activeView ? savedUi.activeView : 'overview',
+  secondaryView: typeof savedUi.secondaryView === 'string' ? savedUi.secondaryView : '',
+  peekView: '',
   consoleOpen: Boolean(savedUi.consoleOpen),
   consoleTab: ['status', 'logs', 'report', 'python'].includes(savedUi.consoleTab) ? savedUi.consoleTab : 'status',
   partySubview: ['general', 'matching', 'buffing'].includes(savedUi.partySubview) ? savedUi.partySubview : 'general',
@@ -35,6 +37,7 @@ export function saveUiState() {
       JSON.stringify({
         selectedProfile: state.selectedProfile,
         activeView: state.activeView,
+        secondaryView: state.secondaryView,
         consoleOpen: state.consoleOpen,
         consoleTab: state.consoleTab,
         partySubview: state.partySubview,
@@ -44,6 +47,16 @@ export function saveUiState() {
   } catch {
     // Ignore storage errors (private mode, quota, etc.).
   }
+}
+
+export function isViewVisible(view) {
+  return state.activeView === view || state.secondaryView === view || state.peekView === view;
+}
+
+export function visibleViews() {
+  return [state.activeView, state.secondaryView, state.peekView].filter(
+    (view, index, views) => view && views.indexOf(view) === index
+  );
 }
 
 export function allProfiles() {

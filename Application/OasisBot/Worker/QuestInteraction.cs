@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using RSBot.Core;
+using RSBot.Core.Client.ReferenceObjects;
 using RSBot.Core.Components;
 using RSBot.Core.Event;
 using RSBot.Core.Network;
@@ -89,6 +90,159 @@ internal static class QuestInteraction
             return false;
         }
         return true;
+    }
+
+    public static bool TryGetSupplyRewards(string npcCode, out object result, out string error)
+    {
+        result = null;
+        error = null;
+        if (!TryTalk(npcCode, out var talkResult, out error))
+            return false;
+
+        var dialog = (talkResult as QuestInteractionResult)?.Dialog;
+        if (dialog?.Options == null || dialog.Options.Length == 0)
+        {
+            SendDeselect();
+            error = "This NPC has no supply dialog options.";
+            return false;
+        }
+
+        if (!TrySelectOption(FindSupplyOptionIndex(dialog), out var selectResult, out error))
+        {
+            SendDeselect();
+            return false;
+        }
+
+        var rewardTalk = (selectResult as QuestInteractionResult)?.RewardTalk;
+        if (rewardTalk == null || rewardTalk.QuestId == 0)
+        {
+            SendDeselect();
+            error = "This NPC did not return a supply reward id.";
+            return false;
+        }
+
+        var rewards = BuildSupplyRewards(rewardTalk.QuestId);
+        SendDeselect();
+        if (rewards.Length == 0)
+        {
+            error = "No supply rewards are available for this character level.";
+            return false;
+        }
+
+        result = new
+        {
+            NpcCode = npcCode,
+            QuestId = rewardTalk.QuestId,
+            Level = Game.Player?.Level ?? 0,
+            Rewards = rewards,
+        };
+        return true;
+    }
+
+    public static bool TryClaimSupplyReward(string npcCode, uint rewardId, out object result, out string error)
+    {
+        result = null;
+        error = null;
+        if (rewardId == 0)
+        {
+            error = "A valid reward item ID is required.";
+            return false;
+        }
+        if (!TryTalk(npcCode, out var talkResult, out error))
+            return false;
+
+        var dialog = (talkResult as QuestInteractionResult)?.Dialog;
+        if (dialog?.Options == null || dialog.Options.Length == 0)
+        {
+            SendDeselect();
+            error = "This NPC has no supply dialog options.";
+            return false;
+        }
+
+        if (!TrySelectOption(FindSupplyOptionIndex(dialog), out var selectResult, out error))
+        {
+            SendDeselect();
+            return false;
+        }
+
+        var rewardTalk = (selectResult as QuestInteractionResult)?.RewardTalk;
+        if (rewardTalk == null || rewardTalk.QuestId == 0)
+        {
+            SendDeselect();
+            error = "This NPC did not return a supply reward id.";
+            return false;
+        }
+
+        var reward = FindSupplyReward(rewardTalk.QuestId, rewardId);
+        if (reward == null)
+        {
+            SendDeselect();
+            error = "The selected reward is not available from this supplier at your level.";
+            return false;
+        }
+
+        if (!TrySelectReward(rewardTalk.QuestId, rewardId, out _, out error))
+            return false;
+
+        result = new
+        {
+            NpcCode = npcCode,
+            QuestId = rewardTalk.QuestId,
+            RewardId = rewardId,
+            CodeName = reward.ItemCodeName ?? string.Empty,
+            Name = reward.Item?.GetRealName() ?? reward.ItemCodeName ?? string.Empty,
+            Amount = (int)reward.ItemAmount,
+            Accepted = true,
+        };
+        return true;
+    }
+
+    private static int FindSupplyOptionIndex(QuestDialogSnapshot dialog)
+    {
+        if (dialog?.Options == null || dialog.Options.Length == 0)
+            return -1;
+        for (var index = 0; index < dialog.Options.Length; index++)
+        {
+            var key = (dialog.Options[index]?.Key ?? string.Empty).ToUpperInvariant();
+            if (key.Contains("QEV") || key.Contains("SUPPLIES") || key.Contains("EVENT"))
+                return index;
+        }
+        return 0;
+    }
+
+    private static SupplyRewardSnapshot[] BuildSupplyRewards(uint eventId)
+    {
+        if (Game.ReferenceManager == null || Game.Player == null)
+            return Array.Empty<SupplyRewardSnapshot>();
+        var level = Game.Player.Level;
+        return Game
+            .ReferenceManager.GetEventRewardItems(eventId)
+            .Where(item => item?.Item != null && level >= item.MinRequiredLevel && level <= item.MaxRequiredLevel)
+            .Select(item => new SupplyRewardSnapshot
+            {
+                RewardId = item.Item.ID,
+                CodeName = item.ItemCodeName ?? string.Empty,
+                Name = item.Item.GetRealName() ?? item.ItemCodeName ?? string.Empty,
+                Amount = item.ItemAmount,
+                MinLevel = item.MinRequiredLevel,
+                MaxLevel = item.MaxRequiredLevel,
+            })
+            .ToArray();
+    }
+
+    private static RefEventRewardItems FindSupplyReward(uint eventId, uint rewardId)
+    {
+        if (Game.ReferenceManager == null || Game.Player == null)
+            return null;
+        var level = Game.Player.Level;
+        return Game
+            .ReferenceManager.GetEventRewardItems(eventId)
+            .FirstOrDefault(item =>
+                item?.Item != null
+                && item.Item.ID == rewardId
+                && level >= item.MinRequiredLevel
+                && level <= item.MaxRequiredLevel
+            );
     }
 
     public static bool TryAcceptAll(string npcCode, out object result, out string error)
@@ -1260,5 +1414,15 @@ internal static class QuestInteraction
         public bool RewardAccepted { get; set; }
         public string Error { get; set; }
         public string EndText { get; set; }
+    }
+
+    public sealed class SupplyRewardSnapshot
+    {
+        public uint RewardId { get; set; }
+        public string CodeName { get; set; }
+        public string Name { get; set; }
+        public ushort Amount { get; set; }
+        public ushort MinLevel { get; set; }
+        public ushort MaxLevel { get; set; }
     }
 }

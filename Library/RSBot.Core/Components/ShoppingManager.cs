@@ -226,6 +226,92 @@ public static class ShoppingManager
         Running = false;
     }
 
+    public static SpawnedNpcNpc GetOpenShopNpc()
+    {
+        var npc = SelectedEntity as SpawnedNpcNpc;
+        if (npc?.Record == null || Game.ReferenceManager == null)
+            return null;
+        return Game.ReferenceManager.GetRefShopGroup(npc.Record.CodeName) != null ? npc : null;
+    }
+
+    public static bool TrySellItem(int slot, int amount, out string error)
+    {
+        error = null;
+        if (!Game.Ready || Game.Player?.Inventory == null)
+        {
+            error = "The session is not connected to a character.";
+            return false;
+        }
+        if (slot < CharacterInventory.NORMAL_PART_MIN_SLOT || slot > byte.MaxValue)
+        {
+            error = "A valid player inventory slot is required.";
+            return false;
+        }
+        if (amount <= 0 || amount > ushort.MaxValue)
+        {
+            error = "A valid sale amount is required.";
+            return false;
+        }
+
+        var shopNpc = GetOpenShopNpc();
+        if (shopNpc == null)
+        {
+            error = "Open a shop before selling items.";
+            return false;
+        }
+
+        var item = Game.Player.Inventory.GetItemAt((byte)slot);
+        if (item == null)
+        {
+            error = $"No item was found in slot {slot}.";
+            return false;
+        }
+        if (item.Record?.IsGold == true)
+        {
+            error = "Gold cannot be sold.";
+            return false;
+        }
+        if (amount > item.Amount)
+        {
+            error = "The sale amount is larger than the stack amount.";
+            return false;
+        }
+
+        var packet = new Packet(0x7034);
+        packet.WriteByte(InventoryOperation.SP_SELL_ITEM);
+        packet.WriteByte(item.Slot);
+        packet.WriteUShort((ushort)amount);
+        packet.WriteUInt(shopNpc.UniqueId);
+
+        var awaitResult = new AwaitCallback(
+            response =>
+            {
+                var result = response.ReadByte();
+                if (result != 0x01)
+                    return AwaitCallbackResult.Fail;
+
+                var operation = (InventoryOperation)response.ReadByte();
+                if (operation != InventoryOperation.SP_SELL_ITEM)
+                    return AwaitCallbackResult.ConditionFailed;
+
+                var responseSlot = response.ReadByte();
+                var responseAmount = response.ReadUShort();
+                return responseSlot == item.Slot && responseAmount == (ushort)amount
+                    ? AwaitCallbackResult.Success
+                    : AwaitCallbackResult.ConditionFailed;
+            },
+            0xB034
+        );
+        PacketManager.SendPacket(packet, PacketDestination.Server, awaitResult);
+        awaitResult.AwaitResponse(1500);
+
+        if (awaitResult.IsCompleted)
+            return true;
+
+        error = "The server did not accept the sale.";
+        return false;
+    }
+
     /// <summary>
     ///     Sells the item.
     /// </summary>
@@ -838,6 +924,14 @@ public static class ShoppingManager
                 if (Game.Player.GuildStorage == null)
                 {
                     error = "The guild storage could not be opened.";
+                    return false;
+                }
+                return true;
+
+            case "supplies":
+                if (npc.Record.CodeName.IndexOf("LEVEL_SUPPLIES", StringComparison.OrdinalIgnoreCase) < 0)
+                {
+                    error = $"NPC '{npc.Record.CodeName}' does not offer supplies.";
                     return false;
                 }
                 return true;

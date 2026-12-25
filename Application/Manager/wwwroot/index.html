@@ -79,7 +79,7 @@
         <button type="button" data-view="chat" title="Chat" aria-label="Chat">
           <i data-lucide="message-square"></i>
         </button>
-        <button type="button" data-view="quality-of-life" title="OasisBot.QualityOfLife" aria-label="OasisBot.QualityOfLife">
+        <button type="button" data-view="quality-of-life" title="Quality of Life" aria-label="Quality of Life">
           <i data-lucide="sparkles"></i>
         </button>
       </nav>
@@ -88,6 +88,7 @@
           <span class="view-loading-spinner" aria-hidden="true"></span>
           <span id="view-loading-text">Loading...</span>
         </div>
+        <div id="view-panes">
         <section id="view-overview" class="view">
           <h1 id="title">Loading clients...</h1>
           <p id="status"></p>
@@ -502,10 +503,11 @@
               <article class="inventory-card inventory-list-card">
                 <div class="inventory-toolbar">
                   <label class="inventory-search">Search<input id="inventory-search" maxlength="128" autocomplete="off" /></label>
+                  <span id="inventory-shop-state" class="inventory-shop-state" hidden></span>
                   <span id="inventory-capacity" class="muted"></span>
                   <button id="inventory-sort" type="button"><i data-lucide="arrow-down-wide-narrow"></i> Sort</button>
                 </div>
-                <p class="inventory-hint muted">Drag items between slots or right-click for actions. Only the player inventory supports live actions here.</p>
+                <p class="inventory-hint muted">Drag items between slots or right-click for actions. Sell actions appear in the item menu while a shop is open; only the player inventory supports live actions here.</p>
                 <div id="inventory-items" class="inventory-items"></div>
               </article>
             </div>
@@ -1045,6 +1047,7 @@
             </label>
           </section>
         </section>
+        </div>
         <div id="actions" hidden>
           <div id="console-panel" class="console-panel" hidden>
             <div class="console-header" role="button" tabindex="0" aria-label="Collapse console">
@@ -1062,86 +1065,84 @@
                 </div>
               </section>
               <section id="console-logs" class="console-pane" role="tabpanel" hidden>
-
-          <div class="side-pane-head">
-            <div class="side-pane-title">
-              <span class="side-pane-icon"><i data-lucide="terminal"></i></span>
-              <div>
-                <h4>Worker logs</h4>
-                <p id="worker-log-status" class="side-pane-status">Select a profile to view its latest worker log.</p>
-              </div>
-            </div>
-            <div class="side-pane-actions">
-              <button id="worker-log-refresh" type="button" class="icon-button" title="Refresh logs" aria-label="Refresh logs"><i data-lucide="refresh-cw"></i></button>
-              <button id="worker-log-copy" type="button" class="icon-button" title="Copy all logs" aria-label="Copy all logs"><i data-lucide="copy"></i></button>
-            </div>
-          </div>
-          <div class="worker-log-toolbar">
-            <span id="worker-log-badge" class="worker-log-badge">No worker</span>
-            <span id="worker-log-meta">0 lines</span>
-            <label class="check-row worker-log-follow"><input id="worker-log-follow" type="checkbox" /> Always scroll down</label>
-          </div>
-          <pre id="worker-log-output">No worker log loaded.</pre>
-                      </section>
+                <div class="side-pane-head">
+                  <div class="side-pane-title">
+                    <span class="side-pane-icon"><i data-lucide="terminal"></i></span>
+                    <div>
+                      <h4>Worker logs</h4>
+                      <p id="worker-log-status" class="side-pane-status">Select a profile to view its latest worker log.</p>
+                    </div>
+                  </div>
+                  <div class="side-pane-actions">
+                    <button id="worker-log-refresh" type="button" class="icon-button" title="Refresh logs" aria-label="Refresh logs"><i data-lucide="refresh-cw"></i></button>
+                    <button id="worker-log-copy" type="button" class="icon-button" title="Copy all logs" aria-label="Copy all logs"><i data-lucide="copy"></i></button>
+                  </div>
+                </div>
+                <div class="worker-log-toolbar">
+                  <span id="worker-log-badge" class="worker-log-badge">No worker</span>
+                  <span id="worker-log-meta">0 lines</span>
+                  <label class="check-row worker-log-follow"><input id="worker-log-follow" type="checkbox" /> Always scroll down</label>
+                </div>
+                <pre id="worker-log-output">No worker log loaded.</pre>
+              </section>
               <section id="console-statistics" class="console-pane" role="tabpanel" hidden>
-
-          <div class="side-pane-head">
-            <div class="side-pane-title">
-              <span class="side-pane-icon"><i data-lucide="activity"></i></span>
-              <div>
-                <h4>Statistics</h4>
-                <p id="training-report-status" class="side-pane-status"></p>
-              </div>
-            </div>
-            <div class="side-pane-actions">
-              <button id="statistics-refresh" type="button" class="icon-button" title="Refresh statistics" aria-label="Refresh statistics"><i data-lucide="refresh-cw"></i></button>
-            </div>
-          </div>
-          <div class="side-pane-scroll">
-            <div id="training-stats" class="training-stats"></div>
-            <details class="statistics-settings" open>
-              <summary>
-                <span><i data-lucide="sliders-horizontal"></i> Displayed statistics</span>
-                <span id="statistics-enabled-count" class="statistics-count">0 / 13</span>
-              </summary>
-              <div class="statistics-toggle-list">
-                <div class="statistics-toggle-group">
-                  <h5>Player</h5>
-                  <div class="statistics-toggle-grid">
-                    <label class="check-row"><input type="checkbox" data-statistics-option="expPerHour" /> EXP / hour</label>
-                    <label class="check-row"><input type="checkbox" data-statistics-option="spPerHour" /> SP / hour</label>
-                    <label class="check-row"><input type="checkbox" data-statistics-option="expGained" /> EXP gained</label>
-                    <label class="check-row"><input type="checkbox" data-statistics-option="spGained" /> SP gained</label>
-                    <label class="check-row"><input type="checkbox" data-statistics-option="levelUps" /> Level ups</label>
-                    <label class="check-row"><input type="checkbox" data-statistics-option="deaths" /> Deaths</label>
+                <div class="side-pane-head">
+                  <div class="side-pane-title">
+                    <span class="side-pane-icon"><i data-lucide="activity"></i></span>
+                    <div>
+                      <h4>Statistics</h4>
+                      <p id="training-report-status" class="side-pane-status"></p>
+                    </div>
+                  </div>
+                  <div class="side-pane-actions">
+                    <button id="statistics-refresh" type="button" class="icon-button" title="Refresh statistics" aria-label="Refresh statistics"><i data-lucide="refresh-cw"></i></button>
                   </div>
                 </div>
-                <div class="statistics-toggle-group">
-                  <h5>Loot</h5>
-                  <div class="statistics-toggle-grid">
-                    <label class="check-row"><input type="checkbox" data-statistics-option="itemsPerHour" /> Items / hour</label>
-                    <label class="check-row"><input type="checkbox" data-statistics-option="goldPerHour" /> Gold / hour</label>
-                    <label class="check-row"><input type="checkbox" data-statistics-option="itemsPicked" /> Items looted</label>
-                    <label class="check-row"><input type="checkbox" data-statistics-option="goldGained" /> Gold gained</label>
-                  </div>
+                <div class="side-pane-scroll">
+                  <div id="training-stats" class="training-stats"></div>
+                  <details class="statistics-settings" open>
+                    <summary>
+                      <span><i data-lucide="sliders-horizontal"></i> Displayed statistics</span>
+                      <span id="statistics-enabled-count" class="statistics-count">0 / 13</span>
+                    </summary>
+                    <div class="statistics-toggle-list">
+                      <div class="statistics-toggle-group">
+                        <h5>Player</h5>
+                        <div class="statistics-toggle-grid">
+                          <label class="check-row"><input type="checkbox" data-statistics-option="expPerHour" /> EXP / hour</label>
+                          <label class="check-row"><input type="checkbox" data-statistics-option="spPerHour" /> SP / hour</label>
+                          <label class="check-row"><input type="checkbox" data-statistics-option="expGained" /> EXP gained</label>
+                          <label class="check-row"><input type="checkbox" data-statistics-option="spGained" /> SP gained</label>
+                          <label class="check-row"><input type="checkbox" data-statistics-option="levelUps" /> Level ups</label>
+                          <label class="check-row"><input type="checkbox" data-statistics-option="deaths" /> Deaths</label>
+                        </div>
+                      </div>
+                      <div class="statistics-toggle-group">
+                        <h5>Loot</h5>
+                        <div class="statistics-toggle-grid">
+                          <label class="check-row"><input type="checkbox" data-statistics-option="itemsPerHour" /> Items / hour</label>
+                          <label class="check-row"><input type="checkbox" data-statistics-option="goldPerHour" /> Gold / hour</label>
+                          <label class="check-row"><input type="checkbox" data-statistics-option="itemsPicked" /> Items looted</label>
+                          <label class="check-row"><input type="checkbox" data-statistics-option="goldGained" /> Gold gained</label>
+                        </div>
+                      </div>
+                      <div class="statistics-toggle-group">
+                        <h5>Enemy</h5>
+                        <div class="statistics-toggle-grid">
+                          <label class="check-row"><input type="checkbox" data-statistics-option="killsPerHour" /> Kills / hour</label>
+                          <label class="check-row"><input type="checkbox" data-statistics-option="kills" /> Kills</label>
+                        </div>
+                      </div>
+                      <div class="statistics-toggle-group">
+                        <h5>Bot</h5>
+                        <div class="statistics-toggle-grid">
+                          <label class="check-row"><input type="checkbox" data-statistics-option="bottingTime" /> Botting time</label>
+                        </div>
+                      </div>
+                    </div>
+                  </details>
                 </div>
-                <div class="statistics-toggle-group">
-                  <h5>Enemy</h5>
-                  <div class="statistics-toggle-grid">
-                    <label class="check-row"><input type="checkbox" data-statistics-option="killsPerHour" /> Kills / hour</label>
-                    <label class="check-row"><input type="checkbox" data-statistics-option="kills" /> Kills</label>
-                  </div>
-                </div>
-                <div class="statistics-toggle-group">
-                  <h5>Bot</h5>
-                  <div class="statistics-toggle-grid">
-                    <label class="check-row"><input type="checkbox" data-statistics-option="bottingTime" /> Botting time</label>
-                  </div>
-                </div>
-              </div>
-            </details>
-          </div>
-                      </section>
+              </section>
               <section id="console-python" class="console-pane" role="tabpanel" hidden>
                 <div class="python-console">
                   <div class="python-console-toolbar">
@@ -1179,8 +1180,16 @@
           <p id="actions-message" class="actions-message" role="status" hidden></p>
         </div>
       </main>
-
     </div>
+<div id="view-peek-backdrop" class="view-peek-backdrop" hidden>
+  <section class="view-peek" role="dialog" aria-label="View peek">
+    <header class="view-peek-header">
+      <span id="view-peek-title" class="view-peek-title"></span>
+      <button id="view-peek-close" type="button" class="icon-button view-peek-close" title="Close peek" aria-label="Close peek"><i data-lucide="x"></i></button>
+    </header>
+    <div id="view-peek-body" class="view-peek-body"></div>
+  </section>
+</div>
     <div id="profile-hotkey-hint" class="profile-hotkey-hint" role="status" aria-live="polite" hidden></div>
     <div id="auth-prompt-modal" class="modal-backdrop" hidden>
       <div class="item-info-modal-card client-modal-card" role="dialog" aria-modal="true" aria-labelledby="auth-prompt-title">

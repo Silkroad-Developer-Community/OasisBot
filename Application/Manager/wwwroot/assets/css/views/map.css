@@ -1,6 +1,11 @@
 #view-map { max-width: none; }
 #view-map:not([hidden]) { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; width: 100%; }
 body.map-view-active { overflow: hidden; }
+body.map-view-active #view-panes { min-height: 0; }
+body.split-view-active #view-panes { padding: 16px; }
+body.map-view-active.split-view-active #view-panes { grid-template-rows: minmax(0, 1fr); }
+body.split-view-active #view-map:not([hidden]) { overflow: hidden; }
+body.split-view-active #view-panes > #view-map:not([hidden]) { overflow: hidden; }
 body.map-view-active .layout { height: 100vh; min-height: 0; overflow: hidden; }
 body.map-view-active main { height: 100vh; min-height: 0; padding: 0; gap: 0; overflow: hidden; }
 body.map-view-active #view-map,

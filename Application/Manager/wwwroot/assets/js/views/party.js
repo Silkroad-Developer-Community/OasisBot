@@ -1,5 +1,5 @@
 import { api, saveProfileConfig } from '../api.js';
-import { state, saveUiState } from '../state.js';
+import { state, saveUiState, isViewVisible } from '../state.js';
 import { createTextElement, refreshIcons, setViewStatus, showViewLoading, hideViewLoading } from '../ui/dom.js';
 import { createContextMenu } from '../ui/context-menu.js';
 import { createInitials } from '../ui/format.js';
@@ -98,7 +98,7 @@ function switchPartySubview(subview, { persist = true, refresh = true } = {}) {
   for (const [key, element] of Object.entries(partySubviewElements)) {
     if (element) element.hidden = key !== name;
   }
-  if (refresh && state.activeView === 'party' && state.selectedProfile) void refreshParty();
+  if (refresh && isViewVisible('party') && state.selectedProfile) void refreshParty();
 }
 
 function normalizeNameList(values) {

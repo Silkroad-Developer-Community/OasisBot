@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using RSBot.Core;
 using RSBot.Core.Client.ReferenceObjects;
+using RSBot.Core.Components;
 using RSBot.Core.Objects;
 using RSBot.Core.Objects.Item;
 
@@ -52,11 +53,18 @@ internal static class WorkerInventory
         AddContainer(containers, "job2", "Job 2", player.Job2);
         AddContainer(containers, "fellow", "Fellow pet", player.Fellow?.Inventory);
 
+        var shopNpc = ShoppingManager.GetOpenShopNpc();
         return new
         {
             Character = player.Name ?? string.Empty,
             Level = player.Level,
             Containers = containers,
+            Shop = new
+            {
+                Open = shopNpc != null,
+                Code = shopNpc?.Record?.CodeName ?? string.Empty,
+                Name = shopNpc?.Record?.GetRealName() ?? string.Empty,
+            },
         };
     }
 
@@ -244,6 +252,31 @@ internal static class WorkerInventory
             return false;
         }
         return true;
+    }
+
+    public static bool TrySell(int slot, int amount, out string error)
+    {
+        error = null;
+        if (!ValidatePlayer(out error))
+            return false;
+        if (amount <= 0 || amount > ushort.MaxValue)
+        {
+            error = "A valid sale amount is required.";
+            return false;
+        }
+        if (!TryGetItem(slot, out var item, out error))
+            return false;
+        if (item.Record?.IsGold == true)
+        {
+            error = "Gold cannot be sold.";
+            return false;
+        }
+        if (amount > item.Amount)
+        {
+            error = "The sale amount is larger than the stack amount.";
+            return false;
+        }
+        return ShoppingManager.TrySellItem(slot, amount, out error);
     }
 
     public static bool TryDrop(int slot, out string error)
@@ -510,6 +543,7 @@ internal static class WorkerInventory
             MaxStack = record?.MaxStack ?? 1,
             CanUse = record != null && record.CanUse != ObjectUseType.No,
             CanDrop = record != null && record.CanDrop != ObjectDropType.No,
+            CanSell = record != null && !record.IsGold,
             IsReverseScroll = record != null
                 && record.TypeID1 == 3
                 && record.TypeID2 == 3

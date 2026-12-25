@@ -490,9 +490,9 @@ public class SkillInfo
     ///     Casts the skill at the target position.
     /// </summary>
     /// <param name="target"></param>
-    public void CastAt(Position target)
+    public bool CastAt(Position target)
     {
-        SkillManager.CastSkillAt(this, target);
+        return SkillManager.CastSkillAt(this, target);
     }
 
     /// <summary>

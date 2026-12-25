@@ -18,7 +18,7 @@ namespace RSBot.Manager;
 internal static class ManagerReferenceService
 {
     private const string ServerDep = "server_dep\\silkroad\\textdata";
-    private const int ManagerSchemaVersion = 2;
+    private const int ManagerSchemaVersion = 3;
     private const int BusyTimeoutSeconds = 30;
     private static readonly object SyncRoot = new();
     private static readonly ConcurrentDictionary<string, byte> VerifiedDatabases = new(StringComparer.OrdinalIgnoreCase);
@@ -900,6 +900,8 @@ internal static class ManagerReferenceService
                 services.Add("repair");
             if (character.CodeName.IndexOf("HORSE", StringComparison.OrdinalIgnoreCase) >= 0)
                 services.Add("stable");
+            if (character.CodeName.IndexOf("LEVEL_SUPPLIES", StringComparison.OrdinalIgnoreCase) >= 0)
+                services.Add("supplies");
 
             AddPoint(
                 "npc",

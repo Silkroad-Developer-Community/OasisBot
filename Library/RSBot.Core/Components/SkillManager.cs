@@ -663,16 +663,19 @@ public static class SkillManager
     /// </summary>
     /// <param name="skill"></param>
     /// <param name="target"></param>
-    public static void CastSkillAt(SkillInfo skill, Position target)
+    public static bool CastSkillAt(SkillInfo skill, Position target)
     {
+        if (skill?.Record == null)
+            return false;
+
         if (target.Region == 0 || target.DistanceToPlayer() > 100)
-            return;
+            return false;
 
         if (skill.Id == 0)
-            return;
+            return false;
 
         if (!CheckSkillRequired(skill.Record))
-            return;
+            return false;
 
         var packet = new Packet(0x7074);
         packet.WriteByte(ActionCommandType.Execute); //Execute
@@ -708,7 +711,13 @@ public static class SkillManager
         PacketManager.SendPacket(packet, PacketDestination.Server, callback);
 
         if (skill.Record.Basic_Activity != 1)
-            callback.AwaitResponse(1000);
+        {
+            var timeout = skill.Record.Action_CastingTime + skill.Record.Action_ActionDuration + 500;
+            callback.AwaitResponse(Math.Clamp(timeout, 250, 1000));
+            return callback.IsCompleted;
+        }
+
+        return true;
     }
 
     /// <summary>

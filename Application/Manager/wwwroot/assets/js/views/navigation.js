@@ -1,11 +1,66 @@
-﻿import { state, saveUiState } from '../state.js';
-import { refreshViewLoading, refreshViewStatus } from '../ui/dom.js';
+import { state, saveUiState } from '../state.js';
+import { refreshIcons, refreshViewLoading, refreshViewStatus } from '../ui/dom.js';
 
 const viewNav = document.getElementById('view-nav');
+const viewPeekBackdrop = document.getElementById('view-peek-backdrop');
+const viewPeekTitle = document.getElementById('view-peek-title');
+const viewPeekBody = document.getElementById('view-peek-body');
+const viewPeekClose = document.getElementById('view-peek-close');
 let viewHandlers = {};
+let peekOrigin = null;
+let suppressPeekOutsideClick = false;
 
 function getViews() {
   return Array.from(document.querySelectorAll('.view'));
+}
+
+function resolveView(view) {
+  let target = getViews().find((item) => item.id === `view-${view}`);
+  if (!target) {
+    view = 'overview';
+    target = getViews().find((item) => item.id === 'view-overview');
+  }
+  return { view, target };
+}
+
+function applyViewState() {
+  const active = state.activeView;
+  const secondary = state.secondaryView && state.secondaryView !== active ? state.secondaryView : '';
+  state.secondaryView = secondary;
+
+  document.body.classList.toggle('split-view-active', Boolean(secondary));
+  document.body.classList.toggle('peek-view-active', Boolean(state.peekView));
+  document.body.classList.toggle('map-view-active', active === 'map' || secondary === 'map');
+
+  const visibleViews = new Set([active, secondary, state.peekView].filter(Boolean));
+  for (const item of getViews()) {
+    const id = item.id.startsWith('view-') ? item.id.slice(5) : '';
+    item.hidden = !visibleViews.has(id);
+    item.classList.toggle('split-pane-primary', id === active);
+    item.classList.toggle('split-pane-secondary', id === secondary);
+  }
+
+  for (const button of viewNav.querySelectorAll('button[data-view]')) {
+    const id = button.dataset.view;
+    const isActive = id === active;
+    const isSecondary = id === secondary;
+    const isPeek = id === state.peekView;
+    button.classList.toggle('active', isActive);
+    button.classList.toggle('split', isSecondary);
+    button.classList.toggle('peek', isPeek);
+    if (isActive) button.setAttribute('aria-current', 'page');
+    else button.removeAttribute('aria-current');
+    if (isSecondary) button.setAttribute('aria-pressed', 'true');
+    else button.removeAttribute('aria-pressed');
+  }
+
+  refreshViewLoading();
+  refreshViewStatus();
+}
+
+function callViewHandler(view, callbacks = {}) {
+  const handlers = { ...viewHandlers, ...callbacks };
+  handlers[view]?.();
 }
 
 export function registerViewHandler(view, handler) {
@@ -13,28 +68,79 @@ export function registerViewHandler(view, handler) {
   viewHandlers[view] = handler;
 }
 
+function restorePeekElement(view) {
+  if (!peekOrigin || peekOrigin.view !== view) return;
+  const { element, parent, nextSibling } = peekOrigin;
+  peekOrigin = null;
+  element.hidden = true;
+  if (!parent) return;
+  if (nextSibling && nextSibling.parentNode === parent) parent.insertBefore(element, nextSibling);
+  else parent.append(element);
+}
+
+export function closePeek() {
+  const view = state.peekView;
+  if (!view) return;
+  state.peekView = '';
+  restorePeekElement(view);
+  if (viewPeekBackdrop) viewPeekBackdrop.hidden = true;
+  if (viewPeekBody) viewPeekBody.replaceChildren();
+  applyViewState();
+  refreshIcons();
+}
+
+export function togglePeekView(view) {
+  if (state.peekView === view) {
+    closePeek();
+    return;
+  }
+  if (view === state.activeView || view === state.secondaryView) return;
+  const target = getViews().find((item) => item.id === `view-${view}`);
+  if (!target || !viewPeekBackdrop || !viewPeekBody) return;
+  if (state.peekView) closePeek();
+
+  state.peekView = view;
+  peekOrigin = { view, element: target, parent: target.parentNode, nextSibling: target.nextSibling };
+  viewPeekBody.append(target);
+  target.hidden = false;
+  const navButton = viewNav.querySelector(`button[data-view="${view}"]`);
+  if (viewPeekTitle) viewPeekTitle.textContent = navButton?.title || view;
+  viewPeekBackdrop.hidden = false;
+  applyViewState();
+  refreshIcons();
+  if (state.selectedProfile) callViewHandler(view);
+}
+
 export function switchView(view, callbacks = {}) {
-  const handlers = { ...viewHandlers, ...callbacks };
-  const views = getViews();
-  let target = views.find((item) => item.id === `view-${view}`);
-  if (!target) {
-    view = 'overview';
-    target = views.find((item) => item.id === 'view-overview');
-  }
-  if (!target) return;
+  const resolved = resolveView(view);
+  if (!resolved.target) return;
+  if (state.peekView) closePeek();
+  view = resolved.view;
+  const previousActive = state.activeView;
   state.activeView = view;
-  saveUiState();
-  document.body.classList.toggle('map-view-active', view === 'map');
-  for (const item of views) item.hidden = item !== target;
-  for (const button of viewNav.querySelectorAll('button[data-view]')) {
-    const active = button.dataset.view === view;
-    button.classList.toggle('active', active);
-    if (active) button.setAttribute('aria-current', 'page');
-    else button.removeAttribute('aria-current');
+  if (state.secondaryView === view) {
+    state.secondaryView = previousActive && previousActive !== view ? previousActive : '';
   }
-  refreshViewLoading();
-  refreshViewStatus();
-  if (state.selectedProfile) handlers[view]?.();
+  saveUiState();
+  applyViewState();
+  if (state.selectedProfile) callViewHandler(view, callbacks);
+}
+
+export function splitView(view) {
+  const target = getViews().find((item) => item.id === `view-${view}`);
+  if (!target) return;
+  if (state.peekView) closePeek();
+  if (view === state.activeView) return;
+  if (view === state.secondaryView) {
+    state.secondaryView = '';
+    saveUiState();
+    applyViewState();
+    return;
+  }
+  state.secondaryView = view;
+  saveUiState();
+  applyViewState();
+  if (state.selectedProfile) callViewHandler(view);
 }
 
 export function initNavigation({
@@ -67,7 +173,81 @@ export function initNavigation({
   viewNav.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-view]');
     if (!button) return;
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      splitView(button.dataset.view);
+      return;
+    }
     switchView(button.dataset.view);
   });
-  switchView(state.activeView);
+  viewNav.addEventListener('mousedown', (event) => {
+    if (event.button === 1 && event.target.closest('button[data-view]')) event.preventDefault();
+  });
+  viewNav.addEventListener('auxclick', (event) => {
+    if (event.button !== 1) return;
+    const button = event.target.closest('button[data-view]');
+    if (!button) return;
+    event.preventDefault();
+    togglePeekView(button.dataset.view);
+  });
+  viewPeekBackdrop?.addEventListener('click', (event) => {
+    if (event.target === viewPeekBackdrop) closePeek();
+  });
+  viewPeekClose?.addEventListener('click', closePeek);
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (!state.peekView) return;
+      const panel = viewPeekBackdrop?.querySelector('.view-peek');
+      if (panel?.contains(event.target)) return;
+      if (event.target?.closest?.('.context-menu, .modal-backdrop')) return;
+      suppressPeekOutsideClick = true;
+      event.preventDefault();
+      closePeek();
+    },
+    true
+  );
+  document.addEventListener(
+    'pointerup',
+    () => {
+      if (!suppressPeekOutsideClick) return;
+      setTimeout(() => {
+        suppressPeekOutsideClick = false;
+      }, 0);
+    },
+    true
+  );
+  document.addEventListener(
+    'click',
+    (event) => {
+      if (!suppressPeekOutsideClick) return;
+      event.preventDefault();
+      event.stopPropagation();
+      suppressPeekOutsideClick = false;
+    },
+    true
+  );
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && state.peekView) {
+      closePeek();
+      event.preventDefault();
+    }
+  });
+
+  const initial = resolveView(state.activeView);
+  state.activeView = initial.view;
+  state.peekView = '';
+  if (
+    !state.secondaryView ||
+    state.secondaryView === state.activeView ||
+    !getViews().some((item) => item.id === `view-${state.secondaryView}`)
+  ) {
+    state.secondaryView = '';
+  }
+  saveUiState();
+  applyViewState();
+  if (state.selectedProfile) {
+    callViewHandler(state.activeView);
+    if (state.secondaryView) callViewHandler(state.secondaryView);
+  }
 }

@@ -1,5 +1,5 @@
 ﻿import { api, withPathRepair } from './api.js';
-import { state, allProfiles, findClientForProfile, findSessionForProfile, saveUiState, syncSelectedProfiles } from './state.js';
+import { state, allProfiles, findClientForProfile, findSessionForProfile, saveUiState, syncSelectedProfiles, isViewVisible, visibleViews } from './state.js';
 import { refreshIcons, setMessage, showViewLoading, hideViewLoading } from './ui/dom.js';
 import { isPageFocused } from './ui/page-focus.js';
 import { initLayout } from './ui/layout.js';
@@ -107,20 +107,20 @@ async function refresh() {
     if (isLogsPaneOpen()) await refreshWorkerLogs();
     await refreshProfileState();
     renderCharacterPortrait();
-    if (state.activeView === 'map') await refreshMap();
-    if (state.activeView === 'training' || isReportPaneOpen()) await refreshTraining();
+    if (isViewVisible('map')) await refreshMap();
+    if (isViewVisible('training') || isReportPaneOpen()) await refreshTraining();
     if (isReportPaneOpen()) await refreshStatisticsConfig();
-    if (state.activeView === 'skills') await refreshSkills();
-    if (state.activeView === 'leveling') await refreshLeveling();
-    if (state.activeView === 'protection') await refreshProtection();
-    if (state.activeView === 'inventory') await refreshInventory();
-    if (state.activeView === 'items') await refreshItems();
-    if (state.activeView === 'pets') await refreshPets();
-    if (state.activeView === 'quests') await refreshQuests();
-    if (state.activeView === 'chat') void refreshChat();
-    if (state.activeView === 'party') await refreshParty();
-    if (state.activeView === 'quality-of-life') refreshQualityOfLife();
-    await refreshPluginView(state.activeView);
+    if (isViewVisible('skills')) await refreshSkills();
+    if (isViewVisible('leveling')) await refreshLeveling();
+    if (isViewVisible('protection')) await refreshProtection();
+    if (isViewVisible('inventory')) await refreshInventory();
+    if (isViewVisible('items')) await refreshItems();
+    if (isViewVisible('pets')) await refreshPets();
+    if (isViewVisible('quests')) await refreshQuests();
+    if (isViewVisible('chat')) void refreshChat();
+    if (isViewVisible('party')) await refreshParty();
+    if (isViewVisible('quality-of-life')) refreshQualityOfLife();
+    for (const view of visibleViews()) await refreshPluginView(view);
   } catch (error) {
     if (error.code === 'client_path_missing' && state.selectedProfile) {
       setMessage(error.message);
@@ -202,16 +202,16 @@ async function initialize() {
     void refreshSessionStates();
     if (!state.selectedProfile) return;
     refreshProfileState().then(renderCharacterPortrait);
-    if (state.activeView === 'training' || isReportPaneOpen()) refreshTraining();
-    if (state.activeView === 'skills') refreshSkillsIfEmpty();
-    if (state.activeView === 'leveling') refreshLeveling();
-    if (state.activeView === 'inventory') refreshInventory();
-    if (state.activeView === 'pets') refreshPets();
-    if (state.activeView === 'quests') refreshQuests();
-    if (state.activeView === 'chat') void refreshChat();
-    if (state.activeView === 'party') void refreshParty();
-    if (state.activeView === 'quality-of-life') refreshQualityOfLife();
-    void refreshPluginView(state.activeView);
+    if (isViewVisible('training') || isReportPaneOpen()) refreshTraining();
+    if (isViewVisible('skills')) refreshSkillsIfEmpty();
+    if (isViewVisible('leveling')) refreshLeveling();
+    if (isViewVisible('inventory')) refreshInventory();
+    if (isViewVisible('pets')) refreshPets();
+    if (isViewVisible('quests')) refreshQuests();
+    if (isViewVisible('chat')) void refreshChat();
+    if (isViewVisible('party')) void refreshParty();
+    if (isViewVisible('quality-of-life')) refreshQualityOfLife();
+    for (const view of visibleViews()) void refreshPluginView(view);
   }, 3000);
 }
 

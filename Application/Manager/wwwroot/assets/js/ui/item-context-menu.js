@@ -71,6 +71,9 @@ function canDropItem(item) {
 function canEquipItem(item) {
   return item?.canEquip ?? item?.CanEquip ?? false;
 }
+function canSellItem(item) {
+  return item?.canSell ?? item?.CanSell ?? !(item?.isGold || item?.IsGold);
+}
 function isReverseScrollItem(item) {
   return Boolean(item?.isReverseScroll ?? item?.IsReverseScroll);
 }
@@ -85,7 +88,7 @@ function openReverseScrollPointOnMap(profile) {
   );
 }
 
-export function openItemContextMenu(event, { item, profile = state.selectedProfile, container = 'inventory', extraActions = [] } = {}) {
+export function openItemContextMenu(event, { item, profile = state.selectedProfile, container = 'inventory', extraActions = [], shopOpen = false, shopName = '' } = {}) {
   event?.preventDefault?.();
   event?.stopPropagation?.();
   const itemId = getItemId(item);
@@ -116,6 +119,43 @@ export function openItemContextMenu(event, { item, profile = state.selectedProfi
         disabled: !running || !canUseItem(item) || !itemId,
         action: () => void useInventoryItem(profile, itemId)
       });
+      if (running && shopOpen && canSellItem(item)) {
+        const amount = Math.max(1, Math.trunc(Number(item?.amount ?? item?.Amount ?? 1)));
+        if (amount > 1) {
+          const sellMenu = [
+            {
+              label: 'Sell 1',
+              icon: 'coins',
+              action: () => void runInventoryAction(profile, 'sell', { container: 'inventory', slot, amount: 1 })
+            }
+          ];
+          if (amount > 10) {
+            sellMenu.push({
+              label: 'Sell 10',
+              icon: 'coins',
+              action: () => void runInventoryAction(profile, 'sell', { container: 'inventory', slot, amount: 10 })
+            });
+          }
+          sellMenu.push({
+            label: `Sell all (x${amount})`,
+            icon: 'coins',
+            action: () => void runInventoryAction(profile, 'sell', { container: 'inventory', slot, amount })
+          });
+          items.push({
+            label: 'Sell',
+            icon: 'coins',
+            detail: shopName || `x${amount}`,
+            submenu: sellMenu
+          });
+        } else {
+          items.push({
+            label: 'Sell',
+            icon: 'coins',
+            detail: shopName,
+            action: () => void runInventoryAction(profile, 'sell', { container: 'inventory', slot, amount: 1 })
+          });
+        }
+      }
       if (isReverseScrollItem(item)) {
         items.push({
           label: 'Use reverse scroll',

@@ -14,6 +14,8 @@
 .inventory-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-bottom: 10px; }
 .inventory-search { flex: 1 1 220px; min-width: 160px; }
 .inventory-toolbar > .muted { margin-left: auto; white-space: nowrap; }
+.inventory-shop-state { display: inline-flex; align-items: center; padding: 2px 8px; border: 1px solid var(--accent-border); border-radius: 999px; background: var(--accent-bg); color: var(--accent-text); font-size: 11px; font-weight: 650; white-space: nowrap; }
+.inventory-shop-state[hidden] { display: none; }
 .inventory-hint { margin: 0 0 10px; font-size: 12px; }
 .inventory-items { display: block; }
 .inventory-pages { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; }

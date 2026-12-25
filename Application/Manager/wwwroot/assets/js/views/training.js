@@ -1,5 +1,5 @@
 ﻿import { api, saveProfileConfig } from '../api.js';
-import { state } from '../state.js';
+import { state, isViewVisible } from '../state.js';
 import { switchView } from './navigation.js';
 import { createTextElement, refreshIcons, setMessage, setViewStatus } from '../ui/dom.js';
 
@@ -770,7 +770,7 @@ function applyTrainingPlanChanged(plan, profile) {
     if ([2, 3, 7].includes(reverseMode)) draft.options.reverseScrollMode = reverseMode;
     const teleportId = Number(plan.options.reverseScrollTeleportId);
     if (Number.isFinite(teleportId)) draft.options.reverseScrollTeleportId = Math.max(0, Math.trunc(teleportId));
-    if (state.activeView === 'training') renderOptions();
+    if (isViewVisible('training')) renderOptions();
   }
 
   // Preserve unsaved local edits but keep the selected/active area in sync with the map.

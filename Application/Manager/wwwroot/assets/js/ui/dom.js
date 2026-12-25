@@ -1,4 +1,4 @@
-import { state } from '../state.js';
+import { state, isViewVisible } from '../state.js';
 
 const actionsContainer = document.getElementById('actions');
 const actionsButtons = document.getElementById('actions-buttons');
@@ -88,7 +88,7 @@ export function createTextElement(tag, className, text) {
 
 function renderViewStatus() {
   if (!actionsStatusElement) return;
-  const value = viewStatuses.get(state.activeView) || '';
+  const value = viewStatuses.get(state.activeView) || (state.secondaryView ? viewStatuses.get(state.secondaryView) : '') || '';
   actionsStatusElement.textContent = value;
   actionsStatusElement.hidden = !value;
 }
@@ -97,7 +97,7 @@ export function setViewStatus(view, text) {
   const value = String(text ?? '').trim();
   if (value) viewStatuses.set(view, value);
   else viewStatuses.delete(view);
-  if (!view || state.activeView === view) renderViewStatus();
+  if (!view || isViewVisible(view)) renderViewStatus();
 }
 
 export function refreshViewStatus() {

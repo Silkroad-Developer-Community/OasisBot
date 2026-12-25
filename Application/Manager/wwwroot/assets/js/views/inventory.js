@@ -1,5 +1,5 @@
 import { api, getProfileSyncTargets, saveProfileConfig } from '../api.js';
-import { state, findSessionForProfile } from '../state.js';
+import { state, findSessionForProfile, isViewVisible } from '../state.js';
 import { createRareGlow, createTextElement, isRareSoX, refreshIcons, setMessage, setRareEdgeUrl, setViewStatus } from '../ui/dom.js';
 import { createContextMenu } from '../ui/context-menu.js';
 import { showItemInfo } from '../ui/item-info.js';
@@ -14,6 +14,7 @@ const inventoryTabs = document.getElementById('inventory-tabs');
 const inventorySearch = document.getElementById('inventory-search');
 const inventoryCapacity = document.getElementById('inventory-capacity');
 const inventorySort = document.getElementById('inventory-sort');
+const inventoryShopState = document.getElementById('inventory-shop-state');
 const inventoryItems = document.getElementById('inventory-items');
 
 const contextMenu = createContextMenu();
@@ -54,6 +55,23 @@ function queueSave() {
 
 function getContainers() {
   return Array.isArray(inventoryState?.containers) ? inventoryState.containers : [];
+}
+
+function getOpenShop() {
+  const shop = inventoryState?.shop || inventoryState?.Shop;
+  if (!shop || !(shop.open ?? shop.Open)) return null;
+  return {
+    code: String(shop.code ?? shop.Code ?? ''),
+    name: String(shop.name ?? shop.Name ?? '')
+  };
+}
+
+function renderShopState() {
+  if (!inventoryShopState) return;
+  const shop = getOpenShop();
+  inventoryShopState.hidden = !shop;
+  inventoryShopState.textContent = shop ? `Shop open: ${shop.name || shop.code}` : '';
+  inventoryShopState.title = shop ? 'Right-click player inventory items to sell them.' : '';
 }
 
 function getSelectedContainer() {
@@ -454,6 +472,7 @@ function renderInventory() {
 
   renderTabs();
   renderCapacity();
+  renderShopState();
   renderItems();
 
   const container = getSelectedContainer();
@@ -508,10 +527,13 @@ async function sortInventory() {
 }
 
 function openItemMenu(event, item, container) {
+  const shop = getOpenShop();
   openItemContextMenu(event, {
     item,
     profile: state.selectedProfile,
-    container: container?.id || 'inventory'
+    container: container?.id || 'inventory',
+    shopOpen: Boolean(shop),
+    shopName: shop?.name || shop?.code || ''
   });
 }
 
@@ -551,7 +573,7 @@ export async function refreshInventory() {
 
 export function initInventory() {
   window.addEventListener('inventory-changed', () => {
-    if (state.activeView === 'inventory') void refreshInventory();
+    if (isViewVisible('inventory')) void refreshInventory();
   });
   inventorySearch.addEventListener('input', () => {
     searchText = inventorySearch.value;

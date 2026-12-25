@@ -224,14 +224,14 @@ public class Action
             var position = Position.FromPacketInt(packet);
             if (PlayerIsExecutor)
             {
-                Game.Player.SetSource(position);
+                Game.Player.StopMoving(position);
             }
             else
             {
                 if (!TryGetExecutor<SpawnedBionic>(out var executor))
                     return;
 
-                executor.SetSource(position);
+                executor.StopMoving(position);
             }
         }
     }

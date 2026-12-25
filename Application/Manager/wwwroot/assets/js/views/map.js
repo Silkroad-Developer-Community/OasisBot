@@ -90,7 +90,7 @@ const inspectorContent = document.getElementById('map-inspector-content');
 const inspectorCloseButton = document.getElementById('map-inspector-close');
 const inspectorCopyButton = document.getElementById('map-inspector-copy');
 const NPC_INTERACT_RANGE = 25;
-const ACTIONABLE_NPC_SERVICES = new Set(['shop', 'storage', 'guild-storage']);
+const ACTIONABLE_NPC_SERVICES = new Set(['shop', 'storage', 'guild-storage', 'supplies']);
 
 const modeButtons = Array.from(document.querySelectorAll('[data-map-mode]'));
 const showLabelsToggle = document.getElementById('map-show-labels');
@@ -1183,6 +1183,8 @@ function getNpcServiceDisplayName(service) {
       return 'repair';
     case 'stable':
       return 'stable';
+    case 'supplies':
+      return 'supplies';
     default:
       return String(service || '');
   }
@@ -1381,12 +1383,13 @@ function showNpcPanel(code, service, name) {
   if (mapLayout) mapLayout.classList.add('has-npc-panel');
   if (npcPanelTitle) npcPanelTitle.textContent = name || code;
   if (npcPanelSubtitle) {
-    npcPanelSubtitle.textContent = `${service === 'shop' ? 'Shop' : service === 'guild-storage' ? 'Guild storage' : 'Storage keeper'} · ${code}`;
+    npcPanelSubtitle.textContent = `${service === 'shop' ? 'Shop' : service === 'supplies' ? 'Supplies' : service === 'guild-storage' ? 'Guild storage' : 'Storage keeper'} · ${code}`;
   }
   if (npcPanelContent) npcPanelContent.replaceChildren();
   setNpcPanelStatus('Loading...');
   const requestId = ++npcPanelRequestId;
   if (service === 'shop') void loadNpcShopPanel(code, requestId);
+  else if (service === 'supplies') void loadNpcSuppliesPanel(code, requestId);
   else void loadNpcStoragePanel(code, service, requestId);
 }
 
@@ -1402,6 +1405,7 @@ async function openNpcService(code, service, name) {
   }
   setStatus(`Opened ${getNpcServiceDisplayName(service)} at ${name || code}.`, true);
   showNpcPanel(code, service, name);
+  window.dispatchEvent(new CustomEvent('inventory-changed', { detail: { profile: state.selectedProfile } }));
   return { ok: true };
 }
 
@@ -1607,6 +1611,68 @@ async function loadNpcShopPanel(code, requestId) {
   }
   npcPanelContent.append(itemsHost);
   renderTab(0);
+}
+
+async function loadNpcSuppliesPanel(code, requestId) {
+  let data;
+  try {
+    data = await api(`/v1/profiles/${encodeURIComponent(state.selectedProfile)}/map/npc-supplies/${encodeURIComponent(code)}`);
+  } catch (error) {
+    if (requestId === npcPanelRequestId) setNpcPanelStatus(error.message);
+    return;
+  }
+  if (requestId !== npcPanelRequestId || !npcPanelContent) return;
+  const rewards = Array.isArray(data?.rewards) ? data.rewards : [];
+  if (!rewards.length) {
+    setNpcPanelStatus('No supply rewards are available for this character.');
+    return;
+  }
+
+  npcPanelContent.replaceChildren();
+  setNpcPanelStatus(`${rewards.length} supplies available · level ${data?.level ?? player?.level ?? 0}`);
+
+  const list = createElement('div', 'map-npc-items');
+  for (const reward of rewards) {
+    const row = createElement('div', 'map-npc-item');
+    const info = createElement('div', 'map-npc-item-info');
+    const name = reward.name || reward.codeName || `Item #${reward.rewardId}`;
+    const amount = Math.max(1, Math.trunc(Number(reward.amount) || 1));
+    info.append(
+      createElement('div', 'map-npc-item-name', name),
+      createElement(
+        'div',
+        'map-npc-item-meta',
+        `x${amount} · Lv ${reward.minLevel ?? 1}-${reward.maxLevel ?? 70}${reward.codeName ? ` · ${reward.codeName}` : ''}`
+      )
+    );
+    const actions = createElement('div', 'map-npc-item-actions');
+    const claimButton = createElement('button', 'map-npc-action-button', 'Claim');
+    claimButton.type = 'button';
+    claimButton.addEventListener('click', async () => {
+      for (const button of list.querySelectorAll('button')) button.disabled = true;
+      setNpcPanelStatus(`Claiming ${name} x${amount}...`);
+      try {
+        await api(`/v1/profiles/${encodeURIComponent(state.selectedProfile)}/map/npc-supplies/claim`, {
+          method: 'POST',
+          body: JSON.stringify({ code, rewardId: Number(reward.rewardId) })
+        });
+        setStatus(`Claimed ${name} x${amount} from ${activeNpcPanel?.name || code}.`, true);
+        window.dispatchEvent(new CustomEvent('inventory-changed', { detail: { profile: state.selectedProfile } }));
+        if (activeNpcPanel?.code === code && activeNpcPanel?.service === 'supplies') {
+          const nextRequestId = ++npcPanelRequestId;
+          void loadNpcSuppliesPanel(code, nextRequestId);
+        }
+      } catch (error) {
+        setNpcPanelStatus(error.message);
+        for (const button of list.querySelectorAll('button')) button.disabled = false;
+      }
+    });
+    actions.append(claimButton);
+    attachItemTooltip(row, { itemId: reward.rewardId, name }, () => state.selectedProfile);
+    row.append(createNpcItemIcon(reward.rewardId), info, actions);
+    list.append(row);
+  }
+  npcPanelContent.append(list);
 }
 
 async function loadNpcStoragePanel(code, service, requestId) {
@@ -2216,7 +2282,7 @@ function showMapContextMenu(event) {
       for (const service of npcServices) {
         items.push({
           label: `${inRange ? 'Open' : 'Travel & open'} ${getNpcServiceDisplayName(service)}`,
-          icon: service === 'shop' ? 'shopping-cart' : 'archive',
+          icon: service === 'shop' ? 'shopping-cart' : service === 'supplies' ? 'package' : 'archive',
           action: () => void requestNpcService(entity, service)
         });
       }

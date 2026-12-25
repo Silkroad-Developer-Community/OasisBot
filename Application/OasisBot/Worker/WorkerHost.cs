@@ -158,6 +158,22 @@ internal static class WorkerHost
                 : Failure(request, useItemError);
         }
 
+        if (commandText.StartsWith("inventory-sell ", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = commandText
+                .Substring("inventory-sell ".Length)
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (
+                parts.Length < 2
+                || !int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out var sellSlot)
+                || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var sellAmount)
+            )
+                return Failure(request, "Valid item slot and sale amount are required.");
+            return WorkerInventory.TrySell(sellSlot, sellAmount, out var sellError)
+                ? Success(request)
+                : Failure(request, sellError);
+        }
+
         if (commandText.StartsWith("inventory-drop ", StringComparison.OrdinalIgnoreCase))
         {
             if (!int.TryParse(commandText.Substring("inventory-drop ".Length).Trim(), out var slot))
@@ -259,6 +275,41 @@ internal static class WorkerHost
                 Success = true,
                 Data = WorkerQuests.CreateSnapshot(),
             };
+        }
+
+        if (commandText.StartsWith("map-npc-supplies-claim ", StringComparison.OrdinalIgnoreCase))
+        {
+            var parts = commandText
+                .Substring("map-npc-supplies-claim ".Length)
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (
+                parts.Length < 2
+                || !uint.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var rewardId)
+                || rewardId == 0
+            )
+                return Failure(request, "Valid NPC code and reward item ID are required.");
+
+            return QuestInteraction.TryClaimSupplyReward(parts[0], rewardId, out var claimData, out var claimError)
+                ? new WorkerResponse
+                {
+                    Id = request.Id,
+                    Success = true,
+                    Data = claimData,
+                }
+                : Failure(request, claimError);
+        }
+
+        if (commandText.StartsWith("map-npc-supplies ", StringComparison.OrdinalIgnoreCase))
+        {
+            var npcCode = commandText.Substring("map-npc-supplies ".Length).Trim();
+            return QuestInteraction.TryGetSupplyRewards(npcCode, out var supplyData, out var supplyError)
+                ? new WorkerResponse
+                {
+                    Id = request.Id,
+                    Success = true,
+                    Data = supplyData,
+                }
+                : Failure(request, supplyError);
         }
 
         if (commandText.StartsWith("quest-npc-talk ", StringComparison.OrdinalIgnoreCase))

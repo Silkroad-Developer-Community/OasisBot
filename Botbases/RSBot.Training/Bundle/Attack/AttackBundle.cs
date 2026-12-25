@@ -271,8 +271,12 @@ internal class AttackBundle : IBundle
         )
             return false;
 
+        var record = SkillManager.TeleportSkill.Record;
+        if (record == null || record.Params.Count <= 3)
+            return false;
+
         var distanceToMonster = Game.SelectedEntity?.DistanceToPlayer ?? 0;
-        var availableDistance = SkillManager.TeleportSkill.Record.Params[3] / 10;
+        var availableDistance = record.Params[3] / 10f;
 
         if (availableDistance <= 0)
         {
@@ -280,21 +284,58 @@ internal class AttackBundle : IBundle
             return false;
         }
 
-        if (distanceToMonster <= 6)
+        var attackRange = GetEffectiveAttackRange();
+        if (distanceToMonster <= attackRange + AttackRangeTolerance)
             return false;
 
         if (
             _lastHitTicks.TryGetValue(Game.SelectedEntity.UniqueId, out var lastHitTick)
-            && Kernel.TickCount - lastHitTick < TeleportHitGraceMs
-        )
+            && Kernel.TickCount - lastHitTick < TeleportHitGraceMs)
             return false;
 
-        SkillManager.TeleportSkill.CastAt(Game.SelectedEntity.Position);
+        var playerPosition = Game.Player.Position;
+        var targetPosition = Game.SelectedEntity.Position;
+        if (playerPosition.Region.Id == 0 || targetPosition.Region.Id != playerPosition.Region.Id)
+            return false;
+
+        var travelDistance = (float)Math.Min(distanceToMonster, availableDistance);
+        var ratio = distanceToMonster > 0.01 ? travelDistance / distanceToMonster : 0d;
+        var targetX = (float)(playerPosition.X + (targetPosition.X - playerPosition.X) * ratio);
+        var targetY = (float)(playerPosition.Y + (targetPosition.Y - playerPosition.Y) * ratio);
+        var targetZ = (float)(playerPosition.ZOffset + (targetPosition.ZOffset - playerPosition.ZOffset) * ratio);
+        var destination = new Position(targetX, targetY, playerPosition.Region) { ZOffset = targetZ };
+
+        if (!SkillManager.TeleportSkill.CastAt(destination))
+        {
+            Log.Debug(
+                $"Failed to cast teleportation skill [{record.GetRealName()}] toward {Math.Round(travelDistance, 1)}m."
+            );
+            return false;
+        }
 
         Log.Debug(
-            $"Used teleportation skill [{SkillManager.TeleportSkill.Record.GetRealName()}] (before: {distanceToMonster}m, travel: {availableDistance}m)"
+            $"Used teleportation skill [{record.GetRealName()}] (before: {distanceToMonster}m, travel: {travelDistance}m)"
         );
 
         return true;
+    }
+
+    private float GetEffectiveAttackRange()
+    {
+        var target = Game.SelectedEntity;
+        var skill = _pendingSkill;
+        if (skill == null && target != null)
+        {
+            var rarity = MonsterRarity.General;
+            if (
+                target is SpawnedMonster monster
+                && SkillManager.Skills.TryGetValue(monster.Rarity, out var raritySkills)
+                && raritySkills.Count > 0
+            )
+                rarity = monster.Rarity;
+            skill = SkillManager.PeekNextSkill(rarity);
+        }
+
+        return skill != null ? SkillManager.GetSkillRange(skill) : SkillManager.GetWeaponRange();
     }
 }

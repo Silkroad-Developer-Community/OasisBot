@@ -97,6 +97,12 @@ internal sealed class MapNpcBuyRequest
     public int Amount { get; set; }
 }
 
+internal sealed class MapNpcSupplyClaimRequest
+{
+    public string Code { get; set; }
+    public uint RewardId { get; set; }
+}
+
 internal sealed class MapNpcStorageRequest
 {
     public string Code { get; set; }
@@ -429,7 +435,7 @@ internal static class MapEndpoints
                 return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "An NPC code and service are required.");
 
             var service = request.Service.Trim().ToLowerInvariant();
-            if (service != "shop" && service != "storage" && service != "guild-storage")
+            if (service != "shop" && service != "storage" && service != "guild-storage" && service != "supplies")
                 return ManagerApiResponses.Error(HttpStatusCode.BadRequest, $"Unknown NPC service '{service}'.");
 
             var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
@@ -469,6 +475,44 @@ internal static class MapEndpoints
             var command =
                 $"map-npc-buy {request.Code.Trim()} {request.Tab.ToString(CultureInfo.InvariantCulture)} "
                 + $"{request.Slot.ToString(CultureInfo.InvariantCulture)} {request.Amount.ToString(CultureInfo.InvariantCulture)}";
+            var workerResponse = await context.Services.SendAsync(session.Id, command).ConfigureAwait(false);
+            return ManagerApiResponses.Worker(workerResponse);
+        });
+
+        router.MapGet("/v1/profiles/{profile}/map/npc-supplies/{code}", async context =>
+        {
+            var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            var code = context.RouteValue("code");
+            if (string.IsNullOrWhiteSpace(code))
+                return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "An NPC code is required.");
+
+            var session = FindSession(context, profile);
+            if (session == null)
+                throw new InvalidOperationException("Start a worker to interact with NPCs.");
+
+            var workerResponse = await context
+                .Services.SendAsync(session.Id, $"map-npc-supplies {code.Trim()}")
+                .ConfigureAwait(false);
+            if (!workerResponse.Success)
+                return ManagerApiResponses.Error(
+                    HttpStatusCode.Conflict,
+                    workerResponse.Error ?? "The worker did not return supply rewards."
+                );
+            return ManagerApiResponses.Json(HttpStatusCode.OK, workerResponse.Data);
+        });
+
+        router.MapPost("/v1/profiles/{profile}/map/npc-supplies/claim", async context =>
+        {
+            var request = context.ReadJson<MapNpcSupplyClaimRequest>();
+            if (request == null || string.IsNullOrWhiteSpace(request.Code) || request.RewardId == 0)
+                return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "Valid NPC code and reward item ID are required.");
+
+            var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            var session = FindSession(context, profile);
+            if (session == null)
+                throw new InvalidOperationException("Start a worker to interact with NPCs.");
+
+            var command = $"map-npc-supplies-claim {request.Code.Trim()} {request.RewardId.ToString(CultureInfo.InvariantCulture)}";
             var workerResponse = await context.Services.SendAsync(session.Id, command).ConfigureAwait(false);
             return ManagerApiResponses.Worker(workerResponse);
         });

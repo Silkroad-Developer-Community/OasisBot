@@ -123,6 +123,18 @@ internal static class InventoryEndpoints
                         );
                     command = $"inventory-use-reverse-scroll {request.Slot} {request.Mode} {request.TeleportId}";
                     break;
+                case "sell":
+                    if (!string.IsNullOrEmpty(container) && container != "inventory")
+                        return ManagerApiResponses.Error(
+                            HttpStatusCode.BadRequest,
+                            "Only player inventory actions are supported for this action."
+                        );
+                    if (request.Slot < 0 || request.Slot > byte.MaxValue)
+                        return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "A valid item slot is required.");
+                    if (request.Amount <= 0 || request.Amount > ushort.MaxValue)
+                        return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "A valid sale amount is required.");
+                    command = $"inventory-sell {request.Slot} {request.Amount}";
+                    break;
                 case "drop":
                     if (!string.IsNullOrEmpty(container) && container != "inventory")
                         return ManagerApiResponses.Error(
