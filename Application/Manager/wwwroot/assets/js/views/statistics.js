@@ -1,4 +1,4 @@
-import { api } from '../api.js';
+import { api, saveProfileConfig } from '../api.js';
 import { state } from '../state.js';
 import { refreshIcons } from '../ui/dom.js';
 
@@ -56,10 +56,7 @@ async function saveConfig() {
   const task = saveQueue.then(async () => {
     if (profile !== state.selectedProfile) return false;
     try {
-      const saved = await api(`/v1/profiles/${encodeURIComponent(profile)}/statistics`, {
-        method: 'PUT',
-        body: JSON.stringify(snapshot)
-      });
+      const saved = await saveProfileConfig(profile, 'statistics', snapshot);
       if (profile !== state.selectedProfile) return false;
       if (version >= savedVersion) {
         savedVersion = version;

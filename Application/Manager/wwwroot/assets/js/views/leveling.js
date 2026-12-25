@@ -1,6 +1,6 @@
 import { api, getProfileSyncTargets, saveProfileConfig } from '../api.js';
 import { state, findSessionForProfile } from '../state.js';
-import { createTextElement, refreshIcons, setMessage } from '../ui/dom.js';
+import { createTextElement, refreshIcons, setMessage, setViewStatus } from '../ui/dom.js';
 import { createContextMenu } from '../ui/context-menu.js';
 import { createIconSelect } from '../ui/icon-select.js';
 import { createInitials } from '../ui/format.js';
@@ -8,7 +8,6 @@ import { showSkillInfo } from '../ui/skill-info.js';
 import { attachSkillTooltip } from '../ui/skill-tooltip.js';
 
 const levelingSection = document.getElementById('leveling-section');
-const levelingStatus = document.getElementById('leveling-status');
 const calculationsStatus = document.getElementById('leveling-calculations-status');
 const masteryList = document.getElementById('leveling-mastery-list');
 const calcLevel = document.getElementById('leveling-calc-level');
@@ -823,6 +822,7 @@ function renderSkillTree() {
 function renderLeveling() {
   if (!state.selectedProfile) {
     levelingSection.hidden = true;
+    setViewStatus('leveling', '');
     levelingConfig = null;
     levelingState = null;
     levelingTree = null;
@@ -833,9 +833,9 @@ function renderLeveling() {
   }
 
   levelingSection.hidden = false;
-  levelingStatus.textContent = sessionRunning ? `Editing leveling settings for ${state.selectedProfile}.` : `Editing leveling settings for ${state.selectedProfile}. Start a worker to load available masteries, tree state and calculations.`;
+  setViewStatus('leveling', sessionRunning ? `Editing leveling settings for ${state.selectedProfile}.` : `Editing leveling settings for ${state.selectedProfile}. Start a worker to load available masteries, tree state and calculations.`);
   if (!levelingConfig) {
-    levelingStatus.textContent = 'Loading leveling settings...';
+    setViewStatus('leveling', 'Loading leveling settings...');
     renderCalculations();
     renderSkillTree();
     return;

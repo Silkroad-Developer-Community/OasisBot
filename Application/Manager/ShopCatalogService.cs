@@ -13,16 +13,24 @@ internal static class ShopCatalogService
     private const string ServerDep = "server_dep\\silkroad\\textdata";
     private static readonly object SyncRoot = new();
     private static readonly ConcurrentDictionary<string, CachedCatalog> Cache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, CachedCatalogResponse> ResponseCache = new(StringComparer.OrdinalIgnoreCase);
 
     public static ShopCatalogResponse GetCatalog(string profile)
     {
         try
         {
-            var catalog = GetOrLoadCatalog(profile, out var error);
+            var catalog = GetOrLoadCatalog(profile, out var stamp, out var error);
             if (catalog == null)
                 return new ShopCatalogResponse { Available = false, Error = error };
 
-            return BuildResponse(profile, catalog);
+            var language = ManagerProfileStore.GetProfileLanguage(profile) ?? string.Empty;
+            var responseKey = $"{profile.Trim().ToLowerInvariant()}|{stamp}|{language}";
+            if (ResponseCache.TryGetValue(responseKey, out var cachedResponse) && cachedResponse.Response != null)
+                return cachedResponse.Response;
+
+            var response = BuildResponse(profile, catalog);
+            ResponseCache[responseKey] = new CachedCatalogResponse { Stamp = stamp, Response = response };
+            return response;
         }
         catch (Exception exception)
         {
@@ -35,7 +43,7 @@ internal static class ShopCatalogService
     {
         try
         {
-            var catalog = GetOrLoadCatalog(profile, out var error);
+            var catalog = GetOrLoadCatalog(profile, out _, out var error);
             if (catalog == null)
                 return new NpcShopResponse
                 {
@@ -58,8 +66,9 @@ internal static class ShopCatalogService
         }
     }
 
-    private static RawCatalog GetOrLoadCatalog(string profile, out string error)
+    private static RawCatalog GetOrLoadCatalog(string profile, out string stamp, out string error)
     {
+        stamp = null;
         error = null;
         var ensureError = ManagerReferenceService.EnsureDatabase(profile);
         if (!string.IsNullOrWhiteSpace(ensureError))
@@ -77,7 +86,7 @@ internal static class ShopCatalogService
         }
 
         var info = new FileInfo(mediaPath);
-        var stamp = $"{info.Length:X}-{info.LastWriteTimeUtc.Ticks:X}";
+        stamp = $"{info.Length:X}-{info.LastWriteTimeUtc.Ticks:X}";
         if (Cache.TryGetValue(source.InstallHash, out var cached) && cached.Stamp == stamp && cached.Catalog != null)
             return cached.Catalog;
 
@@ -610,6 +619,12 @@ internal static class ShopCatalogService
     {
         public string Stamp { get; set; }
         public RawCatalog Catalog { get; set; }
+    }
+
+    private sealed class CachedCatalogResponse
+    {
+        public string Stamp { get; set; }
+        public ShopCatalogResponse Response { get; set; }
     }
 
     private sealed class RawCatalog

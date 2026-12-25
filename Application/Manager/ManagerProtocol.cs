@@ -331,6 +331,19 @@ internal sealed class WorkerRuntimeState
     public float Y { get; set; }
     public float Z { get; set; }
     public ushort Region { get; set; }
+    public int Health { get; set; }
+    public int MaximumHealth { get; set; }
+    public int Mana { get; set; }
+    public int MaximumMana { get; set; }
+    public long Experience { get; set; }
+    public long MaximumExperience { get; set; }
+    public uint SkillExperience { get; set; }
+    public uint SkillPoints { get; set; }
+    public ushort StatPoints { get; set; }
+    public byte BerzerkPoints { get; set; }
+    public ulong Gold { get; set; }
+    public ushort Strength { get; set; }
+    public ushort Intelligence { get; set; }
     public JsonElement? PlayerDetails { get; set; }
 }
 
@@ -351,6 +364,24 @@ internal sealed class ProfileStateResponse
     public string CharacterRace { get; set; }
     public uint CharacterUniqueId { get; set; }
     public string CharacterPortrait { get; set; }
+    public string ServerName { get; set; }
+    public float X { get; set; }
+    public float Y { get; set; }
+    public float Z { get; set; }
+    public ushort Region { get; set; }
+    public int Health { get; set; }
+    public int MaximumHealth { get; set; }
+    public int Mana { get; set; }
+    public int MaximumMana { get; set; }
+    public long Experience { get; set; }
+    public long MaximumExperience { get; set; }
+    public uint SkillExperience { get; set; }
+    public uint SkillPoints { get; set; }
+    public ushort StatPoints { get; set; }
+    public byte BerzerkPoints { get; set; }
+    public ulong Gold { get; set; }
+    public ushort Strength { get; set; }
+    public ushort Intelligence { get; set; }
     public AuthPromptRequest AuthPrompt { get; set; }
     public string Error { get; set; }
 }

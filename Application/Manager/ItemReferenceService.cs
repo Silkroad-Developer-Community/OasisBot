@@ -15,6 +15,9 @@ internal static class ItemReferenceService
     private static readonly ConcurrentDictionary<string, CachedItemDataset> Cache = new(
         StringComparer.OrdinalIgnoreCase
     );
+    private static readonly ConcurrentDictionary<string, string> CharacterIconCache = new(
+        StringComparer.OrdinalIgnoreCase
+    );
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -28,25 +31,7 @@ internal static class ItemReferenceService
             return new ItemSearchResponse { Available = false, Error = error };
 
         request ??= new ItemSearchRequest();
-        var state = new FilterState
-        {
-            Query = (request.Query ?? string.Empty).Trim(),
-            Categories = ToSet(request.Categories),
-            WeaponTypes = ToIntSet(request.WeaponTypes),
-            ArmorRaces = ToSet(request.ArmorRaces),
-            ArmorStyles = ToSet(request.ArmorStyles),
-            ArmorParts = ToIntSet(request.ArmorParts),
-            ShieldRaces = ToSet(request.ShieldRaces),
-            AccessoryTypes = ToSet(request.AccessoryTypes),
-            AccessoryRaces = ToSet(request.AccessoryRaces),
-            Gender = NormalizeGender(request.Gender),
-            DegreeFrom = Math.Max(0, request.DegreeFrom),
-            DegreeTo = Math.Max(0, request.DegreeTo),
-            LevelFrom = Math.Max(0, request.LevelFrom),
-            LevelTo = Math.Max(0, request.LevelTo),
-            CashMode = (request.CashMode ?? string.Empty).Trim().ToLowerInvariant(),
-            RareOnly = request.RareOnly,
-        };
+        var state = CreateFilterState(request);
 
         var sell = new HashSet<string>(
             config?.Shopping?.SellList ?? Array.Empty<string>(),
@@ -66,8 +51,6 @@ internal static class ItemReferenceService
                 continue;
 
             total++;
-            if (matches.Count >= 2000)
-                continue;
 
             var codeName = item.CodeName ?? string.Empty;
             var hasPickup = pickup.TryGetValue(codeName, out var pickupOnlyChar);
@@ -110,6 +93,29 @@ internal static class ItemReferenceService
             Available = true,
             Total = total,
             Items = matches.ToArray(),
+        };
+    }
+
+    private static FilterState CreateFilterState(ItemSearchRequest request)
+    {
+        return new FilterState
+        {
+            Query = (request.Query ?? string.Empty).Trim(),
+            Categories = ToSet(request.Categories),
+            WeaponTypes = ToIntSet(request.WeaponTypes),
+            ArmorRaces = ToSet(request.ArmorRaces),
+            ArmorStyles = ToSet(request.ArmorStyles),
+            ArmorParts = ToIntSet(request.ArmorParts),
+            ShieldRaces = ToSet(request.ShieldRaces),
+            AccessoryTypes = ToSet(request.AccessoryTypes),
+            AccessoryRaces = ToSet(request.AccessoryRaces),
+            Gender = NormalizeGender(request.Gender),
+            DegreeFrom = Math.Max(0, request.DegreeFrom),
+            DegreeTo = Math.Max(0, request.DegreeTo),
+            LevelFrom = Math.Max(0, request.LevelFrom),
+            LevelTo = Math.Max(0, request.LevelTo),
+            CashMode = (request.CashMode ?? string.Empty).Trim().ToLowerInvariant(),
+            RareOnly = request.RareOnly,
         };
     }
 
@@ -593,6 +599,67 @@ internal static class ItemReferenceService
         }
 
         return result;
+    }
+
+    public static string GetCharacterIconFile(string profile, uint modelId)
+    {
+        if (modelId == 0)
+            return null;
+
+        var cacheKey = $"{profile.Trim().ToLowerInvariant()}|{modelId}";
+        if (CharacterIconCache.TryGetValue(cacheKey, out var cached))
+            return cached;
+
+        try
+        {
+            var ensureError = ManagerReferenceService.EnsureDatabase(profile);
+            if (!string.IsNullOrWhiteSpace(ensureError))
+                return null;
+
+            var source = ManagerProfileStore.GetSkillIconSource(profile);
+            var databasePath = Path.Combine(
+                AppContext.BaseDirectory,
+                "Data",
+                "References",
+                source.InstallHash + ".sqlite"
+            );
+            if (!File.Exists(databasePath))
+                return null;
+
+            using var connection = new SqliteConnection(
+                new SqliteConnectionStringBuilder
+                {
+                    DataSource = databasePath,
+                    Mode = SqliteOpenMode.ReadOnly,
+                    Pooling = true,
+                }.ToString()
+            );
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT \"Value\" FROM \"ref_character\" WHERE \"Key\" = $key LIMIT 1;";
+            command.Parameters.AddWithValue("$key", modelId.ToString(CultureInfo.InvariantCulture));
+            var json = command.ExecuteScalar() as string;
+            if (string.IsNullOrWhiteSpace(json))
+                return null;
+
+            using var document = JsonDocument.Parse(json);
+            var iconFile = document.RootElement.TryGetProperty("AssocFileIcon", out var iconElement)
+                ? iconElement.GetString()
+                : null;
+            IconFileCacheSet(cacheKey, iconFile ?? string.Empty);
+            return iconFile;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static void IconFileCacheSet(string key, string value)
+    {
+        if (CharacterIconCache.Count > 2048)
+            CharacterIconCache.Clear();
+        CharacterIconCache[key] = value;
     }
 
     public static bool TryGetItemByCodeName(string profile, string codeName, out ItemReferenceInfo info)

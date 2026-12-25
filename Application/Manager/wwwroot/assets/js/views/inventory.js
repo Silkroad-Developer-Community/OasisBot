@@ -1,16 +1,15 @@
 import { api, getProfileSyncTargets, saveProfileConfig } from '../api.js';
 import { state, findSessionForProfile } from '../state.js';
-import { createRareGlow, createTextElement, isRareSoX, refreshIcons, setMessage, setRareEdgeUrl } from '../ui/dom.js';
+import { createRareGlow, createTextElement, isRareSoX, refreshIcons, setMessage, setRareEdgeUrl, setViewStatus } from '../ui/dom.js';
 import { createContextMenu } from '../ui/context-menu.js';
 import { showItemInfo } from '../ui/item-info.js';
 import { attachItemTooltip } from '../ui/item-tooltip.js';
 import { openItemContextMenu } from '../ui/item-context-menu.js';
 import { createInitials } from '../ui/format.js';
 import { createItemIconElement } from '../ui/item-icon.js';
+import { renderLazyList } from '../ui/lazy-list.js';
 
 const inventorySection = document.getElementById('inventory-section');
-const inventoryCharacter = document.getElementById('inventory-character');
-const inventoryStatus = document.getElementById('inventory-status');
 const inventoryTabs = document.getElementById('inventory-tabs');
 const inventorySearch = document.getElementById('inventory-search');
 const inventoryCapacity = document.getElementById('inventory-capacity');
@@ -29,6 +28,7 @@ let selectedKey = '';
 let searchText = '';
 let draggedItem = null;
 let saveQueue = Promise.resolve();
+let inventoryLazyList = null;
 
 function normalizeConfig(raw) {
   const source = raw || {};
@@ -369,10 +369,7 @@ function renderItems() {
   const itemsBySlot = new Map();
   for (const item of container.items || []) itemsBySlot.set(Number(item.slot), item);
 
-  const pagesHost = document.createElement('div');
-  pagesHost.className = 'inventory-pages';
-
-  for (const actualPage of pageOrder) {
+  const renderPage = (actualPage) => {
     const pageElement = document.createElement('div');
     pageElement.className = 'inventory-page';
     if (pageCount > 1) {
@@ -414,30 +411,46 @@ function renderItems() {
     }
 
     pageElement.append(grid);
-    pagesHost.append(pageElement);
-  }
+    return pageElement;
+  };
 
+  const pagesHost = document.createElement('div');
+  pagesHost.className = 'inventory-pages';
   inventoryItems.append(pagesHost);
+  inventoryLazyList?.disconnect();
+  const sentinel = document.createElement('div');
+  sentinel.className = 'lazy-list-sentinel';
+  inventoryLazyList = renderLazyList({
+    container: pagesHost,
+    items: pageOrder,
+    batchSize: 1,
+    root: null,
+    rootMargin: '350px',
+    sentinel,
+    renderItem: renderPage
+  });
 }
 
 function renderInventory() {
   if (!state.selectedProfile) {
     inventorySection.hidden = true;
+    setViewStatus('inventory', '');
     return;
   }
 
   inventorySection.hidden = false;
-  inventoryCharacter.textContent = inventoryState?.character ? `${inventoryState.character}${inventoryState.level ? ` · Level ${inventoryState.level}` : ''}` : state.selectedProfile;
-
+  let statusText;
   if (!inventoryConfig) {
-    inventoryStatus.textContent = 'Loading inventory settings...';
+    statusText = 'Loading inventory settings...';
   } else if (!sessionRunning) {
-    inventoryStatus.textContent = `Editing inventory settings for ${state.selectedProfile}. Start a worker to view live containers.`;
+    statusText = `Editing inventory settings for ${state.selectedProfile}. Start a worker to view live containers.`;
   } else if (stateError) {
-    inventoryStatus.textContent = stateError;
+    statusText = stateError;
   } else {
-    inventoryStatus.textContent = `Live inventory for ${inventoryState?.character || state.selectedProfile}.`;
+    const character = inventoryState?.character ? `${inventoryState.character}${inventoryState.level ? ` · Level ${inventoryState.level}` : ''}` : state.selectedProfile;
+    statusText = `Live inventory for ${character}.`;
   }
+  setViewStatus('inventory', statusText);
 
   renderTabs();
   renderCapacity();

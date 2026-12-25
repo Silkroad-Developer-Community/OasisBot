@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text.Json;
@@ -21,6 +23,14 @@ internal static class SessionEndpoints
                 .Services.ExecutePythonAsync(request.Target, request.Source, request.Args)
                 .ConfigureAwait(false);
             return ManagerApiResponses.Json(HttpStatusCode.OK, result);
+        });
+
+        router.MapGet("/v1/python/functions", context =>
+        {
+            return ManagerApiResponses.Json(
+                HttpStatusCode.OK,
+                new { Functions = ReadPythonFunctions() }
+            );
         });
 
         router.MapGet("/v1/sessions", async context =>
@@ -86,6 +96,24 @@ internal static class SessionEndpoints
                         response.CharacterRace = workerState.CharacterRace;
                         response.CharacterUniqueId = workerState.CharacterUniqueId;
                         response.CharacterPortrait = workerState.CharacterPortrait;
+                        response.ServerName = workerState.ServerName;
+                        response.X = workerState.X;
+                        response.Y = workerState.Y;
+                        response.Z = workerState.Z;
+                        response.Region = workerState.Region;
+                        response.Health = workerState.Health;
+                        response.MaximumHealth = workerState.MaximumHealth;
+                        response.Mana = workerState.Mana;
+                        response.MaximumMana = workerState.MaximumMana;
+                        response.Experience = workerState.Experience;
+                        response.MaximumExperience = workerState.MaximumExperience;
+                        response.SkillExperience = workerState.SkillExperience;
+                        response.SkillPoints = workerState.SkillPoints;
+                        response.StatPoints = workerState.StatPoints;
+                        response.BerzerkPoints = workerState.BerzerkPoints;
+                        response.Gold = workerState.Gold;
+                        response.Strength = workerState.Strength;
+                        response.Intelligence = workerState.Intelligence;
                     }
                 }
                 else
@@ -180,5 +208,55 @@ internal static class SessionEndpoints
 
             return ManagerApiResponses.Json(HttpStatusCode.OK, new { stopped = true });
         });
+    }
+
+    private static object[] ReadPythonFunctions()
+    {
+        var stubPath = Path.Combine(
+            AppContext.BaseDirectory,
+            "Data",
+            "Python",
+            "Plugins",
+            "OasisBot.pyi"
+        );
+        if (!File.Exists(stubPath))
+            return Array.Empty<object>();
+
+        var functions = new List<object>();
+        var group = "General";
+        foreach (var rawLine in File.ReadLines(stubPath))
+        {
+            var line = rawLine.TrimStart('\uFEFF');
+            var trimmed = line.Trim();
+            if (trimmed.StartsWith("# ", StringComparison.Ordinal))
+            {
+                var comment = trimmed.Substring(2).Trim();
+                if (
+                    !comment.StartsWith("Auto-generated", StringComparison.OrdinalIgnoreCase)
+                    && !comment.StartsWith("Generated:", StringComparison.OrdinalIgnoreCase)
+                )
+                    group = comment;
+                continue;
+            }
+
+            if (!trimmed.StartsWith("def ", StringComparison.Ordinal))
+                continue;
+            var openParen = trimmed.IndexOf('(');
+            if (openParen <= 4)
+                continue;
+            var name = trimmed.Substring(4, openParen - 4).Trim();
+            if (name.Length == 0)
+                continue;
+            functions.Add(
+                new
+                {
+                    Name = name,
+                    Signature = trimmed,
+                    Group = group,
+                }
+            );
+        }
+
+        return functions.ToArray();
     }
 }

@@ -2,9 +2,9 @@
 .client-group { display: grid; gap: 5px; }
 .client-header { display: flex; align-items: flex-start; gap: 8px; text-align: left; padding: 7px 9px; background: var(--surface-2); border-color: var(--border); }
 .client-header .lucide { margin-top: 2px; }
-.client-header-text { display: grid; gap: 2px; min-width: 0; }
+.client-header-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
 .client-name { font-weight: 600; }
-.client-path { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.client-path { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .client-profiles { display: grid; gap: 4px; padding-left: 14px; }
 .client-profiles button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; text-align: left; padding: 6px 9px; }
 .client-profiles button.selected { background: var(--accent-bg); border-color: var(--accent-border); color: var(--accent-text); font-weight: 600; }
@@ -55,6 +55,9 @@
 .context-menu-separator { height: 1px; margin: 4px 0; background: var(--border); }
 .context-menu-danger:not(:disabled) { color: var(--danger); }
 .context-menu-label { flex: 1; }
+.context-menu-check { color: var(--accent-text); font-size: 11px; font-weight: 700; }
+.context-menu-checked { color: var(--accent-text); }
+.context-menu-detail { margin-left: 8px; color: var(--muted); font-size: 10px; font-weight: 500; white-space: nowrap; }
 .context-menu-arrow { margin-left: 10px; color: var(--muted); }
 
 /* Revamped dashboard components */
@@ -63,9 +66,9 @@
 .client-header { display: flex; align-items: flex-start; gap: 9px; text-align: left; padding: 9px 10px; background: var(--surface-2); border-color: var(--border); border-radius: var(--radius-md); }
 .client-header:hover:not(:disabled) { border-color: var(--border-strong); }
 .client-header .lucide { margin-top: 2px; color: var(--accent-text); }
-.client-header-text { display: grid; gap: 2px; min-width: 0; }
+.client-header-text { display: grid; gap: 2px; min-width: 0; flex: 1 1 auto; overflow: hidden; }
 .client-name { font-weight: 650; }
-.client-path { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.client-path { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .client-profiles { display: grid; gap: 5px; padding-left: 10px; }
 .client-profiles button { display: flex; align-items: center; justify-content: flex-start; gap: 9px; text-align: left; padding: 7px 10px; background: transparent; border-color: transparent; font-weight: 500; }
 .client-profiles button:hover:not(:disabled) { background: var(--surface-2); }
@@ -80,6 +83,8 @@
 .actions-buttons { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .actions-buttons button { flex: 0 0 auto; padding: 6px 9px; font-size: 12px; }
 #actions .danger-action:not(:disabled) { color: var(--danger); }
+.actions-status { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.35; text-align: center; overflow-wrap: anywhere; }
+.actions-status[hidden] { display: none; }
 .actions-message { margin: 0; padding: 6px 8px; border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--danger) 12%, transparent); color: var(--danger); font-size: 11px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .actions-message[hidden], #actions[hidden], #autologin-section[hidden], #setup-section[hidden], #training-section[hidden], #skills-section[hidden], #leveling-section[hidden], #protection-section[hidden], #inventory-section[hidden], #items-section[hidden] { display: none; }
 #setup-section { width: 100%; max-width: 1240px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }

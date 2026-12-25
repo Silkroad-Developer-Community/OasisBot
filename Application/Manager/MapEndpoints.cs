@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -369,6 +369,23 @@ internal static class MapEndpoints
             return ManagerApiResponses.Worker(workerResponse);
         });
 
+        router.MapGet("/v1/profiles/{profile}/map/overview/{gx}/{gy}", context =>
+        {
+            var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            if (
+                !byte.TryParse(context.RouteValue("gx"), out var groupX)
+                || !byte.TryParse(context.RouteValue("gy"), out var groupY)
+                || groupX > 15
+                || groupY > 15
+            )
+                return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Map overview tile was not found.");
+
+            var bytes = MapTileService.GetOverviewRgba(profile, groupX, groupY);
+            if (bytes == null || bytes.Length == 0)
+                return ManagerApiResponses.Bytes(new byte[MapTileService.OverviewByteLength], "application/octet-stream");
+            return ManagerApiResponses.Bytes(bytes, "application/octet-stream");
+        });
+
         router.MapGet("/v1/profiles/{profile}/map/sector/{x}/{y}", context =>
         {
             var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
@@ -380,9 +397,12 @@ internal static class MapEndpoints
 
             var dungeonName = ReadQueryString(context.Request.Query, "dungeon");
             var floorName = ReadQueryString(context.Request.Query, "floor");
-            var bytes = MapTileService.GetSectorPng(profile, sectorX, sectorY, dungeonName, floorName);
+            var scale = 1;
+            if (int.TryParse(ReadQueryString(context.Request.Query, "scale"), out var requestedScale))
+                scale = Math.Clamp(requestedScale, 1, 4);
+            var bytes = MapTileService.GetSectorPng(profile, sectorX, sectorY, dungeonName, floorName, scale);
             if (bytes == null || bytes.Length == 0)
-                return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Map sector is unavailable.");
+                return ManagerApiResponses.Bytes(MapTileService.EmptySectorPng, "image/png");
 
             return ManagerApiResponses.Bytes(bytes, "image/png");
         });

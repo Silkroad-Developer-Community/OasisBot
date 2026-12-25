@@ -50,6 +50,23 @@ internal static class PetEndpoints
             return ManagerApiResponses.Json(HttpStatusCode.OK, response);
         });
 
+        router.MapGet("/v1/profiles/{profile}/pets/icon/{model}", context =>
+        {
+            var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            if (!uint.TryParse(context.RouteValue("model"), out var modelId) || modelId == 0)
+                return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Pet icon was not found.");
+
+            var iconFile = ItemReferenceService.GetCharacterIconFile(profile, modelId);
+            if (string.IsNullOrWhiteSpace(iconFile))
+                return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Pet icon is unavailable.");
+
+            var bytes = SkillIconService.GetIconPngByPath(profile, iconFile);
+            if (bytes == null || bytes.Length == 0)
+                return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Pet icon is unavailable.");
+
+            return ManagerApiResponses.Bytes(bytes, "image/png");
+        });
+
         router.MapPost("/v1/profiles/{profile}/pets/action", async context =>
         {
             var request = context.ReadJson<PetActionRequest>();

@@ -1,7 +1,11 @@
+import { state } from '../state.js';
+
 const actionsContainer = document.getElementById('actions');
 const actionsButtons = document.getElementById('actions-buttons');
+const actionsStatusElement = document.getElementById('actions-status');
 const messageElement = document.getElementById('actions-message');
 const MESSAGE_TIMEOUT_MS = 5000;
+const viewStatuses = new Map();
 let messageTimer = null;
 
 export function createIcon(name) {
@@ -82,10 +86,28 @@ export function createTextElement(tag, className, text) {
   return element;
 }
 
+function renderViewStatus() {
+  if (!actionsStatusElement) return;
+  const value = viewStatuses.get(state.activeView) || '';
+  actionsStatusElement.textContent = value;
+  actionsStatusElement.hidden = !value;
+}
+
+export function setViewStatus(view, text) {
+  const value = String(text ?? '').trim();
+  if (value) viewStatuses.set(view, value);
+  else viewStatuses.delete(view);
+  if (!view || state.activeView === view) renderViewStatus();
+}
+
+export function refreshViewStatus() {
+  renderViewStatus();
+}
+
 function clearMessageElement() {
   messageElement.textContent = '';
   messageElement.hidden = true;
-  if (!actionsButtons?.childElementCount) {
+  if (!actionsButtons?.childElementCount && actionsStatusElement?.hidden !== false) {
     actionsContainer.hidden = true;
   }
 }

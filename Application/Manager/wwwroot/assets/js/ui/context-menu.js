@@ -14,6 +14,8 @@ import { refreshIcons } from './dom.js';
  */
 export function createContextMenu() {
   let openMenus = [];
+  let openSubmenus = [];
+  let lastMenuPosition = null;
   let closeTimer = null;
 
   const clearCloseTimer = () => {
@@ -35,6 +37,8 @@ export function createContextMenu() {
     clearCloseTimer();
     for (const menu of openMenus) menu.remove();
     openMenus = [];
+    openSubmenus = [];
+    lastMenuPosition = null;
     window.removeEventListener('pointerdown', handlePointerDown, true);
     window.removeEventListener('keydown', handleKeyDown);
     window.removeEventListener('resize', hide);
@@ -67,9 +71,16 @@ export function createContextMenu() {
   };
 
   const runItemAction = async (item) => {
-    hide();
+    const menuPosition = lastMenuPosition;
+    if (!item.keepOpen) hide();
     try {
-      await item.action?.();
+      const result = await item.action?.();
+      if (item.keepOpen) {
+        const nextItems = typeof item.refresh === 'function' ? item.refresh() : result;
+        if (Array.isArray(nextItems) && menuPosition) {
+          show(menuPosition.x, menuPosition.y, nextItems);
+        }
+      }
     } catch (error) {
       console.error(error);
     }
@@ -156,6 +167,20 @@ export function createContextMenu() {
       label.className = 'context-menu-label';
       label.textContent = item.label;
       button.append(label);
+      if (item.checked) {
+        const check = document.createElement('span');
+        check.className = 'context-menu-check';
+        check.textContent = '✓';
+        check.setAttribute('aria-hidden', 'true');
+        button.append(check);
+        button.classList.add('context-menu-checked');
+      }
+      if (item.detail) {
+        const detail = document.createElement('span');
+        detail.className = 'context-menu-detail';
+        detail.textContent = String(item.detail);
+        button.append(detail);
+      }
       button.disabled = Boolean(item.disabled);
       if (item.danger) button.classList.add('context-menu-danger');
 
@@ -171,6 +196,12 @@ export function createContextMenu() {
           if (!submenu) return;
           const menu = submenu;
           submenu = null;
+          const nested = openSubmenus.filter((entry) => entry.triggerButton !== button && menu.contains(entry.triggerButton));
+          for (const entry of nested) {
+            if (openSubmenus.includes(entry)) entry.remove();
+          }
+          const entryIndex = openSubmenus.findIndex((entry) => entry.triggerButton === button);
+          if (entryIndex >= 0) openSubmenus.splice(entryIndex, 1);
           const index = openMenus.indexOf(menu);
           if (index >= 0) openMenus.splice(index, 1);
           menu.remove();
@@ -179,10 +210,17 @@ export function createContextMenu() {
         const showSubmenu = () => {
           if (submenu || button.disabled) return;
           clearCloseTimer();
+          const siblings = openSubmenus.filter(
+            (entry) => entry.triggerButton !== button && !entry.element?.contains(button)
+          );
+          for (const entry of siblings) {
+            if (openSubmenus.includes(entry)) entry.remove();
+          }
           const buttonRect = button.getBoundingClientRect();
           const menu = buildMenu(item.submenu, 0, 0, buttonRect);
           if (!menu) return;
           submenu = menu;
+          openSubmenus.push({ triggerButton: button, element: menu, remove: removeSubmenu });
           submenu.addEventListener('mouseenter', clearCloseTimer);
           submenu.addEventListener('mouseleave', scheduleSubmenuClose);
         };
@@ -222,6 +260,7 @@ export function createContextMenu() {
     hide();
     const root = buildMenu(items, clientX, clientY, null);
     if (!root) return;
+    lastMenuPosition = { x: clientX, y: clientY };
 
     window.addEventListener('pointerdown', handlePointerDown, true);
     window.addEventListener('keydown', handleKeyDown);

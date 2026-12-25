@@ -82,6 +82,14 @@ export function renderActions() {
     button.append(createIcon(definition.icon), createText(definition.label));
     actionsButtons.append(button);
   }
+
+  const consoleButton = document.createElement('button');
+  consoleButton.type = 'button';
+  consoleButton.dataset.consoleToggle = 'true';
+  consoleButton.title = 'Toggle console';
+  if (state.consoleOpen) consoleButton.classList.add('active');
+  consoleButton.append(createIcon('terminal'), createText('Console'));
+  actionsButtons.append(consoleButton);
   refreshIcons();
 }
 
@@ -122,6 +130,7 @@ export async function refreshProfileState() {
   state.profileState = profileState;
   renderActions();
   updateAuthPrompt(profile, profileState?.authPrompt || null);
+  window.dispatchEvent(new CustomEvent('profile-state-changed', { detail: { profile } }));
 }
 
 async function executeProfileAction(action, profile) {
@@ -215,6 +224,13 @@ export async function runActionOnProfiles(action, refresh, profiles) {
 export function initActions({ refresh }) {
   actionsContainer.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-action]');
-    if (button) runAction(button.dataset.action, refresh);
+    if (!button) return;
+    const active = state.selectedProfile;
+    const selected = (state.selectedProfiles || []).filter(Boolean);
+    const activeSelected = selected.some((profile) => profile.toLowerCase() === (active || '').toLowerCase());
+    const targets = activeSelected && selected.length > 0 ? selected : active ? [active] : [];
+    if (!targets.length) return;
+    if (targets.length > 1) void runActionOnProfiles(button.dataset.action, refresh, targets);
+    else void runAction(button.dataset.action, refresh, targets[0]);
   });
 }

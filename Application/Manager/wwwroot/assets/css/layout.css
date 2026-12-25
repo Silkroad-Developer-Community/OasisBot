@@ -9,6 +9,8 @@ aside { width: 280px; padding: 20px; background: var(--surface); border-right: 1
 .sidebar-brand-text { margin: 0; white-space: nowrap; }
 .sidebar-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: auto; }
 #profile-sidebar.collapsed .sidebar-brand-text { display: none; }
+#profile-sidebar.collapsed .sidebar-brand-icon { display: none; }
+#profile-sidebar.collapsed .sidebar-brand { display: none; }
 #profile-sidebar.collapsed .sidebar-brand { justify-content: center; }
 #profile-sidebar.collapsed .sidebar-header { justify-content: center; }
 .icon-button { width: 34px; height: 34px; padding: 0; flex: 0 0 auto; border-color: var(--border); background: var(--surface-2); color: var(--muted); }

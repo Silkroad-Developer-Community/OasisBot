@@ -20,7 +20,7 @@
     <link rel="stylesheet" href="/assets/css/views/pets.css" />
     <link rel="stylesheet" href="/assets/css/views/quests.css" />
     <link rel="stylesheet" href="/assets/css/views/quality-of-life.css" />
-    <link rel="stylesheet" href="/assets/css/side-panel.css" />
+    <link rel="stylesheet" href="/assets/css/console.css" />
   </head>
   <body>
     <div class="layout" id="layout">
@@ -125,10 +125,6 @@
         </section>
         <section id="view-training" class="view" hidden>
           <section id="training-section" hidden>
-            <div class="section-heading">
-              <h3>Training</h3>
-            </div>
-            <p id="training-status" class="muted"></p>
             <div class="training-grid">
               <article class="training-card">
                 <h4>Plan</h4>
@@ -237,11 +233,6 @@
         </section>
         <section id="view-skills" class="view" hidden>
           <section id="skills-section" hidden>
-            <div class="section-heading">
-              <h3>Skills</h3>
-              <span id="skills-character" class="muted"></span>
-            </div>
-            <p id="skills-status" class="muted"></p>
             <div class="skills-toolbar">
               <label class="check-row"><input id="skills-show-attacks" type="checkbox" /> Show attacks</label>
               <label class="check-row"><input id="skills-show-buffs" type="checkbox" /> Show buffs</label>
@@ -330,10 +321,6 @@
         </section>
         <section id="view-leveling" class="view" hidden>
           <section id="leveling-section" hidden>
-            <div class="section-heading">
-              <h3>Leveling</h3>
-            </div>
-            <p id="leveling-status" class="muted"></p>
             <div class="leveling-grid">
               <fieldset class="leveling-section">
                 <legend>Stat points</legend>
@@ -404,10 +391,6 @@
         </section>
         <section id="view-protection" class="view" hidden>
           <section id="protection-section" hidden>
-            <div class="section-heading">
-              <h3>Protection</h3>
-            </div>
-            <p id="protection-status" class="muted"></p>
             <div class="protection-grid">
               <fieldset class="protection-section">
                 <legend>Recovery</legend>
@@ -455,17 +438,21 @@
               </fieldset>
               <fieldset class="protection-section">
                 <legend>Potion cooldowns</legend>
-                <label class="inline-number-field">Chinese flat potion (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="chinesePotionCooldownMs" /></label>
-                <label class="inline-number-field">Chinese % potion (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="chinesePercentPotionCooldownMs" /></label>
-                <label class="inline-number-field">European flat potion (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="europeanPotionCooldownMs" /></label>
-                <label class="inline-number-field">European % potion (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="europeanPercentPotionCooldownMs" /></label>
+                <div class="protection-2x2-grid">
+                  <label class="inline-number-field">Chinese flat potion (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="chinesePotionCooldownMs" /></label>
+                  <label class="inline-number-field">Chinese % potion (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="chinesePercentPotionCooldownMs" /></label>
+                  <label class="inline-number-field">European flat potion (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="europeanPotionCooldownMs" /></label>
+                  <label class="inline-number-field">European % potion (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="europeanPercentPotionCooldownMs" /></label>
+                </div>
               </fieldset>
               <fieldset class="protection-section">
                 <legend>Pills and bad status</legend>
-                <label class="check-row"><input type="checkbox" data-protection-option="useUniversalPills" /> Use universal pills</label>
-                <label class="check-row"><input type="checkbox" data-protection-option="useAbnormalStatePotion" /> Use abnormal state recovery potions</label>
-                <label class="inline-number-field">Universal / abnormal pill cooldown (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="universalPillCooldownMs" /></label>
-                <label class="inline-number-field">Purification pill cooldown (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="purificationPillCooldownMs" /></label>
+                <div class="protection-2x2-grid">
+                  <label class="check-row"><input type="checkbox" data-protection-option="useUniversalPills" /> Use universal pills</label>
+                  <label class="inline-number-field">Universal / abnormal pill cooldown (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="universalPillCooldownMs" /></label>
+                  <label class="check-row"><input type="checkbox" data-protection-option="useAbnormalStatePotion" /> Use abnormal state recovery potions</label>
+                  <label class="inline-number-field">Purification pill cooldown (ms)<input type="number" min="0" max="60000" step="50" data-protection-number="purificationPillCooldownMs" /></label>
+                </div>
               </fieldset>
               <fieldset class="protection-section">
                 <legend>Pet</legend>
@@ -510,11 +497,6 @@
         </section>
         <section id="view-inventory" class="view" hidden>
           <section id="inventory-section" hidden>
-            <div class="section-heading">
-              <h3>Inventory</h3>
-              <span id="inventory-character" class="muted"></span>
-            </div>
-            <p id="inventory-status" class="muted"></p>
             <div id="inventory-tabs" class="inventory-tabs" role="tablist" aria-label="Inventory containers"></div>
             <div class="inventory-layout">
               <article class="inventory-card inventory-list-card">
@@ -531,22 +513,12 @@
         </section>
         <section id="view-pets" class="view" hidden>
           <section id="pet-section" hidden>
-            <div class="section-heading">
-              <h3>Pets</h3>
-              <span id="pet-character" class="muted"></span>
-            </div>
-            <p id="pet-status" class="muted"></p>
             <p id="pet-target" class="muted"></p>
             <div id="pet-list" class="pet-list"></div>
           </section>
         </section>
         <section id="view-quests" class="view" hidden>
           <section id="quest-section" hidden>
-            <div class="section-heading">
-              <h3>Quests</h3>
-              <span id="quest-character" class="muted"></span>
-            </div>
-            <p id="quest-status" class="muted"></p>
             <div id="quest-dialog" class="quest-dialog" hidden></div>
             <div id="quest-list" class="quest-list"></div>
             <div class="section-heading quest-available-heading">
@@ -563,10 +535,6 @@
         </section>
         <section id="view-items" class="view" hidden>
           <section id="items-section" hidden>
-            <div class="section-heading">
-              <h3>Items</h3>
-            </div>
-            <p id="items-status" class="muted"></p>
             <div class="items-shop-layout">
               <fieldset class="training-section items-shop-catalog-section">
                 <legend>Shop goods</legend>
@@ -693,13 +661,6 @@
               </div>
               <div class="items-filter-actions">
                 <button id="items-search-button" type="button"><i data-lucide="search"></i> Search</button>
-                <button id="items-filter-sell" type="button">Set sell</button>
-                <button id="items-filter-clear-sell" type="button">Clear sell</button>
-                <button id="items-filter-store" type="button">Set store</button>
-                <button id="items-filter-clear-store" type="button">Clear store</button>
-                <button id="items-filter-pickup" type="button">Set pickup</button>
-                <button id="items-filter-pickup-char" type="button">Pickup only char</button>
-                <button id="items-filter-clear-pickup" type="button">Clear pickup</button>
               </div>
               <p id="items-filter-status" class="muted"></p>
               <div class="items-table-wrap">
@@ -723,11 +684,6 @@
         </section>
         <section id="view-chat" class="view" hidden>
           <section id="chat-section" hidden>
-            <div class="section-heading">
-              <h3>Chat</h3>
-              <span id="chat-character" class="muted"></span>
-            </div>
-            <p id="chat-status" class="muted"></p>
             <article class="chat-card">
               <div id="chat-messages" class="chat-messages"></div>
               <form id="chat-form" class="chat-composer" autocomplete="off">
@@ -758,12 +714,6 @@
         </section>
         <section id="view-party" class="view" hidden>
           <section id="party-section" hidden>
-            <div class="section-heading">
-              <h3>Party</h3>
-              <span id="party-character" class="muted"></span>
-            </div>
-            <p id="party-status" class="party-status"></p>
-
             <div id="party-invite-banner" class="party-invite-banner" hidden>
               <div class="party-invite-banner-main">
                 <strong id="party-invite-title">Party invitation</strong>
@@ -991,14 +941,6 @@
         </section>
         <section id="view-map" class="view" hidden>
           <section id="map-section" hidden>
-            <div class="section-heading map-heading">
-              <div class="map-heading-title">
-                <h3>Map</h3>
-                <span id="map-character" class="muted"></span>
-              </div>
-              <span class="map-live-badge"><i data-lucide="radio"></i> Live</span>
-            </div>
-            <p id="map-status" class="map-status" role="status" aria-live="polite">Select a profile and start a worker to view the live map.</p>
             <div class="map-layout">
               <article class="map-main-card">
                 <div class="map-toolbar">
@@ -1046,47 +988,28 @@
                   </div>
                 </div>
                 <div id="map-viewport" class="map-viewport" tabindex="0" aria-label="Region map mockup">
-                  <svg id="map-canvas" class="map-canvas" viewBox="0 0 1000 700" role="img" aria-label="Interactive mock region map">
-                    <defs>
-                      <linearGradient id="map-terrain-gradient" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" stop-color="#14251c" />
-                        <stop offset="50%" stop-color="#172c21" />
-                        <stop offset="100%" stop-color="#101d18" />
-                      </linearGradient>
-                      <radialGradient id="map-glow" cx="50%" cy="50%" r="50%">
-                        <stop offset="0%" stop-color="#58a6ff" stop-opacity="0.38" />
-                        <stop offset="100%" stop-color="#58a6ff" stop-opacity="0" />
-                      </radialGradient>
-                    </defs>
-                    <g id="map-root">
-                      <g id="map-terrain"></g>
-                      <g id="map-navmesh"></g>
-                      <g id="map-grid"></g>
-                      <g id="map-navlinks"></g>
-                      <g id="map-route"></g>
-                      <g id="map-party"></g>
-                      <g id="map-local-players"></g>
-                      <g id="map-player"></g>
-                      <g id="map-entities"></g>
-                    </g>
-                  </svg>
+                  <canvas id="map-canvas" class="map-canvas" role="img" aria-label="Interactive region map"></canvas>
+                  <canvas id="map-label-overlay" class="map-label-overlay" aria-hidden="true"></canvas>
                   <div class="map-region-chip">
                     <i data-lucide="map-pin"></i>
                     <span id="map-region-name">Loading region...</span>
                   </div>
-                  <div class="map-legend" aria-label="Map legend">
-                    <span><i class="map-legend-dot player"></i>You</span>
-                    <span><i class="map-legend-dot party"></i>Party</span>
-                    <span><i class="map-legend-dot local"></i>Local player</span>
-                    <span><i class="map-legend-dot other-player"></i>Player</span>
-                    <span><i class="map-legend-dot npc"></i>NPC</span>
-                    <span><i class="map-legend-dot teleporter"></i>Teleporter</span>
-                    <span><i class="map-legend-dot monster"></i>Monster</span>
-                    <span><i class="map-legend-dot item"></i>Item</span>
-                    <span><i class="map-legend-dot cos"></i>COS</span>
-                    <span><i class="map-legend-line"></i>Route</span>
-                    <span><i class="map-legend-ring"></i>Training area</span>
-                  </div>
+                  <details id="map-legend" class="map-legend" open>
+                    <summary><i data-lucide="list"></i><span>Legend</span></summary>
+                    <div class="map-legend-items" aria-label="Map legend">
+                      <span><i class="map-legend-dot player"></i>You</span>
+                      <span><i class="map-legend-dot party"></i>Party</span>
+                      <span><i class="map-legend-dot local"></i>Local player</span>
+                      <span><i class="map-legend-dot other-player"></i>Player</span>
+                      <span><i class="map-legend-dot npc"></i>NPC</span>
+                      <span><i class="map-legend-dot teleporter"></i>Teleporter</span>
+                      <span><i class="map-legend-dot monster"></i>Monster</span>
+                      <span><i class="map-legend-dot item"></i>Item</span>
+                      <span><i class="map-legend-dot cos"></i>COS</span>
+                      <span><i class="map-legend-line"></i>Route</span>
+                      <span><i class="map-legend-ring"></i>Training area</span>
+                    </div>
+                  </details>
                   <div id="map-tooltip" class="map-tooltip" hidden></div>
                 </div>
                 <div class="map-footer">
@@ -1112,9 +1035,6 @@
         </section>
         <section id="view-quality-of-life" class="view" hidden>
           <section id="quality-of-life-section">
-            <div class="section-heading">
-              <h3>Quality of Life</h3>
-            </div>
             <label class="check-row quality-of-life-toggle">
               <input id="quality-of-life-enabled" type="checkbox" />
               <span>Weapon switching</span>
@@ -1126,25 +1046,23 @@
           </section>
         </section>
         <div id="actions" hidden>
-          <div class="actions-header">
-            <span class="actions-title">Actions</span>
-            <span id="actions-profile" class="actions-profile muted"></span>
-          </div>
-          <div id="actions-buttons" class="actions-buttons"></div>
-          <p id="actions-message" class="actions-message" role="status" hidden></p>
-        </div>
-      </main>
-      <aside id="side-panel" aria-label="Logs and statistics">
-        <div id="side-panel-tabs" class="side-panel-tabs" aria-label="Side panel">
-          <div class="side-panel-tab-buttons">
-            <button type="button" data-panel="logs" title="Worker logs" aria-label="Worker logs" class="active" aria-current="page"><i data-lucide="terminal"></i><span>Logs</span></button>
-            <button type="button" data-panel="report" title="Statistics" aria-label="Statistics"><i data-lucide="activity"></i><span>Statistics</span></button>
-          </div>
-          <button id="toggle-side-panel" type="button" class="icon-button side-panel-toggle" title="Collapse logs and statistics" aria-label="Collapse logs and statistics" aria-expanded="true">
-            <i data-lucide="panel-right-close"></i>
-          </button>
-        </div>
-        <section id="side-panel-logs" class="side-panel-pane" role="tabpanel">
+          <div id="console-panel" class="console-panel" hidden>
+            <div class="console-header" role="button" tabindex="0" aria-label="Collapse console">
+              <div class="console-tabs" role="tablist" aria-label="Console sections">
+                <button type="button" data-console-tab="status" class="active" aria-selected="true"><i data-lucide="user-round"></i><span>Status</span></button>
+                <button type="button" data-console-tab="logs" aria-selected="false"><i data-lucide="terminal"></i><span>Logs</span></button>
+                <button type="button" data-console-tab="report" aria-selected="false"><i data-lucide="activity"></i><span>Statistics</span></button>
+                <button type="button" data-console-tab="python" aria-selected="false"><i data-lucide="file-code-2"></i><span>Python</span></button>
+              </div>
+            </div>
+            <div class="console-body">
+              <section id="console-status" class="console-pane" role="tabpanel">
+                <div class="status-scroll">
+                  <div id="console-status-content" class="status-content"></div>
+                </div>
+              </section>
+              <section id="console-logs" class="console-pane" role="tabpanel" hidden>
+
           <div class="side-pane-head">
             <div class="side-pane-title">
               <span class="side-pane-icon"><i data-lucide="terminal"></i></span>
@@ -1164,8 +1082,9 @@
             <label class="check-row worker-log-follow"><input id="worker-log-follow" type="checkbox" /> Always scroll down</label>
           </div>
           <pre id="worker-log-output">No worker log loaded.</pre>
-        </section>
-        <section id="side-panel-report" class="side-panel-pane" role="tabpanel" hidden>
+                      </section>
+              <section id="console-statistics" class="console-pane" role="tabpanel" hidden>
+
           <div class="side-pane-head">
             <div class="side-pane-title">
               <span class="side-pane-icon"><i data-lucide="activity"></i></span>
@@ -1222,8 +1141,45 @@
               </div>
             </details>
           </div>
-        </section>
-      </aside>
+                      </section>
+              <section id="console-python" class="console-pane" role="tabpanel" hidden>
+                <div class="python-console">
+                  <div class="python-console-toolbar">
+                    <span id="python-target" class="muted">No profile selected</span>
+                    <span class="python-shortcut muted">Ctrl+Enter to run · Tab inserts spaces</span>
+                    <button id="python-run" type="button"><i data-lucide="play"></i><span>Run</span></button>
+                  </div>
+                  <div class="python-console-layout">
+                    <div class="python-console-main">
+                      <div class="python-editor-wrap">
+                        <pre id="python-highlight" class="python-highlight" aria-hidden="true"><code id="python-highlight-code"></code></pre>
+                        <textarea id="python-editor" class="python-editor-input" spellcheck="false" wrap="off" aria-label="Python source code"></textarea>
+                      </div>
+                      <pre id="python-output" class="python-output" aria-live="polite">Run Python in the selected worker to see output.</pre>
+                    </div>
+                    <aside class="python-functions-sidebar" aria-label="Available oasisbot functions">
+                      <div class="python-functions-head">
+                        <strong>oasisbot</strong>
+                        <span id="python-functions-count" class="muted">0</span>
+                      </div>
+                      <input id="python-functions-search" class="python-functions-search" type="search" placeholder="Filter functions..." autocomplete="off" aria-label="Filter functions" />
+                      <div id="python-functions-list" class="python-functions-list"></div>
+                    </aside>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </div>
+          <div class="actions-header">
+            <span class="actions-title">Actions</span>
+            <span id="actions-profile" class="actions-profile muted"></span>
+          </div>
+          <div id="actions-buttons" class="actions-buttons"></div>
+          <p id="actions-status" class="actions-status" role="status" aria-live="polite" hidden></p>
+          <p id="actions-message" class="actions-message" role="status" hidden></p>
+        </div>
+      </main>
+
     </div>
     <div id="profile-hotkey-hint" class="profile-hotkey-hint" role="status" aria-live="polite" hidden></div>
     <div id="auth-prompt-modal" class="modal-backdrop" hidden>
@@ -1483,6 +1439,6 @@
       </div>
     </div>
     <script src="/assets/lucide.min.js"></script>
-    <script type="module" src="/assets/js/main.js"></script>
+    <script type="module" src="/assets/js/main.js?v=20261225"></script>
   </body>
 </html>

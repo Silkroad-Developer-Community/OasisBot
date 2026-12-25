@@ -65,7 +65,7 @@ internal sealed class LoopbackHttpTransport : IManagerTransport
                 return;
             }
 
-            _ = ProcessRequestAsync(context, handler);
+            _ = Task.Run(() => ProcessRequestAsync(context, handler));
         }
     }
 
@@ -176,6 +176,9 @@ internal sealed class LoopbackHttpTransport : IManagerTransport
 
         context.Response.StatusCode = (int)response.StatusCode;
         context.Response.ContentType = contentType;
+        context.Response.Headers["Cache-Control"] = "no-store, no-cache, must-revalidate";
+        context.Response.Headers["Pragma"] = "no-cache";
+        context.Response.Headers["Expires"] = "0";
         context.Response.ContentLength64 = payload.Length;
         await context.Response.OutputStream.WriteAsync(payload).ConfigureAwait(false);
     }

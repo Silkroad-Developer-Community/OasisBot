@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -429,7 +429,7 @@ namespace OasisBot.Python
             var scriptRoute = new List<object>();
             if (scriptRunning && ScriptManager.Commands != null)
             {
-                var walkScript = ScriptManager.GetWalkScript();
+                var walkScript = ScriptManager.GetWalkScript(Math.Max(0, ScriptManager.CurrentLineIndex));
                 if (walkScript != null && walkScript.Count > 0)
                 {
                     foreach (var scriptPosition in walkScript)

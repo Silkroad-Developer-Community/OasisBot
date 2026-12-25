@@ -229,6 +229,7 @@ export function renderProfiles() {
     const path = document.createElement('span');
     path.className = 'client-path';
     path.textContent = client.installPath;
+    path.title = client.installPath;
     headerText.append(name, path);
     header.append(createIcon('server'), headerText);
     header.addEventListener('click', (event) => {

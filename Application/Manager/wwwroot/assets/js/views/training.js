@@ -1,10 +1,9 @@
 ﻿import { api, saveProfileConfig } from '../api.js';
 import { state } from '../state.js';
 import { switchView } from './navigation.js';
-import { createTextElement, refreshIcons, setMessage } from '../ui/dom.js';
+import { createTextElement, refreshIcons, setMessage, setViewStatus } from '../ui/dom.js';
 
 const trainingSection = document.getElementById('training-section');
-const trainingStatus = document.getElementById('training-status');
 const trainingCharacter = document.getElementById('training-character');
 const trainingReportStatus = document.getElementById('training-report-status');
 const trainingStats = document.getElementById('training-stats');
@@ -521,7 +520,7 @@ function updateHeader() {
   const plan = training.plan || {};
   const sessionText = training.sessionRunning ? 'Worker running' : 'No running worker';
   const dirtyText = draftDirty ? ' · Saving...' : '';
-  trainingStatus.textContent = `${training.profile} · ${plan.character || 'No selected character'} · ${sessionText}${dirtyText}`;
+  setViewStatus('training', `${training.profile} · ${plan.character || 'No selected character'} · ${sessionText}${dirtyText}`);
 }
 
 function updateEditorAvailability() {
@@ -808,6 +807,15 @@ const statisticIcons = {
   BottingTime: 'clock'
 };
 
+function getStatisticsColumnCount(count) {
+  if (count <= 1) return 1;
+  if (count === 2 || count === 4) return 2;
+  if (count === 3 || count === 6) return 3;
+  if (count % 3 === 0) return 3;
+  if (count % 4 === 0) return 4;
+  return Math.min(4, Math.ceil(count / 2));
+}
+
 function createStatisticsEmpty(icon, text) {
   const empty = document.createElement('div');
   empty.className = 'statistics-empty';
@@ -866,6 +874,7 @@ function renderReport(training, plan) {
 
     const grid = document.createElement('div');
     grid.className = 'statistics-card-grid';
+    grid.style.setProperty('--statistics-columns', String(getStatisticsColumnCount(groupValues.length)));
     for (const value of groupValues) {
       const card = document.createElement('div');
       card.className = 'statistics-card';
@@ -894,6 +903,7 @@ function renderReport(training, plan) {
 export function renderTraining() {
   if (!state.selectedProfile) {
     trainingSection.hidden = true;
+    setViewStatus('training', '');
     trainingReportStatus.textContent = 'Select a profile to view the training report.';
     trainingStats.replaceChildren();
     draft = null;
@@ -906,7 +916,7 @@ export function renderTraining() {
   trainingSection.hidden = false;
   const training = state.training;
   if (!training || (training.profile || '').toLowerCase() !== state.selectedProfile.toLowerCase()) {
-    trainingStatus.textContent = state.trainingMessage || 'Loading training data...';
+    setViewStatus('training', state.trainingMessage || 'Loading training data...');
     trainingCharacter.textContent = '';
     areaList.replaceChildren();
     areaEditor.hidden = true;

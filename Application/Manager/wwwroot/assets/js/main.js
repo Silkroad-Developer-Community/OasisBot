@@ -4,7 +4,7 @@ import { refreshIcons, setMessage, showViewLoading, hideViewLoading } from './ui
 import { isPageFocused } from './ui/page-focus.js';
 import { initLayout } from './ui/layout.js';
 import { initNavigation, switchView } from './views/navigation.js';
-import { initSidePanel } from './views/side-panel.js';
+import { initConsole } from './views/console.js?v=20261225';
 import { renderProfiles, initProfiles, updateProfileIndicators } from './views/profiles.js';
 import { renderAutologin, renderCharacterPortrait, initAutologin } from './views/autologin.js';
 import { initSetup } from './views/setup.js';
@@ -46,6 +46,14 @@ const itemsSection = document.getElementById('items-section');
 let logRefreshTimer;
 let loadedProfile = '';
 
+function isLogsPaneOpen() {
+  return state.consoleOpen && state.consoleTab === 'logs';
+}
+
+function isReportPaneOpen() {
+  return state.consoleOpen && state.consoleTab === 'report';
+}
+
 function render() {
   renderProfiles();
 
@@ -71,6 +79,7 @@ function render() {
 
   renderActions();
   renderAutologin();
+  window.dispatchEvent(new Event('python-console-refresh'));
   refreshIcons();
 }
 
@@ -95,12 +104,12 @@ async function refresh() {
         )
       : null;
     render();
-    await refreshWorkerLogs();
+    if (isLogsPaneOpen()) await refreshWorkerLogs();
     await refreshProfileState();
     renderCharacterPortrait();
     if (state.activeView === 'map') await refreshMap();
-    if (state.activeView === 'training' || state.sidePanelTab === 'report') await refreshTraining();
-    if (state.sidePanelTab === 'report') await refreshStatisticsConfig();
+    if (state.activeView === 'training' || isReportPaneOpen()) await refreshTraining();
+    if (isReportPaneOpen()) await refreshStatisticsConfig();
     if (state.activeView === 'skills') await refreshSkills();
     if (state.activeView === 'leveling') await refreshLeveling();
     if (state.activeView === 'protection') await refreshProtection();
@@ -160,11 +169,13 @@ async function initialize() {
   initSkillInfo();
   initAdvancedSettings();
   initWorkerLogs({ onShutdown: () => clearInterval(logRefreshTimer) });
-  initSidePanel({
+  initConsole({
+    onStatusActivated: refreshProfileState,
     onReportActivated: () => {
       void refreshStatisticsConfig();
       return refreshTraining();
-    }
+    },
+    onLogsActivated: refreshWorkerLogs
   });
   await initManagerPlugins();
   initNavigation({
@@ -183,7 +194,7 @@ async function initialize() {
   refreshIcons();
   await refresh();
   logRefreshTimer = setInterval(() => {
-    if (!isPageFocused()) return;
+    if (!isPageFocused() || !isLogsPaneOpen()) return;
     void refreshWorkerLogs();
   }, 2000);
   setInterval(() => {
@@ -191,7 +202,7 @@ async function initialize() {
     void refreshSessionStates();
     if (!state.selectedProfile) return;
     refreshProfileState().then(renderCharacterPortrait);
-    if (state.activeView === 'training' || state.sidePanelTab === 'report') refreshTraining();
+    if (state.activeView === 'training' || isReportPaneOpen()) refreshTraining();
     if (state.activeView === 'skills') refreshSkillsIfEmpty();
     if (state.activeView === 'leveling') refreshLeveling();
     if (state.activeView === 'inventory') refreshInventory();

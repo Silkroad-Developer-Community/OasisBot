@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -20,6 +21,7 @@ internal static class ManagerReferenceService
     private const int ManagerSchemaVersion = 2;
     private const int BusyTimeoutSeconds = 30;
     private static readonly object SyncRoot = new();
+    private static readonly ConcurrentDictionary<string, byte> VerifiedDatabases = new(StringComparer.OrdinalIgnoreCase);
     private static readonly string CacheRoot = Path.Combine(AppContext.BaseDirectory, "Data", "References");
 
     public static string EnsureDatabase(string profile)
@@ -60,6 +62,8 @@ internal static class ManagerReferenceService
         var managerStampPath = databasePath + ".manager.stamp";
         var mediaPath = Path.Combine(installPath, "media.pk2");
         var expectedStamp = ReferenceDataCache.GetMediaStamp(installPath);
+        var verificationKey =
+            $"{installHash}|{expectedStamp}|{clientType}|{configuredLanguage}|{cacheTableName}|{installPath}";
 
         lock (SyncRoot)
         {
@@ -71,6 +75,10 @@ internal static class ManagerReferenceService
                     return $"media.pk2 could not be read for client install '{installPath}'.";
 
                 var refreshRequested = File.Exists(markerPath);
+                if (!refreshRequested && File.Exists(databasePath) && VerifiedDatabases.ContainsKey(verificationKey))
+                    return null;
+
+                string result;
                 if (File.Exists(databasePath) && !refreshRequested)
                 {
                     var savedStamp = File.Exists(stampPath) ? File.ReadAllText(stampPath).Trim() : string.Empty;
@@ -79,35 +87,56 @@ internal static class ManagerReferenceService
                         && HasCoreTables(databasePath, cacheTableName)
                     )
                     {
-                        if (IsManagerCacheFresh(databasePath, managerStampPath, expectedStamp, cacheTableName))
-                            return null;
-
-                        return EnsureManagerTables(
+                        result = IsManagerCacheFresh(databasePath, managerStampPath, expectedStamp, cacheTableName)
+                            ? null
+                            : EnsureManagerTables(
+                                databasePath,
+                                managerStampPath,
+                                expectedStamp,
+                                installPath,
+                                mediaPath,
+                                pk2Key,
+                                clientType,
+                                cacheTableName
+                            );
+                    }
+                    else
+                    {
+                        result = RebuildDatabase(
                             databasePath,
+                            markerPath,
+                            stampPath,
                             managerStampPath,
-                            expectedStamp,
                             installPath,
                             mediaPath,
                             pk2Key,
                             clientType,
-                            cacheTableName
+                            configuredLanguage,
+                            cacheTableName,
+                            expectedStamp
                         );
                     }
                 }
+                else
+                {
+                    result = RebuildDatabase(
+                        databasePath,
+                        markerPath,
+                        stampPath,
+                        managerStampPath,
+                        installPath,
+                        mediaPath,
+                        pk2Key,
+                        clientType,
+                        configuredLanguage,
+                        cacheTableName,
+                        expectedStamp
+                    );
+                }
 
-                return RebuildDatabase(
-                    databasePath,
-                    markerPath,
-                    stampPath,
-                    managerStampPath,
-                    installPath,
-                    mediaPath,
-                    pk2Key,
-                    clientType,
-                    configuredLanguage,
-                    cacheTableName,
-                    expectedStamp
-                );
+                if (string.IsNullOrEmpty(result))
+                    VerifiedDatabases[verificationKey] = 1;
+                return result;
             }
             catch (Exception exception)
             {

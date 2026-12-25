@@ -14,13 +14,20 @@ internal static class MapTileService
     private static readonly ConcurrentDictionary<string, ClientMapSource> Sources = new(
         StringComparer.OrdinalIgnoreCase
     );
+    private static readonly ConcurrentDictionary<string, byte> MissingSectors = new(
+        StringComparer.OrdinalIgnoreCase
+    );
+    public static byte[] EmptySectorPng { get; } = Convert.FromBase64String(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    );
 
     public static byte[] GetSectorPng(
         string profile,
         byte sectorX,
         byte sectorY,
         string dungeonName = null,
-        string floorName = null
+        string floorName = null,
+        int downscale = 1
     )
     {
         if (string.IsNullOrWhiteSpace(profile))
@@ -35,10 +42,16 @@ internal static class MapTileService
         var archivePath = BuildSectorPath(sectorX, sectorY, dungeonName, floorName);
         if (archivePath == null)
             return null;
+        downscale = Math.Clamp(downscale, 1, 4);
+        var cacheKey = downscale > 1 ? $"{archivePath}|s{downscale}" : archivePath;
         var cacheDirectory = Path.Combine(CacheRoot, source.InstallHash, stamp);
-        var cachePath = Path.Combine(cacheDirectory, ComputeHash(archivePath) + ".png");
+        var cachePath = Path.Combine(cacheDirectory, ComputeHash(cacheKey) + ".png");
         if (TryReadCache(cachePath, out var cached))
             return cached;
+
+        var missingKey = $"{source.InstallHash}|{stamp}|{archivePath}";
+        if (MissingSectors.ContainsKey(missingKey))
+            return null;
 
         var clientSource = Sources.GetOrAdd(source.InstallHash, _ => new ClientMapSource());
         lock (clientSource.SyncRoot)
@@ -60,9 +73,14 @@ internal static class MapTileService
                     clientSource.MediaPk2 = new PackFileSystem(mediaPk2Path, source.Pk2Key);
                 }
 
-                var png = SkillIconReader.ReadArchiveImagePng(clientSource.MediaPk2, archivePath);
+                var png = SkillIconReader.ReadArchiveImagePng(clientSource.MediaPk2, archivePath, downscale);
                 if (png == null || png.Length == 0)
+                {
+                    if (MissingSectors.Count > 4096)
+                        MissingSectors.Clear();
+                    MissingSectors[missingKey] = 1;
                     return null;
+                }
 
                 WriteAtomic(cachePath, png);
                 return png;
@@ -73,6 +91,83 @@ internal static class MapTileService
                 ManagerLog.Error($"Could not load map sector {sectorX}x{sectorY} for '{profile}': {exception.Message}");
                 return null;
             }
+        }
+    }
+
+    public const int OverviewSectors = 16;
+    public const int OverviewPixelsPerSector = 24;
+    public const int OverviewSize = OverviewSectors * OverviewPixelsPerSector;
+    public const int OverviewByteLength = OverviewSize * OverviewSize * 4;
+
+    public static byte[] GetOverviewRgba(string profile, int groupX, int groupY)
+    {
+        if (string.IsNullOrWhiteSpace(profile) || groupX < 0 || groupY < 0 || groupX > 15 || groupY > 15)
+            return null;
+
+        var source = ManagerProfileStore.GetSkillIconSource(profile);
+        var mediaPk2Path = Path.Combine(source.InstallPath, "media.pk2");
+        var stamp = GetMediaStamp(mediaPk2Path);
+        if (stamp == null)
+            return null;
+
+        var cacheDirectory = Path.Combine(CacheRoot, source.InstallHash, stamp, "overview");
+        var cachePath = Path.Combine(cacheDirectory, $"{groupX}x{groupY}.rgba");
+        if (TryReadCache(cachePath, out var cached) && cached.Length == OverviewByteLength)
+            return cached;
+
+        var result = new byte[OverviewByteLength];
+        try
+        {
+            using var media = new PackFileSystem(mediaPk2Path, source.Pk2Key);
+            for (var pixelRow = 0; pixelRow < OverviewSectors; pixelRow++)
+            {
+                // Map rows are top-down; sector Y increases toward the top of the map.
+                var sectorY = groupY * OverviewSectors + (OverviewSectors - 1 - pixelRow);
+                if (sectorY < 0 || sectorY > 255)
+                    continue;
+
+                for (var pixelCol = 0; pixelCol < OverviewSectors; pixelCol++)
+                {
+                    var sectorX = groupX * OverviewSectors + pixelCol;
+                    if (sectorX < 0 || sectorX > 255)
+                        continue;
+
+                    var archivePath = BuildSectorPath((byte)sectorX, (byte)sectorY, null, null);
+                    if (archivePath == null)
+                        continue;
+
+                    var sectorRgba = SkillIconReader.ReadArchiveImageRgba(
+                        media,
+                        archivePath,
+                        OverviewPixelsPerSector,
+                        OverviewPixelsPerSector
+                    );
+                    if (sectorRgba == null || sectorRgba.Length == 0)
+                        continue;
+
+                    for (var row = 0; row < OverviewPixelsPerSector; row++)
+                    {
+                        var sourceOffset = row * OverviewPixelsPerSector * 4;
+                        var destinationOffset =
+                            ((pixelRow * OverviewPixelsPerSector + row) * OverviewSize + pixelCol * OverviewPixelsPerSector) * 4;
+                        Buffer.BlockCopy(
+                            sectorRgba,
+                            sourceOffset,
+                            result,
+                            destinationOffset,
+                            OverviewPixelsPerSector * 4
+                        );
+                    }
+                }
+            }
+
+            WriteAtomic(cachePath, result);
+            return result;
+        }
+        catch (Exception exception)
+        {
+            ManagerLog.Error($"Could not build map overview tile {groupX}x{groupY} for '{profile}': {exception.Message}");
+            return result;
         }
     }
 

@@ -15,9 +15,10 @@ internal static class WorkerPets
             return new { Pets = Array.Empty<object>() };
 
         var pets = new List<object>();
+        var seen = new HashSet<uint>();
         void Add(Cos cos, string kind, string label, bool attackCapable)
         {
-            if (cos == null)
+            if (cos == null || !seen.Add(cos.UniqueId))
                 return;
             var name = !string.IsNullOrWhiteSpace(cos.Name) ? cos.Name : cos.Record?.GetRealName() ?? label;
             var mounted =
@@ -34,6 +35,7 @@ internal static class WorkerPets
                     Label = label,
                     Name = name,
                     Model = cos.Id,
+                    IconFile = cos.Record?.AssocFileIcon ?? string.Empty,
                     Level = (int)cos.Level,
                     Hp = cos.Health,
                     MaxHp = cos.MaxHealth,
@@ -48,8 +50,15 @@ internal static class WorkerPets
         Add(player.AbilityPet, "ability", "Ability pet", false);
         Add(player.Fellow, "fellow", "Fellow", true);
         Add(player.Growth, "growth", "Attack pet", true);
-        Add(player.Transport, "transport", "Transport", false);
-        Add(player.JobTransport, "job-transport", "Job transport", false);
+        Add(player.Transport, "transport", "Transport mount", false);
+        Add(player.JobTransport, "job-transport", "Job transport mount", false);
+        if (player.Vehicle != null)
+            Add(
+                player.Vehicle,
+                "mount",
+                "Mounted pet",
+                player.Vehicle is Growth || player.Vehicle is Fellow
+            );
 
         object selectedTarget = null;
         var target = Game.SelectedEntity;

@@ -1,12 +1,11 @@
 import { api, saveProfileConfig } from '../api.js';
 import { state } from '../state.js';
-import { refreshIcons, setMessage } from '../ui/dom.js';
+import { refreshIcons, setMessage, setViewStatus } from '../ui/dom.js';
 import { createIconSelect } from '../ui/icon-select.js';
 import { createInitials } from '../ui/format.js';
 import { showSkillInfo } from '../ui/skill-info.js';
 
 const protectionSection = document.getElementById('protection-section');
-const protectionStatus = document.getElementById('protection-status');
 const optionInputs = Array.from(document.querySelectorAll('[data-protection-option]'));
 const numberInputs = Array.from(document.querySelectorAll('[data-protection-number]'));
 const skillSelectHosts = Array.from(document.querySelectorAll('[data-protection-skill]'));
@@ -49,15 +48,16 @@ function normaliseConfig(raw) {
 function renderProtection() {
   if (!state.selectedProfile) {
     protectionSection.hidden = true;
+    setViewStatus('protection', '');
     protectionConfig = null;
     configProfile = '';
     return;
   }
 
   protectionSection.hidden = false;
-  protectionStatus.textContent = `Editing protection settings for ${state.selectedProfile}.`;
+  setViewStatus('protection', `Editing protection settings for ${state.selectedProfile}.`);
   if (!protectionConfig) {
-    protectionStatus.textContent = 'Loading protection settings...';
+    setViewStatus('protection', 'Loading protection settings...');
     return;
   }
 

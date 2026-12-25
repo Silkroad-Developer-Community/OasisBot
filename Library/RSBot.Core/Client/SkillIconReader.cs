@@ -63,7 +63,7 @@ public static class SkillIconReader
         return ReadArchiveImagePng(mediaPk2, normalized);
     }
 
-    public static byte[] ReadArchiveImagePng(IFileSystem mediaPk2, string archivePath)
+    public static byte[] ReadArchiveImagePng(IFileSystem mediaPk2, string archivePath, int downscale = 1)
     {
         if (mediaPk2 == null || string.IsNullOrWhiteSpace(archivePath))
             return null;
@@ -80,11 +80,41 @@ public static class SkillIconReader
 
             var dds = new byte[ddj.Length - 20];
             Buffer.BlockCopy(ddj, 20, dds, 0, dds.Length);
-            return DdsDecoder.ToPng(dds);
+            return DdsDecoder.ToPng(dds, downscale);
         }
         catch
         {
             return null;
         }
     }
+    public static byte[] ReadArchiveImageRgba(
+        IFileSystem mediaPk2,
+        string archivePath,
+        int targetWidth,
+        int targetHeight
+    )
+    {
+        if (mediaPk2 == null || string.IsNullOrWhiteSpace(archivePath))
+            return null;
+
+        try
+        {
+            var normalized = archivePath.Replace('/', '\\').TrimStart('\\');
+            if (!mediaPk2.TryGetFile(normalized, out var file))
+                return null;
+
+            var ddj = file.ReadAllBytes();
+            if (ddj == null || ddj.Length <= 20)
+                return null;
+
+            var dds = new byte[ddj.Length - 20];
+            Buffer.BlockCopy(ddj, 20, dds, 0, dds.Length);
+            return DdsDecoder.ToRgbaScaled(dds, targetWidth, targetHeight);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
 }

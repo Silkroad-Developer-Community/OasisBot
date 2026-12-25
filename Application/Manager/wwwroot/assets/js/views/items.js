@@ -1,14 +1,14 @@
 import { api, saveProfileConfig } from '../api.js';
 import { state } from '../state.js';
-import { createRareGlow, createTextElement, isRareSoX, refreshIcons, setMessage, setRareEdgeUrl } from '../ui/dom.js';
+import { createRareGlow, createTextElement, isRareSoX, refreshIcons, setMessage, setRareEdgeUrl, setViewStatus } from '../ui/dom.js';
 import { createContextMenu } from '../ui/context-menu.js';
 import { showItemInfo } from '../ui/item-info.js';
 import { attachItemTooltip } from '../ui/item-tooltip.js';
 import { openItemContextMenu } from '../ui/item-context-menu.js';
 import { createInitials } from '../ui/format.js';
+import { renderLazyList } from '../ui/lazy-list.js';
 
 const itemsSection = document.getElementById('items-section');
-const itemsStatus = document.getElementById('items-status');
 const pickupInputs = Array.from(document.querySelectorAll('[data-items-pickup]'));
 const shoppingInputs = Array.from(document.querySelectorAll('[data-items-shopping]'));
 const shoppingGroupsHost = document.getElementById('items-shopping-groups');
@@ -37,16 +37,6 @@ const searchButton = document.getElementById('items-search-button');
 const filterBody = document.getElementById('items-filter-body');
 const filterStatus = document.getElementById('items-filter-status');
 const selectAllCheckbox = document.getElementById('items-filter-select-all');
-const filterButtons = {
-  sell: document.getElementById('items-filter-sell'),
-  clearSell: document.getElementById('items-filter-clear-sell'),
-  store: document.getElementById('items-filter-store'),
-  clearStore: document.getElementById('items-filter-clear-store'),
-  pickup: document.getElementById('items-filter-pickup'),
-  pickupChar: document.getElementById('items-filter-pickup-char'),
-  clearPickup: document.getElementById('items-filter-clear-pickup')
-};
-
 const contextMenu = createContextMenu();
 
 const shoppingGroupDefinitions = [
@@ -69,6 +59,12 @@ let selectedShopTabId = '';
 let shopSearchText = '';
 let searchState = { available: false, total: 0, items: [], error: '' };
 let selectedCodes = new Set();
+let shopCatalogProfile = '';
+let shopCatalogLoaded = false;
+let shopCatalogRequestId = 0;
+let shopCatalogLoadingStarted = false;
+let shopCatalogLazyList = null;
+let filterLazyList = null;
 
 function normalizeGroupEntries(values) {
   const result = [];
@@ -441,7 +437,23 @@ function renderShopCatalog() {
 
   const grid = document.createElement('div');
   grid.className = 'items-shop-grid';
-  for (const item of products) {
+  shopGoodsHost.append(grid);
+  shopCatalogLazyList?.disconnect();
+  const sentinel = document.createElement('div');
+  sentinel.className = 'lazy-list-sentinel';
+  shopCatalogLazyList = renderLazyList({
+    container: grid,
+    items: products,
+    batchSize: 24,
+    root: shopGoodsHost,
+    rootMargin: '250px',
+    sentinel,
+    renderItem: (item) => createShopProductCard(item, selectedGroup)
+  });
+  refreshIcons();
+}
+
+function createShopProductCard(item, selectedGroup) {
     const card = document.createElement('div');
     card.className = 'items-shop-card';
     const iconWrap = document.createElement('div');
@@ -516,10 +528,7 @@ function renderShopCatalog() {
     card.addEventListener('contextmenu', (event) => openItemInfoMenu(event, item.itemId));
     if (item.itemId) attachItemTooltip(card, { itemId: item.itemId }, () => state.selectedProfile);
     card.append(iconWrap, info, qtyControls);
-    grid.append(card);
-  }
-  shopGoodsHost.append(grid);
-  refreshIcons();
+  return card;
 }
 
 function pickupLookup() {
@@ -547,6 +556,195 @@ function setPickupValue(codeName, mode) {
   else if (mode === 'char') list.push({ codeName, pickOnlyChar: true });
 }
 
+function toggleListValue(list, codeName) {
+  const has = list.some((item) => String(item).toLowerCase() === codeName.toLowerCase());
+  setListValue(list, codeName, !has);
+}
+
+function cyclePickupValue(codeName) {
+  const current = getPickupState(codeName);
+  const next = current === 'none' ? 'normal' : current === 'normal' ? 'char' : 'none';
+  setPickupValue(codeName, next);
+}
+
+function getPickupState(codeName) {
+  const key = String(codeName || '').toLowerCase();
+  const entry = (itemsConfig?.shopping?.pickupList || []).find(
+    (item) => String(item?.codeName || '').toLowerCase() === key
+  );
+  if (!entry) return 'none';
+  return entry.pickOnlyChar ? 'char' : 'normal';
+}
+
+function getDominantValue(values) {
+  const counts = new Map();
+  for (const value of values) counts.set(value, (counts.get(value) || 0) + 1);
+  let best = null;
+  let bestCount = 0;
+  let tied = false;
+  for (const [value, count] of counts) {
+    if (count > bestCount) {
+      best = value;
+      bestCount = count;
+      tied = false;
+    } else if (count === bestCount) {
+      tied = true;
+    }
+  }
+  return tied ? null : best;
+}
+
+function getContextTargetCodes(codeName) {
+  if (selectedCodes.has(codeName) && selectedCodes.size > 0) return getSelectedCodes();
+  return codeName ? [codeName] : [];
+}
+
+function buildFilterContextActions(codes, refresh) {
+  if (!itemsConfig || !codes.length) return [];
+  const sellSet = new Set((itemsConfig.shopping?.sellList || []).map((item) => item.toLowerCase()));
+  const storeSet = new Set((itemsConfig.shopping?.storeList || []).map((item) => item.toLowerCase()));
+  const sellDominant = getDominantValue(codes.map((code) => sellSet.has(code.toLowerCase())));
+  const storeDominant = getDominantValue(codes.map((code) => storeSet.has(code.toLowerCase())));
+  const pickupDominant = getDominantValue(codes.map(getPickupState));
+  const sellLabel = sellDominant === true ? 'On' : sellDominant === false ? 'Off' : 'Mixed';
+  const storeLabel = storeDominant === true ? 'On' : storeDominant === false ? 'Off' : 'Mixed';
+  const pickupLabel =
+    pickupDominant === 'normal' ? 'Normal' : pickupDominant === 'char' ? 'Char only' : pickupDominant === 'none' ? 'Off' : 'Mixed';
+  const nextPickupMode =
+    pickupDominant === 'none' || pickupDominant === null
+      ? 'normal'
+      : pickupDominant === 'normal'
+        ? 'char'
+        : 'none';
+
+  return [
+    {
+      label: 'Sell',
+      icon: 'coins',
+      detail: sellLabel,
+      checked: sellDominant === true,
+      keepOpen: true,
+      refresh,
+      action: () => {
+        const next = sellDominant !== true;
+        applyCodesChange(codes, (code) => setListValue(itemsConfig.shopping.sellList, code, next));
+      },
+      submenu: [
+        {
+          label: 'Set sell',
+          icon: 'check',
+          checked: sellDominant === true,
+          keepOpen: true,
+          refresh,
+          action: () =>
+            applyCodesChange(codes, (code) => setListValue(itemsConfig.shopping.sellList, code, true))
+        },
+        {
+          label: 'Clear sell',
+          icon: 'x',
+          checked: sellDominant === false,
+          keepOpen: true,
+          refresh,
+          action: () =>
+            applyCodesChange(codes, (code) => setListValue(itemsConfig.shopping.sellList, code, false))
+        }
+      ]
+    },
+    {
+      label: 'Store',
+      icon: 'archive',
+      detail: storeLabel,
+      checked: storeDominant === true,
+      keepOpen: true,
+      refresh,
+      action: () => {
+        const next = storeDominant !== true;
+        applyCodesChange(codes, (code) => setListValue(itemsConfig.shopping.storeList, code, next));
+      },
+      submenu: [
+        {
+          label: 'Set store',
+          icon: 'check',
+          checked: storeDominant === true,
+          keepOpen: true,
+          refresh,
+          action: () =>
+            applyCodesChange(codes, (code) => setListValue(itemsConfig.shopping.storeList, code, true))
+        },
+        {
+          label: 'Clear store',
+          icon: 'x',
+          checked: storeDominant === false,
+          keepOpen: true,
+          refresh,
+          action: () =>
+            applyCodesChange(codes, (code) => setListValue(itemsConfig.shopping.storeList, code, false))
+        }
+      ]
+    },
+    {
+      label: 'Pickup',
+      icon: 'hand',
+      detail: pickupLabel,
+      checked: pickupDominant === 'normal' || pickupDominant === 'char',
+      keepOpen: true,
+      refresh,
+      action: () => applyCodesChange(codes, (code) => setPickupValue(code, nextPickupMode)),
+      submenu: [
+        {
+          label: 'Set pickup',
+          icon: 'check',
+          checked: pickupDominant === 'normal',
+          keepOpen: true,
+          refresh,
+          action: () => applyCodesChange(codes, (code) => setPickupValue(code, 'normal'))
+        },
+        {
+          label: 'Pickup only char',
+          icon: 'user',
+          checked: pickupDominant === 'char',
+          keepOpen: true,
+          refresh,
+          action: () => applyCodesChange(codes, (code) => setPickupValue(code, 'char'))
+        },
+        {
+          label: 'Clear pickup',
+          icon: 'x',
+          checked: pickupDominant === 'none',
+          keepOpen: true,
+          refresh,
+          action: () => applyCodesChange(codes, (code) => setPickupValue(code, 'none'))
+        }
+      ]
+    }
+  ];
+}
+
+function buildFilterContextMenu(codeName, item) {
+  const codes = getContextTargetCodes(codeName);
+  const refresh = () => buildFilterContextMenu(codeName, item);
+  const actions = buildFilterContextActions(codes, refresh);
+  if (item.id) {
+    actions.push(
+      { separator: true },
+      {
+        label: 'Info',
+        icon: 'info',
+        action: () => showItemInfo(item.id, item, state.selectedProfile)
+      }
+    );
+  }
+  return actions;
+}
+
+function syncSelectAllState() {
+  if (!selectAllCheckbox) return;
+  const codes = searchState.items.map((item) => item.codeName).filter(Boolean);
+  const selected = codes.filter((code) => selectedCodes.has(code)).length;
+  selectAllCheckbox.checked = codes.length > 0 && selected === codes.length;
+  selectAllCheckbox.indeterminate = selected > 0 && selected < codes.length;
+}
+
 function renderFilterTable() {
   filterBody.replaceChildren();
   if (!searchState.available) {
@@ -557,6 +755,7 @@ function renderFilterTable() {
     row.append(cell);
     filterBody.append(row);
     selectAllCheckbox.checked = false;
+    selectAllCheckbox.indeterminate = false;
     return;
   }
   if (!searchState.items.length) {
@@ -567,26 +766,31 @@ function renderFilterTable() {
     row.append(cell);
     filterBody.append(row);
     selectAllCheckbox.checked = false;
+    selectAllCheckbox.indeterminate = false;
     return;
   }
 
   const sell = new Set((itemsConfig?.shopping?.sellList || []).map((item) => item.toLowerCase()));
   const store = new Set((itemsConfig?.shopping?.storeList || []).map((item) => item.toLowerCase()));
   const pickup = pickupLookup();
-  for (const item of searchState.items) {
+  const renderFilterRow = (item) => {
     const row = document.createElement('tr');
     const codeName = item.codeName || '';
     const codeKey = codeName.toLowerCase();
+    if (selectedCodes.has(codeName)) row.classList.add('selected');
 
     const selectCell = document.createElement('td');
     const checkbox = document.createElement('input');
     checkbox.type = 'checkbox';
     checkbox.checked = selectedCodes.has(codeName);
     checkbox.setAttribute('aria-label', `Select ${item.name || codeName}`);
-    checkbox.addEventListener('change', () => {
-      if (checkbox.checked) selectedCodes.add(codeName);
+    const updateSelection = (checked) => {
+      if (checked) selectedCodes.add(codeName);
       else selectedCodes.delete(codeName);
-    });
+      row.classList.toggle('selected', checked);
+      syncSelectAllState();
+    };
+    checkbox.addEventListener('change', () => updateSelection(checkbox.checked));
     selectCell.append(checkbox);
     row.append(selectCell);
 
@@ -619,15 +823,75 @@ function renderFilterTable() {
 
     const pickupOnlyChar = pickup.get(codeName);
     const pickupText = pickup.has(codeName) ? (pickupOnlyChar ? '✓ (C)' : '✓') : '•';
-    row.append(createTextElement('td', '', pickupText));
-    row.append(createTextElement('td', '', sell.has(codeKey) ? '✓' : '•'));
-    row.append(createTextElement('td', '', store.has(codeKey) ? '✓' : '•'));
-    row.addEventListener('contextmenu', (event) => openItemInfoMenu(event, item.id));
+    const createFilterActionCell = (text, title, createMutator) => {
+      const cell = document.createElement('td');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'items-filter-cell-action';
+      button.textContent = text;
+      button.title = title;
+      button.setAttribute('aria-label', title);
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        const targets = getContextTargetCodes(codeName);
+        if (!targets.length) return;
+        const mutator = createMutator(codeName, codeKey);
+        if (mutator) applyCodesChange(targets, mutator);
+      });
+      cell.append(button);
+      return cell;
+    };
+    row.append(
+      createFilterActionCell(pickupText, 'Toggle pickup', (clickedCode) => {
+        const current = getPickupState(clickedCode);
+        const next = current === 'none' ? 'normal' : current === 'normal' ? 'char' : 'none';
+        return (code) => setPickupValue(code, next);
+      })
+    );
+    row.append(
+      createFilterActionCell(sell.has(codeKey) ? '✓' : '•', 'Toggle sell', () => {
+        const next = !sell.has(codeKey);
+        return (code) => setListValue(itemsConfig.shopping.sellList, code, next);
+      })
+    );
+    row.append(
+      createFilterActionCell(store.has(codeKey) ? '✓' : '•', 'Toggle store', () => {
+        const next = !store.has(codeKey);
+        return (code) => setListValue(itemsConfig.shopping.storeList, code, next);
+      })
+    );
+    row.addEventListener('click', (event) => {
+      if (event.target.closest('input, button, a')) return;
+      checkbox.checked = !checkbox.checked;
+      updateSelection(checkbox.checked);
+    });
+    row.addEventListener('contextmenu', (event) => {
+      if (!codeName) return;
+      event.preventDefault();
+      event.stopPropagation();
+      contextMenu.show(event.clientX, event.clientY, buildFilterContextMenu(codeName, item));
+    });
     if (item.id) attachItemTooltip(row, { itemId: item.id }, () => state.selectedProfile);
-    filterBody.append(row);
-  }
+    return row;
 
-  selectAllCheckbox.checked = searchState.items.length > 0 && searchState.items.every((item) => selectedCodes.has(item.codeName));
+  };
+
+  filterLazyList?.disconnect();
+  const sentinel = document.createElement('tr');
+  sentinel.className = 'items-lazy-sentinel';
+  const sentinelCell = document.createElement('td');
+  sentinelCell.colSpan = 7;
+  sentinel.append(sentinelCell);
+  filterLazyList = renderLazyList({
+    container: filterBody,
+    items: searchState.items,
+    batchSize: 120,
+    root: filterBody.closest('.items-table-wrap'),
+    rootMargin: '350px',
+    sentinel,
+    renderItem: renderFilterRow
+  });
+  syncSelectAllState();
 }
 
 function setFilterStatus(text) {
@@ -638,14 +902,14 @@ function getSelectedCodes() {
   return Array.from(selectedCodes).filter(Boolean);
 }
 
-function applyFilterChange(mutator) {
+function applyCodesChange(codes, mutator) {
   if (!itemsConfig) return;
-  const codes = getSelectedCodes();
-  if (!codes.length) {
+  const targets = Array.from(new Set((codes || []).filter(Boolean)));
+  if (!targets.length) {
     setFilterStatus('Select one or more results first.');
     return;
   }
-  for (const codeName of codes) mutator(codeName);
+  for (const codeName of targets) mutator(codeName);
   queueSave();
   renderFilterTable();
 }
@@ -708,15 +972,57 @@ async function searchItems() {
 function renderItems() {
   if (!state.selectedProfile) {
     itemsSection.hidden = true;
+    setViewStatus('items', '');
     return;
   }
   itemsSection.hidden = false;
   if (!itemsConfig) {
-    itemsStatus.textContent = 'Loading items settings...';
+    setViewStatus('items', 'Loading items settings...');
     return;
   }
-  itemsStatus.textContent = `Editing items settings for ${state.selectedProfile}.${sessionRunning ? ' Worker running; saved changes are reloaded into it.' : ' Start a worker to apply changes live.'}`;
+  setViewStatus('items', `Editing items settings for ${state.selectedProfile}.${sessionRunning ? ' Worker running; saved changes are reloaded into it.' : ' Start a worker to apply changes live.'}`);
   renderSettings();
+}
+
+function resetShopCatalog(profile = '') {
+  shopCatalogProfile = profile;
+  shopCatalogLoaded = false;
+  shopCatalogLoadingStarted = false;
+  shopCatalogRequestId += 1;
+  shopCatalogLazyList?.disconnect();
+  shopCatalogLazyList = null;
+  shopCatalog = { available: false, error: '', groups: [] };
+}
+
+function loadShopCatalog(profile) {
+  if (!profile) return;
+  if (shopCatalogProfile.toLowerCase() === profile.toLowerCase() && shopCatalogLoaded) {
+    renderShopCatalog();
+    return;
+  }
+  if (shopCatalogLoadingStarted && shopCatalogProfile.toLowerCase() === profile.toLowerCase()) return;
+  shopCatalogProfile = profile;
+  shopCatalogLoadingStarted = true;
+  const requestId = ++shopCatalogRequestId;
+  const start = async () => {
+    try {
+      const catalog = await api(`/v1/profiles/${encodeURIComponent(profile)}/items/shop-catalog`);
+      if (profile !== state.selectedProfile || requestId !== shopCatalogRequestId) return;
+      shopCatalog = catalog || { available: false, error: '', groups: [] };
+      shopCatalogLoaded = true;
+    } catch (error) {
+      if (profile !== state.selectedProfile || requestId !== shopCatalogRequestId) return;
+      shopCatalog = { available: false, error: error.message, groups: [] };
+    }
+    if (profile === state.selectedProfile && requestId === shopCatalogRequestId) {
+      shopCatalogLoadingStarted = false;
+      if (itemsConfig) renderShopCatalog();
+    }
+  };
+  const schedule = window.requestIdleCallback || ((callback) => setTimeout(callback, 0));
+  schedule(() => {
+    if (profile === state.selectedProfile && requestId === shopCatalogRequestId) void start();
+  });
 }
 
 export async function refreshItems() {
@@ -725,7 +1031,7 @@ export async function refreshItems() {
     itemsConfig = null;
     configProfile = '';
     sessionRunning = false;
-    shopCatalog = { available: false, error: '', groups: [] };
+    resetShopCatalog('');
     selectedShopGroupId = '';
     selectedShopTabId = '';
     searchState = { available: false, total: 0, items: [], error: '' };
@@ -734,15 +1040,9 @@ export async function refreshItems() {
   }
 
   setRareEdgeUrl(profile);
+  if (!itemsConfig) renderItems();
   try {
-    const [data, catalog] = await Promise.all([
-      api(`/v1/profiles/${encodeURIComponent(profile)}/items`),
-      api(`/v1/profiles/${encodeURIComponent(profile)}/items/shop-catalog`).catch((error) => ({
-        available: false,
-        error: error.message,
-        groups: []
-      }))
-    ]);
+    const data = await api(`/v1/profiles/${encodeURIComponent(profile)}/items`);
     if (profile !== state.selectedProfile) return;
     if (!itemsConfig || configProfile.toLowerCase() !== profile.toLowerCase()) {
       itemsConfig = normalizeConfig(data.config);
@@ -754,15 +1054,16 @@ export async function refreshItems() {
       selectedShopTabId = '';
       shopSearchText = '';
       shopSearchInput.value = '';
+      if (shopCatalogProfile.toLowerCase() !== profile.toLowerCase()) resetShopCatalog(profile);
     }
     sessionRunning = Boolean(data.sessionRunning);
-    shopCatalog = catalog || { available: false, error: '', groups: [] };
   } catch (error) {
     if (profile !== state.selectedProfile) return;
     sessionRunning = false;
     setMessage(error.message);
   }
   renderItems();
+  loadShopCatalog(profile);
 }
 
 export function initItems() {
@@ -811,11 +1112,4 @@ export function initItems() {
     renderFilterTable();
   });
 
-  filterButtons.sell.addEventListener('click', () => applyFilterChange((codeName) => setListValue(itemsConfig.shopping.sellList, codeName, true)));
-  filterButtons.clearSell.addEventListener('click', () => applyFilterChange((codeName) => setListValue(itemsConfig.shopping.sellList, codeName, false)));
-  filterButtons.store.addEventListener('click', () => applyFilterChange((codeName) => setListValue(itemsConfig.shopping.storeList, codeName, true)));
-  filterButtons.clearStore.addEventListener('click', () => applyFilterChange((codeName) => setListValue(itemsConfig.shopping.storeList, codeName, false)));
-  filterButtons.pickup.addEventListener('click', () => applyFilterChange((codeName) => setPickupValue(codeName, 'normal')));
-  filterButtons.pickupChar.addEventListener('click', () => applyFilterChange((codeName) => setPickupValue(codeName, 'char')));
-  filterButtons.clearPickup.addEventListener('click', () => applyFilterChange((codeName) => setPickupValue(codeName, 'none')));
 }

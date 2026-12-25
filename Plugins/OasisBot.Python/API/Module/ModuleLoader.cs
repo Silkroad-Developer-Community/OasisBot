@@ -87,6 +87,7 @@ namespace OasisBot.Python.API.Module
             }
 
             sys.modules["OasisBot"] = oasisbot;
+            sys.modules["oasisbot"] = oasisbot;
         }
     }
 }

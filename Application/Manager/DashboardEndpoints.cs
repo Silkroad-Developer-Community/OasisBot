@@ -21,6 +21,14 @@ internal static class DashboardEndpoints
         router.MapGet("/assets/{section}/{folder}/{file}", context =>
             ServeAsset(context.RouteValue("section"), context.RouteValue("folder"), context.RouteValue("file"))
         );
+        router.MapGet("/assets/{section}/{folder}/{subfolder}/{file}", context =>
+            ServeAsset(
+                context.RouteValue("section"),
+                context.RouteValue("folder"),
+                context.RouteValue("subfolder"),
+                context.RouteValue("file")
+            )
+        );
     }
 
     private static ManagerApiResponse ServeAsset(params string[] segments)

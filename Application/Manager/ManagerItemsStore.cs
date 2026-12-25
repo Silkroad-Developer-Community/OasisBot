@@ -52,8 +52,8 @@ internal static partial class ManagerProfileStore
             SetProperty(shopping, "RepairGear", JsonValue.Create(shoppingRequest.RepairGear));
             SetProperty(shopping, "SellPetItems", JsonValue.Create(shoppingRequest.SellPetItems));
             SetProperty(shopping, "StorePetItems", JsonValue.Create(shoppingRequest.StorePetItems));
-            SetProperty(shopping, "SellList", CreateStringArray(NormalizeStringList(shoppingRequest.SellList, 5000)));
-            SetProperty(shopping, "StoreList", CreateStringArray(NormalizeStringList(shoppingRequest.StoreList, 5000)));
+            SetProperty(shopping, "SellList", CreateStringArray(NormalizeStringList(shoppingRequest.SellList, 50000)));
+            SetProperty(shopping, "StoreList", CreateStringArray(NormalizeStringList(shoppingRequest.StoreList, 50000)));
             SetProperty(shopping, "PickupList", CreatePickupArray(shoppingRequest.PickupList));
             SetProperty(shopping, "PotionGroup", CreateShoppingGroupArray(shoppingRequest.PotionGroup));
             SetProperty(shopping, "StableGroup", CreateShoppingGroupArray(shoppingRequest.StableGroup));

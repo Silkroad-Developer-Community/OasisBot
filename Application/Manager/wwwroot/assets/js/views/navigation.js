@@ -1,5 +1,5 @@
 ﻿import { state, saveUiState } from '../state.js';
-import { refreshViewLoading } from '../ui/dom.js';
+import { refreshViewLoading, refreshViewStatus } from '../ui/dom.js';
 
 const viewNav = document.getElementById('view-nav');
 let viewHandlers = {};
@@ -24,6 +24,7 @@ export function switchView(view, callbacks = {}) {
   if (!target) return;
   state.activeView = view;
   saveUiState();
+  document.body.classList.toggle('map-view-active', view === 'map');
   for (const item of views) item.hidden = item !== target;
   for (const button of viewNav.querySelectorAll('button[data-view]')) {
     const active = button.dataset.view === view;
@@ -32,6 +33,7 @@ export function switchView(view, callbacks = {}) {
     else button.removeAttribute('aria-current');
   }
   refreshViewLoading();
+  refreshViewStatus();
   if (state.selectedProfile) handlers[view]?.();
 }
 

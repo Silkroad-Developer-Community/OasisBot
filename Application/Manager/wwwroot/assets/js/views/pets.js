@@ -1,16 +1,17 @@
 ﻿import { api } from '../api.js';
 import { state } from '../state.js';
-import { createTextElement, refreshIcons, setMessage } from '../ui/dom.js';
+import { createTextElement, refreshIcons, setMessage, setViewStatus } from '../ui/dom.js';
+import { createInitials } from '../ui/format.js';
+import { renderLazyList } from '../ui/lazy-list.js';
 
 const petSection = document.getElementById('pet-section');
-const petCharacter = document.getElementById('pet-character');
-const petStatus = document.getElementById('pet-status');
 const petTarget = document.getElementById('pet-target');
 const petList = document.getElementById('pet-list');
 
 let petsState = null;
 let loading = false;
 let actionInFlight = false;
+let petsLazyList = null;
 
 function formatNumber(value, fallback = 0) {
   const number = Number(value);
@@ -48,7 +49,7 @@ async function runPetAction(action, uid, targetUid = 0) {
     await refreshPets();
   } catch (error) {
     setMessage(error.message);
-    if (petStatus) petStatus.textContent = error.message;
+    setViewStatus('pets', error.message);
   } finally {
     actionInFlight = false;
     renderPets();
@@ -61,13 +62,32 @@ function renderPetCard(pet, selectedTarget) {
 
   const header = document.createElement('div');
   header.className = 'pet-card-header';
+  const identity = document.createElement('div');
+  identity.className = 'pet-card-identity';
+  const iconWrap = document.createElement('span');
+  iconWrap.className = 'pet-card-icon';
+  if (pet.model && state.selectedProfile) {
+    const image = document.createElement('img');
+    image.src = `/v1/profiles/${encodeURIComponent(state.selectedProfile)}/pets/icon/${encodeURIComponent(pet.model)}`;
+    image.alt = '';
+    image.loading = 'lazy';
+    image.draggable = false;
+    image.addEventListener('error', () => {
+      if (!image.parentNode) return;
+      image.replaceWith(createTextElement('span', 'pet-card-icon-fallback', createInitials(pet.name || pet.label || '')));
+    });
+    iconWrap.append(image);
+  } else {
+    iconWrap.append(createTextElement('span', 'pet-card-icon-fallback', createInitials(pet.name || pet.label || '')));
+  }
   const titleWrap = document.createElement('div');
   titleWrap.className = 'pet-card-title-wrap';
   titleWrap.append(
     createTextElement('strong', 'pet-card-name', pet.name || pet.label || `Pet #${pet.uid}`),
     createTextElement('span', 'pet-card-subtitle muted', `${pet.label || pet.kind || 'Pet'} · UID ${pet.uid}${pet.level ? ` · Lv.${pet.level}` : ''}`)
   );
-  header.append(titleWrap);
+  identity.append(iconWrap, titleWrap);
+  header.append(identity);
   card.append(header);
 
   const stats = document.createElement('div');
@@ -114,31 +134,33 @@ function renderPetCard(pet, selectedTarget) {
 
 function renderPets() {
   if (!petSection) return;
+  petsLazyList?.disconnect();
+  petsLazyList = null;
   const profile = state.selectedProfile;
   if (!profile) {
     petSection.hidden = true;
+    setViewStatus('pets', '');
     petsState = null;
     if (petList) petList.replaceChildren();
     return;
   }
 
   petSection.hidden = false;
-  if (petCharacter) petCharacter.textContent = petsState?.state?.character || profile;
 
   if (!petsState) {
-    if (petStatus) petStatus.textContent = 'Loading pets...';
+    setViewStatus('pets', 'Loading pets...');
     if (petTarget) petTarget.textContent = '';
     if (petList) petList.replaceChildren();
     return;
   }
   if (!petsState.sessionRunning) {
-    if (petStatus) petStatus.textContent = `Start a worker for ${profile} to view active pets.`;
+    setViewStatus('pets', `Start a worker for ${profile} to view active pets.`);
     if (petTarget) petTarget.textContent = '';
     if (petList) petList.replaceChildren();
     return;
   }
   if (petsState.error) {
-    if (petStatus) petStatus.textContent = petsState.error;
+    setViewStatus('pets', petsState.error);
     if (petList) petList.replaceChildren();
     return;
   }
@@ -146,7 +168,7 @@ function renderPets() {
   const snapshot = petsState.state || {};
   const pets = Array.isArray(snapshot.pets) ? snapshot.pets : [];
   const selectedTarget = snapshot.selectedTarget || null;
-  if (petStatus) petStatus.textContent = `${pets.length} active pet${pets.length === 1 ? '' : 's'}.`;
+  setViewStatus('pets', `${petsState?.state?.character || profile} · ${pets.length} active pet${pets.length === 1 ? '' : 's'}.`);
   if (petTarget) {
     petTarget.textContent = selectedTarget ? `Selected target: ${selectedTarget.name} (UID ${selectedTarget.uid})` : 'Selected target: none.';
   }
@@ -157,7 +179,17 @@ function renderPets() {
     refreshIcons();
     return;
   }
-  for (const pet of pets) petList.append(renderPetCard(pet, selectedTarget));
+  const sentinel = document.createElement('div');
+  sentinel.className = 'lazy-list-sentinel';
+  petsLazyList = renderLazyList({
+    container: petList,
+    items: pets,
+    batchSize: 3,
+    root: null,
+    rootMargin: '250px',
+    sentinel,
+    renderItem: (pet) => renderPetCard(pet, selectedTarget)
+  });
   refreshIcons();
 }
 
@@ -170,6 +202,7 @@ export async function refreshPets() {
   }
   if (loading) return;
   loading = true;
+  if (!petsState) renderPets();
   try {
     const data = await api(`/v1/profiles/${encodeURIComponent(profile)}/pets`);
     if (profile !== state.selectedProfile) return;

@@ -1,11 +1,9 @@
 import { api } from '../api.js';
 import { state } from '../state.js';
-import { createTextElement, refreshIcons, setMessage } from '../ui/dom.js';
+import { createTextElement, refreshIcons, setMessage, setViewStatus } from '../ui/dom.js';
 import { moveToTargetWithRoute } from './map.js';
 
 const questSection = document.getElementById('quest-section');
-const questCharacter = document.getElementById('quest-character');
-const questStatus = document.getElementById('quest-status');
 const questList = document.getElementById('quest-list');
 const questDialog = document.getElementById('quest-dialog');
 const questAvailableRegion = document.getElementById('quest-available-region');
@@ -571,6 +569,7 @@ function renderQuests() {
   const profile = state.selectedProfile;
   if (!profile) {
     questSection.hidden = true;
+    setViewStatus('quests', '');
     questsState = null;
     updateCompleteAllButton([]);
     if (questList) questList.replaceChildren();
@@ -578,22 +577,21 @@ function renderQuests() {
   }
 
   questSection.hidden = false;
-  if (questCharacter) questCharacter.textContent = questsState?.state?.character || profile;
 
   if (!questsState) {
-    if (questStatus) questStatus.textContent = 'Loading quests...';
+    setViewStatus('quests', `Loading quests for ${profile}...`);
     updateCompleteAllButton([]);
     if (questList) questList.replaceChildren();
     return;
   }
   if (!questsState.sessionRunning) {
-    if (questStatus) questStatus.textContent = `Start a worker for ${profile} to view quests.`;
+    setViewStatus('quests', `Start a worker for ${profile} to view quests.`);
     updateCompleteAllButton([]);
     if (questList) questList.replaceChildren();
     return;
   }
   if (questsState.error) {
-    if (questStatus) questStatus.textContent = questsState.error;
+    setViewStatus('quests', questsState.error);
     updateCompleteAllButton([]);
     if (questList) questList.replaceChildren();
     return;
@@ -603,9 +601,8 @@ function renderQuests() {
   const quests = Array.isArray(snapshot.quests) ? snapshot.quests : [];
   updateCompleteAllButton(quests);
   const completedCount = formatNumber(snapshot.completedCount);
-  if (questStatus) {
-    questStatus.textContent = `${quests.length} active quest${quests.length === 1 ? '' : 's'} · ${completedCount} completed.`;
-  }
+  const character = snapshot.character || profile;
+  setViewStatus('quests', `${character} · ${quests.length} active quest${quests.length === 1 ? '' : 's'} · ${completedCount} completed.`);
   if (!questList) return;
   questList.replaceChildren();
   if (!quests.length) {

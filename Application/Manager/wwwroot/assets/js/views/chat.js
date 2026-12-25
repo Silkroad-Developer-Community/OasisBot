@@ -1,10 +1,8 @@
 import { api } from '../api.js';
 import { state } from '../state.js';
-import { createTextElement, refreshIcons, setMessage } from '../ui/dom.js';
+import { createTextElement, refreshIcons, setMessage, setViewStatus } from '../ui/dom.js';
 
 const chatSection = document.getElementById('chat-section');
-const chatCharacter = document.getElementById('chat-character');
-const chatStatus = document.getElementById('chat-status');
 const messageList = document.getElementById('chat-messages');
 const chatForm = document.getElementById('chat-form');
 const chatTypeSelect = document.getElementById('chat-type');
@@ -16,6 +14,8 @@ const chatSendButton = document.getElementById('chat-send');
 let sessionRunning = false;
 let lastRenderKey = '';
 let sending = false;
+let lazyChatObserver = null;
+const CHAT_BATCH_SIZE = 60;
 
 function formatTime(value) {
   if (!value) return '';
@@ -36,12 +36,28 @@ function updateComposerState() {
   chatMessageInput.placeholder = isPrivate ? 'Whisper message...' : 'Message...';
 }
 
+function createChatMessageRow(entry) {
+  const row = document.createElement('div');
+  row.className = `chat-message${entry.isOutgoing ? ' outgoing' : ''}`;
+  const meta = document.createElement('div');
+  meta.className = 'chat-message-meta';
+  meta.append(createTextElement('span', 'chat-message-type', entry.type || 'All'));
+  const sender = entry.receiver ? `${entry.sender || 'Me'} → ${entry.receiver}` : entry.sender || 'Unknown';
+  meta.append(createTextElement('strong', 'chat-message-sender', sender));
+  meta.append(createTextElement('time', 'chat-message-time', formatTime(entry.timestamp)));
+  const text = createTextElement('div', 'chat-message-text', entry.message || '');
+  row.append(meta, text);
+  return row;
+}
+
 function renderMessages(messages) {
   const list = Array.isArray(messages) ? messages : [];
   const last = list[list.length - 1];
   const key = `${list.length}:${last?.id ?? ''}:${last?.message ?? ''}`;
   if (key === lastRenderKey) return;
   lastRenderKey = key;
+  lazyChatObserver?.disconnect();
+  lazyChatObserver = null;
 
   const wasAtBottom = messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight < 30;
   messageList.replaceChildren();
@@ -50,38 +66,68 @@ function renderMessages(messages) {
     return;
   }
 
-  for (const entry of list) {
-    const row = document.createElement('div');
-    row.className = `chat-message${entry.isOutgoing ? ' outgoing' : ''}`;
-    const meta = document.createElement('div');
-    meta.className = 'chat-message-meta';
-    meta.append(createTextElement('span', 'chat-message-type', entry.type || 'All'));
-    const sender = entry.receiver ? `${entry.sender || 'Me'} → ${entry.receiver}` : entry.sender || 'Unknown';
-    meta.append(createTextElement('strong', 'chat-message-sender', sender));
-    meta.append(createTextElement('time', 'chat-message-time', formatTime(entry.timestamp)));
-    const text = createTextElement('div', 'chat-message-text', entry.message || '');
-    row.append(meta, text);
-    messageList.append(row);
+  let renderedStart = Math.max(0, list.length - CHAT_BATCH_SIZE);
+  let sentinel = null;
+  if (renderedStart > 0) {
+    sentinel = document.createElement('div');
+    sentinel.className = 'chat-history-sentinel';
+    sentinel.textContent = 'Scroll up to load earlier messages';
+    messageList.append(sentinel);
   }
 
+  const fragment = document.createDocumentFragment();
+  for (let index = renderedStart; index < list.length; index++) fragment.append(createChatMessageRow(list[index]));
+  messageList.append(fragment);
   if (wasAtBottom) messageList.scrollTop = messageList.scrollHeight;
-}
 
+  if (!sentinel || typeof IntersectionObserver === 'undefined') {
+    sentinel?.remove();
+    return;
+  }
+
+  const loadEarlier = () => {
+    if (renderedStart <= 0) return;
+    const atBottom = messageList.scrollHeight - messageList.scrollTop - messageList.clientHeight < 30;
+    const previousHeight = messageList.scrollHeight;
+    const previousStart = Math.max(0, renderedStart - CHAT_BATCH_SIZE);
+    const earlier = document.createDocumentFragment();
+    for (let index = previousStart; index < renderedStart; index++) earlier.append(createChatMessageRow(list[index]));
+    sentinel.after(earlier);
+    renderedStart = previousStart;
+    if (atBottom) messageList.scrollTop = messageList.scrollHeight;
+    else messageList.scrollTop += messageList.scrollHeight - previousHeight;
+    if (renderedStart <= 0) {
+      lazyChatObserver?.disconnect();
+      lazyChatObserver = null;
+      sentinel.remove();
+    } else {
+      lazyChatObserver?.unobserve(sentinel);
+      lazyChatObserver?.observe(sentinel);
+    }
+  };
+
+  lazyChatObserver = new IntersectionObserver(
+    (entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) loadEarlier();
+    },
+    { root: messageList, rootMargin: '120px' }
+  );
+  lazyChatObserver.observe(sentinel);
+}
 function renderChatView(stateData, error) {
-  chatCharacter.textContent = stateData?.character || state.selectedProfile || '';
   if (!state.selectedProfile) {
-    chatStatus.textContent = 'Select a profile to view chat.';
+    setViewStatus('chat', 'Select a profile to view chat.');
     sessionRunning = false;
     renderMessages([]);
     updateComposerState();
     return;
   }
   if (!sessionRunning) {
-    chatStatus.textContent = 'Start a worker and log in to view or send chat messages.';
+    setViewStatus('chat', 'Start a worker and log in to view or send chat messages.');
   } else if (error) {
-    chatStatus.textContent = error;
+    setViewStatus('chat', error);
   } else {
-    chatStatus.textContent = `Live chat for ${stateData?.character || state.selectedProfile}.`;
+    setViewStatus('chat', `Live chat for ${stateData?.character || state.selectedProfile}.`);
   }
   const lastWhisper = stateData?.lastWhisper || '';
   if (lastWhisper && !chatReceiverInput.value) chatReceiverInput.value = lastWhisper;
@@ -94,13 +140,13 @@ export async function refreshChat() {
   if (!profile) {
     chatSection.hidden = true;
     sessionRunning = false;
-    chatCharacter.textContent = '';
+    setViewStatus('chat', '');
     renderChatView(null, '');
     return;
   }
 
   chatSection.hidden = false;
-  chatStatus.textContent = 'Loading chat...';
+  setViewStatus('chat', 'Loading chat...');
   try {
     const data = await api(`/v1/profiles/${encodeURIComponent(profile)}/chat`);
     if (profile !== state.selectedProfile) return;
@@ -150,7 +196,7 @@ export function initChat() {
       chatMessageInput.focus();
     } catch (error) {
       setMessage(error.message);
-      chatStatus.textContent = error.message;
+      setViewStatus('chat', error.message);
     } finally {
       sending = false;
       updateComposerState();

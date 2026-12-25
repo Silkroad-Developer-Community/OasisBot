@@ -1,4 +1,4 @@
-import { api, getProfileSyncTargets } from '../api.js';
+import { api, getProfileSyncTargets, saveProfileConfig } from '../api.js';
 import { state, findSessionForProfile } from '../state.js';
 import { createContextMenu } from './context-menu.js';
 import { refreshIcons, setMessage } from './dom.js';
@@ -56,10 +56,7 @@ async function toggleInventoryConfig(profile, key, codeName) {
     if (index >= 0) list.splice(index, 1);
     else list.push(codeName);
     config[key] = list;
-    await api(`/v1/profiles/${encodeURIComponent(profile)}/inventory`, {
-      method: 'PUT',
-      body: JSON.stringify(config)
-    });
+    await saveProfileConfig(profile, 'inventory', config);
   } catch (error) {
     setMessage(error.message || 'Could not update inventory settings.');
   }
@@ -95,17 +92,19 @@ export function openItemContextMenu(event, { item, profile = state.selectedProfi
   const running = isSessionRunning(profile);
   const slot = Number(item?.slot ?? item?.Slot ?? -1);
   const hasSlot = Number.isFinite(slot) && slot >= 0;
+  const infoItems = itemId
+    ? [
+        {
+          label: 'Info',
+          icon: 'info',
+          action: () => showItemInfo(itemId, item, profile)
+        }
+      ]
+    : [];
   const items = [
-    ...(itemId
-      ? [
-          {
-            label: 'Info',
-            icon: 'info',
-            action: () => showItemInfo(itemId, item, profile)
-          }
-        ]
-      : []),
-    ...extraActions
+    ...extraActions,
+    ...(extraActions.length && infoItems.length ? [{ separator: true }] : []),
+    ...infoItems
   ];
 
   if (profile && hasSlot) {

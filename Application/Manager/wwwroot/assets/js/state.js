@@ -21,10 +21,10 @@ export const state = {
   selectedProfile: typeof savedUi.selectedProfile === 'string' ? savedUi.selectedProfile : '',
   selectedProfiles: [],
   activeView: typeof savedUi.activeView === 'string' && savedUi.activeView ? savedUi.activeView : 'overview',
-  sidePanelTab: savedUi.sidePanelTab === 'report' ? 'report' : 'logs',
+  consoleOpen: Boolean(savedUi.consoleOpen),
+  consoleTab: ['status', 'logs', 'report', 'python'].includes(savedUi.consoleTab) ? savedUi.consoleTab : 'status',
   partySubview: ['general', 'matching', 'buffing'].includes(savedUi.partySubview) ? savedUi.partySubview : 'general',
   profileSidebarCollapsed: Boolean(savedUi.profileSidebarCollapsed),
-  sidePanelCollapsed: Boolean(savedUi.sidePanelCollapsed),
   profileState: null
 };
 
@@ -35,10 +35,10 @@ export function saveUiState() {
       JSON.stringify({
         selectedProfile: state.selectedProfile,
         activeView: state.activeView,
-        sidePanelTab: state.sidePanelTab,
+        consoleOpen: state.consoleOpen,
+        consoleTab: state.consoleTab,
         partySubview: state.partySubview,
-        profileSidebarCollapsed: state.profileSidebarCollapsed,
-        sidePanelCollapsed: state.sidePanelCollapsed
+        profileSidebarCollapsed: state.profileSidebarCollapsed
       })
     );
   } catch {

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -10,6 +10,9 @@ namespace RSBot.Core.Components;
 
 public class ScriptManager
 {
+    private static readonly object SyncRoot = new();
+    private static int _generation;
+
     /// <summary>
     ///     Gets the initial directory
     /// </summary>
@@ -95,9 +98,20 @@ public class ScriptManager
             return;
         }
 
-        Running = false;
-        File = file;
-        Commands = System.IO.File.ReadAllLines(file);
+        lock (SyncRoot)
+        {
+            // Flush any previous script completely before installing the new one.
+            // Incrementing the generation fences off an older RunScript loop so it
+            // cannot continue executing or clear the newly loaded script.
+            _generation++;
+            Running = false;
+            Paused = false;
+            CurrentLineIndex = 0;
+            Commands = null;
+            File = file;
+            StopHandlers();
+            Commands = System.IO.File.ReadAllLines(file);
+        }
 
         EventManager.FireEvent("OnLoadScript");
     }
@@ -108,8 +122,26 @@ public class ScriptManager
     /// <param name="commands">The commands.</param>
     public static void Load(string[] commands)
     {
-        Commands = commands;
+        lock (SyncRoot)
+        {
+            _generation++;
+            Running = false;
+            Paused = false;
+            CurrentLineIndex = 0;
+            StopHandlers();
+            Commands = commands;
+        }
+
         EventManager.FireEvent("OnLoadScript");
+    }
+
+    private static void StopHandlers()
+    {
+        if (CommandHandlers == null)
+            return;
+
+        foreach (var handler in CommandHandlers)
+            handler.Stop();
     }
 
     /// <summary>
@@ -117,7 +149,10 @@ public class ScriptManager
     /// </summary>
     public static void Pause()
     {
-        Paused = true;
+        lock (SyncRoot)
+        {
+            Paused = true;
+        }
 
         EventManager.FireEvent("OnPauseScript");
     }
@@ -127,34 +162,57 @@ public class ScriptManager
     /// </summary>
     public static void RunScript(bool useNearbyWaypoint = true, bool ignoreBotRunning = false)
     {
-        if (Commands == null || Commands.Length == 0)
+        string[] commands;
+        int generation;
+        int lineIndex;
+
+        lock (SyncRoot)
         {
-            LogScriptMessage("No script loaded.", 0, LogLevel.Warning);
+            if (Commands == null || Commands.Length == 0)
+            {
+                LogScriptMessage("No script loaded.", 0, LogLevel.Warning);
 
-            return;
+                return;
+            }
+
+            if (Running && !Paused)
+                return;
+
+            Running = true;
+            Paused = false;
+            CurrentLineIndex = useNearbyWaypoint ? FindNearestMoveCommandLine() : 0;
+            lineIndex = CurrentLineIndex;
+
+            if (Commands == null || Commands.Length == 0 || Commands.Length < CurrentLineIndex)
+            {
+                Running = false;
+
+                return;
+            }
+
+            commands = Commands;
+            generation = ++_generation;
         }
-
-        if (Running && !Paused)
-            return;
-
-        Running = true;
-        Paused = false;
-        CurrentLineIndex = useNearbyWaypoint ? FindNearestMoveCommandLine() : 0;
 
         if (CurrentLineIndex != 0)
             Log.Debug($"[Script] Found nearby walk position at line #{CurrentLineIndex}");
 
-        if (Commands == null || Commands.Length == 0 || Commands.Length < CurrentLineIndex)
-            return;
-
         var error = false;
-        foreach (var scriptLine in Commands?.Skip(CurrentLineIndex))
+        foreach (var scriptLine in commands.Skip(lineIndex))
         {
-            if (!Running || Paused || (!Kernel.Bot.Running && !ignoreBotRunning))
+            lock (SyncRoot)
             {
-                error = true;
+                if (
+                    generation != _generation
+                    || !Running
+                    || Paused
+                    || (!Kernel.Bot.Running && !ignoreBotRunning)
+                )
+                {
+                    error = true;
 
-                break;
+                    break;
+                }
             }
 
             Log.Debug($"[Script] Executing line #{CurrentLineIndex}");
@@ -175,7 +233,7 @@ public class ScriptManager
             {
                 LogScriptMessage("No script command handler found.", CurrentLineIndex, LogLevel.Warning);
 
-                continue; //No matching handler found for this command
+                continue; //No matching handler found for command
             }
 
             if (handler.IsBusy && Running && !Paused)
@@ -195,26 +253,42 @@ public class ScriptManager
             var executionResult = handler.Execute(arguments.Skip(1).ToArray());
             EventManager.FireEvent("OnScriptFinishExecuteCommand", handler, executionResult, CurrentLineIndex);
 
-            if (executionResult == false)
+            lock (SyncRoot)
             {
-                LogScriptMessage(
-                    "The execution of the script command failed.",
-                    CurrentLineIndex,
-                    LogLevel.Warning,
-                    commandName
-                );
+                if (generation != _generation)
+                {
+                    error = true;
 
-                continue;
+                    break;
+                }
+
+                if (executionResult == false)
+                {
+                    LogScriptMessage(
+                        "The execution of the script command failed.",
+                        CurrentLineIndex,
+                        LogLevel.Warning,
+                        commandName
+                    );
+
+                    continue;
+                }
+
+                CurrentLineIndex++;
+                lineIndex = CurrentLineIndex;
+
+                if (CurrentLineIndex > commands.Length - 1)
+                    break;
             }
-
-            CurrentLineIndex++;
-
-            if (CurrentLineIndex > Commands?.Length - 1)
-                break;
         }
 
-        if (!Paused)
-            Stop(error);
+        lock (SyncRoot)
+        {
+            if (generation != _generation || Paused)
+                return;
+        }
+
+        Stop(error);
     }
 
     /// <summary>
@@ -222,12 +296,16 @@ public class ScriptManager
     /// </summary>
     public static void Stop(bool error = false)
     {
-        Running = false;
-        Commands = null;
-        File = null;
-
-        foreach (var handler in CommandHandlers)
-            handler.Stop();
+        lock (SyncRoot)
+        {
+            _generation++;
+            Running = false;
+            Paused = false;
+            CurrentLineIndex = 0;
+            Commands = null;
+            File = null;
+            StopHandlers();
+        }
 
         EventManager.FireEvent("OnFinishScript", error);
     }
@@ -239,13 +317,13 @@ public class ScriptManager
     ///     XOffset, YOffset, ZOffset, XSector, YSector.
     /// </summary>
     /// <returns></returns>
-    public static List<Position> GetWalkScript()
+    public static List<Position> GetWalkScript(int fromLine = 0)
     {
         var commands = Commands;
         if (commands == null)
             return new List<Position>();
 
-        var walkCommands = commands.Where(c => c.Trim().StartsWith("move"));
+        var walkCommands = commands.Skip(Math.Max(0, fromLine)).Where(c => c.Trim().StartsWith("move"));
 
         return walkCommands
             .Select(command => command.Split(ArgumentSeparator).Skip(1).ToArray())
@@ -302,6 +380,9 @@ public class ScriptManager
 
         var line = -1;
         var moveCommands = new Dictionary<int, Position>();
+
+        if (Commands == null)
+            return 0;
 
         foreach (var command in Commands)
         {

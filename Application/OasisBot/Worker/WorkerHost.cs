@@ -577,6 +577,9 @@ internal static class WorkerHost
             case "session-state":
                 var currentPlayer = Game.Player;
                 var currentPosition = currentPlayer?.Position;
+                var currentLevelData = currentPlayer != null
+                    ? Game.ReferenceManager?.GetRefLevel(currentPlayer.Level)
+                    : null;
                 return new WorkerResponse
                 {
                     Id = request.Id,
@@ -600,6 +603,19 @@ internal static class WorkerHost
                         Y = currentPosition?.Y ?? 0,
                         Z = currentPosition?.ZOffset ?? 0,
                         Region = currentPosition?.Region.Id ?? 0,
+                        Health = currentPlayer?.Health ?? 0,
+                        MaximumHealth = currentPlayer?.MaximumHealth ?? 0,
+                        Mana = currentPlayer?.Mana ?? 0,
+                        MaximumMana = currentPlayer?.MaximumMana ?? 0,
+                        Experience = currentPlayer?.Experience ?? 0,
+                        MaximumExperience = currentLevelData?.Exp_C ?? 0,
+                        SkillExperience = currentPlayer?.SkillExperience ?? 0,
+                        SkillPoints = currentPlayer?.SkillPoints ?? 0,
+                        StatPoints = currentPlayer?.StatPoints ?? 0,
+                        BerzerkPoints = currentPlayer?.BerzerkPoints ?? 0,
+                        Gold = currentPlayer?.Gold ?? 0,
+                        Strength = currentPlayer?.Strength ?? 0,
+                        Intelligence = currentPlayer?.Intelligence ?? 0,
                     },
                 };
 

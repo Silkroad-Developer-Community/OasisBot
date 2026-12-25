@@ -16,8 +16,12 @@
 .items-table { width: 100%; border-collapse: collapse; font-size: 12px; }
 .items-table th, .items-table td { padding: 7px 9px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
 .items-table th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); color: var(--muted); font-weight: 600; white-space: nowrap; }
+.items-table tbody tr { cursor: pointer; }
 .items-table tbody tr:hover { background: var(--surface-2); }
+.items-table tbody tr.selected { background: var(--accent-bg); }
 .items-table td:nth-child(n + 3) { white-space: nowrap; color: var(--muted); }
+.items-filter-cell-action { min-width: 22px; padding: 2px 5px; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.items-filter-cell-action:hover { background: var(--surface-3); color: var(--accent-text); }
 .items-result-item { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .items-result-icon, .items-result-icon-fallback { width: 28px; height: 28px; flex: 0 0 auto; border-radius: 5px; background: var(--surface-3); object-fit: contain; }
 .items-result-icon-fallback { display: inline-flex; align-items: center; justify-content: center; color: var(--muted); font-size: 10px; font-weight: 600; }
@@ -51,15 +55,15 @@
 .items-shop-toolbar { display: grid; grid-template-columns: minmax(220px, 1.6fr) minmax(160px, 1.2fr) minmax(160px, 1fr); gap: 10px; align-items: end; margin-bottom: 10px; }
 .items-shop-goods { flex: 1; min-height: 0; overflow: auto; padding-right: 2px; }
 .items-shop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: start; }
-.items-shop-card { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); min-width: 0; }
+.items-shop-card { display: grid; grid-template-columns: 38px minmax(0, 1fr); grid-template-areas: 'info info' 'icon qty'; align-items: center; gap: 8px 9px; padding: 8px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface-2); min-width: 0; }
 .items-shop-card:hover { border-color: var(--border-strong); }
-.items-shop-icon-wrap { position: relative; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
+.items-shop-icon-wrap { grid-area: icon; position: relative; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: var(--surface-3); overflow: hidden; }
 .items-shop-icon { width: 100%; height: 100%; object-fit: contain; }
 .items-shop-icon-fallback { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; color: var(--muted); font-size: 11px; font-weight: 600; }
-.items-shop-info { display: grid; gap: 2px; min-width: 0; }
+.items-shop-info { grid-area: info; display: grid; gap: 2px; min-width: 0; }
 .items-shop-name { font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }
 .items-shop-code { color: var(--muted); font-size: 10px; overflow-wrap: anywhere; }
-.items-shop-qty-controls { display: grid; gap: 4px; }
+.items-shop-qty-controls { grid-area: qty; display: grid; gap: 4px; }
 .items-shop-qty { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin: 0; font-size: 10px; }
 .items-shop-qty input { width: 58px; padding: 4px 5px; text-align: right; color: var(--text); }
 .items-shop-qty input:disabled { opacity: 0.45; }
@@ -89,3 +93,5 @@
 @media (max-width: 1000px) {
   .items-filter-details { grid-template-columns: 1fr; }
 }
+
+.items-lazy-sentinel td { padding: 0; height: 1px; border: 0; }

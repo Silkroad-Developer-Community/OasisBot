@@ -8,16 +8,48 @@ import { openItemContextMenu } from '../ui/item-context-menu.js';
 import { createItemIconElement } from '../ui/item-icon.js';
 import { getItemIconUrl } from '../ui/item-info-service.js';
 import { isPageFocused } from '../ui/page-focus.js';
+import { setViewStatus } from '../ui/dom.js';
+import {
+  SECTOR_SIZE,
+  SECTOR_X_ORIGIN,
+  SECTOR_Y_ORIGIN,
+  DEFAULT_REGION_ID,
+  MIN_ZOOM,
+  MAX_ZOOM,
+  BASE_VIEW_WIDTH,
+  BASE_VIEW_HEIGHT,
+  clamp,
+  sectorCenterX,
+  sectorCenterY,
+  getSectorOrigins,
+  defaultMapView,
+  normalizeMapView,
+  toMapPoint,
+  toWorldPoint,
+  distance,
+  getViewSize as getMapViewSize,
+  screenToMap as cameraScreenToMap,
+  screenToWorldPoint as cameraScreenToWorldPoint,
+  zoomAt as cameraZoomAt,
+  centerOnPoint as cameraCenterOnPoint,
+  getVisibleWorldBounds as cameraVisibleWorldBounds,
+  getProjectionMatrix,
+  getPixelsPerMapUnit
+} from './map/map-camera.js';
+import {
+  mapAssetCache,
+  resolveMapClientKey
+} from './map/map-cache.js';
+import {
+  createHttpMapDataSource,
+  normalizeEntities,
+  normalizeLocalPlayers,
+  applyMapDelta,
+  getEntityKey
+} from './map/map-data-source.js';
+import { createMapActions, isReturnPointGate } from './map/map-actions.js';
+import { createMapRenderer } from './map/map-renderer-webgl.js';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
-const SECTOR_SIZE = 192;
-const SECTOR_X_ORIGIN = 135;
-const SECTOR_Y_ORIGIN = 92;
-const DEFAULT_REGION_ID = 26001;
-const BASE_VIEW_WIDTH = 600;
-const BASE_VIEW_HEIGHT = 420;
-const MIN_ZOOM = 0.35;
-const MAX_ZOOM = 10;
 const POLL_INTERVAL_MS = 1000;
 const MAP_STATE_STORAGE_KEY = 'oasisbot.manager.mapState';
 
@@ -36,24 +68,15 @@ let mapViews =
 
 const viewElement = document.getElementById('view-map');
 const mapSection = document.getElementById('map-section');
-const mapCharacter = document.getElementById('map-character');
-const statusElement = document.getElementById('map-status');
 const viewport = document.getElementById('map-viewport');
 const canvas = document.getElementById('map-canvas');
-const terrainGroup = document.getElementById('map-terrain');
-const gridGroup = document.getElementById('map-grid');
-const overlayGroup = document.getElementById('map-navlinks');
-const routeGroup = document.getElementById('map-route');
-const entitiesGroup = document.getElementById('map-entities');
-const navmeshGroup = document.getElementById('map-navmesh');
-const playerGroup = document.getElementById('map-player');
-const partyGroup = document.getElementById('map-party');
-const localPlayersGroup = document.getElementById('map-local-players');
+const labelCanvas = document.getElementById('map-label-overlay');
 const regionNameElement = document.getElementById('map-region-name');
 const zoomLabel = document.getElementById('map-zoom-label');
 const cursorCoords = document.getElementById('map-cursor-coords');
 const tooltip = document.getElementById('map-tooltip');
 const mapLayout = document.querySelector('.map-layout');
+const mapLegend = document.getElementById('map-legend');
 const npcPanel = document.getElementById('map-npc-panel');
 const npcPanelTitle = document.getElementById('map-npc-panel-title');
 const npcPanelSubtitle = document.getElementById('map-npc-panel-subtitle');
@@ -106,6 +129,7 @@ const mapFilters = {
   monsterTypes: Object.fromEntries(monsterTypeOptions.map((type) => [type, savedMonsterTypes[type] !== false]))
 };
 
+
 let currentProfile = '';
 let liveState = null;
 let player = null;
@@ -122,33 +146,11 @@ let hasLoadedState = false;
 let entityElements = new Map();
 let selectedEntity = null;
 let movementMode = 'direct';
-function defaultMapView() {
-  return {
-    centerX: sectorCenterX(SECTOR_X_ORIGIN),
-    centerY: -sectorCenterY(SECTOR_Y_ORIGIN),
-    zoom: 1
-  };
-}
-
-function normalizeMapView(candidate) {
-  if (!candidate || typeof candidate !== 'object') return null;
-  const centerX = Number(candidate.centerX);
-  const centerY = Number(candidate.centerY);
-  const zoom = Number(candidate.zoom);
-  if (![centerX, centerY, zoom].every(Number.isFinite)) return null;
-  return {
-    centerX,
-    centerY,
-    zoom: clamp(zoom, MIN_ZOOM, MAX_ZOOM)
-  };
-}
-
 let view = normalizeMapView(savedMapState.lastView) || defaultMapView();
 let mapStateSaveTimer = null;
 let lastTileKey = '';
 let activeRoute = null;
 let pollTimer = null;
-const mapContextMenu = createContextMenu();
 let requestInFlight = false;
 let actionStatusUntil = 0;
 let lastStatusText = '';
@@ -174,30 +176,55 @@ let inspectorRequestId = 0;
 let inspectorProfile = '';
 let inspectorLoader = null;
 
-function sectorCenterX(sectorX) {
-  return (sectorX - SECTOR_X_ORIGIN) * SECTOR_SIZE + SECTOR_SIZE / 2;
+
+let renderer = null;
+let dataSource = createHttpMapDataSource();
+let actions = null;
+const mapContextMenu = createContextMenu();
+
+const actionContext = {
+  setStatus: (text, sticky) => setStatus(text, sticky),
+  getPlayer: () => player,
+  getMovementMode: () => movementMode,
+  getCurrentProfile: () => currentProfile,
+  setActiveRoute: (route) => {
+    activeRoute = route;
+    if (route?.type === 'navlink') wasNavigationMoving = true;
+    refreshRendererState();
+  },
+  clearRoute: () => clearRoute(),
+  fetchMapState: () => fetchMapState(),
+  clearPendingNpcAction: () => clearPendingNpcAction(),
+  refreshMap: () => refreshMap()
+};
+actions = createMapActions({ dataSource, ctx: actionContext });
+
+function formatDistance(value) {
+  return `${Number(value || 0).toFixed(0)}m`;
 }
 
-function sectorCenterY(sectorY) {
-  return (sectorY - SECTOR_Y_ORIGIN) * SECTOR_SIZE + SECTOR_SIZE / 2;
+function formatCoord(value) {
+  return Math.round(Number(value || 0));
 }
 
-function getSectorOrigins() {
-  return isDungeon ? { x: 128, y: 128 } : { x: SECTOR_X_ORIGIN, y: SECTOR_Y_ORIGIN };
-}
-
-function createSvg(tag, attributes = {}, parent = null) {
-  const element = document.createElementNS(SVG_NS, tag);
-  for (const [key, value] of Object.entries(attributes)) {
-    if (value !== undefined && value !== null) element.setAttribute(key, String(value));
+function getEntityTypeLabel(entity) {
+  if (!entity) return 'Entity';
+  if (entity.category === 'teleporter') return 'Teleporter';
+  if (entity.category === 'unique-spawn') return 'Unique spawn';
+  if (entity.category === 'return-point') return 'Reverse return point';
+  if (entity.category === 'ground-teleport') return 'Ground teleport';
+  if (entity.category === 'monster') {
+    return `${entity.isUnique ? 'Unique' : entity.rarity || 'Monster'} · Lv.${entity.level}`;
   }
-  if (parent) parent.append(element);
-  return element;
+  if (entity.category === 'player') {
+    const job = entity.playerInfo?.job ? ` · ${entity.playerInfo.job}` : '';
+    return `Player${job} · Lv.${entity.level}`;
+  }
+  if (entity.category === 'item') return entity.rarity || 'Item';
+  if (entity.category === 'cos') return 'COS';
+  return entity.role || 'NPC';
 }
 
-function clamp(value, min, max) {
-  return Math.min(max, Math.max(min, value));
-}
 
 function getStoredMapView(profile) {
   if (!profile) return null;
@@ -220,6 +247,7 @@ function persistMapState() {
         labels: showLabelsToggle ? showLabelsToggle.checked : true,
         grid: showGridToggle ? showGridToggle.checked : true,
         navmesh: showNavmeshToggle ? showNavmeshToggle.checked : false,
+        legendOpen: mapLegend ? mapLegend.open : true,
         filters: mapFilters
       })
     );
@@ -232,44 +260,6 @@ function scheduleMapStateSave() {
   if (!currentProfile && !state.selectedProfile) return;
   if (mapStateSaveTimer != null) return;
   mapStateSaveTimer = setTimeout(persistMapState, 150);
-}
-
-function toMapPoint(x, y) {
-  return { x: Number(x), y: -Number(y) };
-}
-
-function toWorldPoint(mapX, mapY) {
-  return { x: Number(mapX), y: -Number(mapY) };
-}
-
-function distance(a, b) {
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
-
-function formatDistance(value) {
-  return `${value.toFixed(0)}m`;
-}
-
-function formatCoord(value) {
-  return Math.round(value);
-}
-
-function getEntityTypeLabel(entity) {
-  if (!entity) return 'Entity';
-  if (entity.category === 'teleporter') return 'Teleporter';
-  if (entity.category === 'unique-spawn') return 'Unique spawn';
-  if (entity.category === 'return-point') return 'Reverse return point';
-  if (entity.category === 'ground-teleport') return 'Ground teleport';
-  if (entity.category === 'monster') {
-    return `${entity.isUnique ? 'Unique' : entity.rarity || 'Monster'} · Lv.${entity.level}`;
-  }
-  if (entity.category === 'player') {
-    const job = entity.playerInfo?.job ? ` · ${entity.playerInfo.job}` : '';
-    return `Player${job} · Lv.${entity.level}`;
-  }
-  if (entity.category === 'item') return entity.rarity || 'Item';
-  if (entity.category === 'cos') return 'COS';
-  return entity.role || 'NPC';
 }
 
 function createInfoItem(label, icon = 'info') {
@@ -1096,9 +1086,7 @@ function loadStaticPoints(profile = state.selectedProfile) {
   if (!profile) return Promise.resolve();
   if (staticPointsPromise && staticPointsProfile === profile) return staticPointsPromise;
   staticPointsProfile = profile;
-  staticPointsPromise = api(`/v1/profiles/${encodeURIComponent(profile)}/map/static-points`, {
-    cache: 'no-store'
-  })
+  staticPointsPromise = dataSource.requestStaticPoints(profile)
     .then((data) => {
       if (staticPointsProfile !== profile) return;
       staticPoints = {
@@ -1248,7 +1236,7 @@ function mergeStaticEntities(liveEntities) {
 function setStatus(text, sticky = false) {
   const value = String(text || '');
   lastStatusText = value;
-  if (statusElement) statusElement.textContent = value;
+  setViewStatus('map', value);
   if (sticky) actionStatusUntil = performance.now() + 4500;
 }
 
@@ -1261,290 +1249,6 @@ function setPassiveStatus(text) {
 function updateRegionChip(regionName, regionId) {
   if (!regionNameElement) return;
   regionNameElement.textContent = regionName ? `${regionName} · Region ${regionId}` : `Region ${regionId}`;
-}
-
-function getViewSize() {
-  return {
-    width: BASE_VIEW_WIDTH / view.zoom,
-    height: BASE_VIEW_HEIGHT / view.zoom
-  };
-}
-
-function applyViewBox() {
-  const { width, height } = getViewSize();
-  const x = view.centerX - width / 2;
-  const y = view.centerY - height / 2;
-  canvas.setAttribute('viewBox', `${x} ${y} ${width} ${height}`);
-  zoomLabel.textContent = `${Math.round(view.zoom * 100)}%`;
-  renderTiles();
-  renderGrid();
-  scheduleNavmeshRefresh();
-  if (currentProfile) scheduleMapStateSave();
-}
-
-function screenToMap(clientX, clientY) {
-  const point = canvas.createSVGPoint();
-  point.x = clientX;
-  point.y = clientY;
-  const matrix = canvas.getScreenCTM();
-  if (!matrix) {
-    const rect = viewport.getBoundingClientRect();
-    const { width, height } = getViewSize();
-    const x = view.centerX - width / 2 + ((clientX - rect.left) / rect.width) * width;
-    const y = view.centerY - height / 2 + ((clientY - rect.top) / rect.height) * height;
-    return { x, y };
-  }
-  const transformed = point.matrixTransform(matrix.inverse());
-  return { x: transformed.x, y: transformed.y };
-}
-
-function screenToWorldPoint(clientX, clientY) {
-  const point = screenToMap(clientX, clientY);
-  return toWorldPoint(point.x, point.y);
-}
-
-function zoomAt(clientX, clientY, nextZoom) {
-  const targetZoom = clamp(nextZoom, MIN_ZOOM, MAX_ZOOM);
-  if (Math.abs(targetZoom - view.zoom) < 0.001) return;
-  const anchor = screenToMap(clientX, clientY);
-  view.zoom = targetZoom;
-  const { width, height } = getViewSize();
-  const rect = viewport.getBoundingClientRect();
-  const offsetX = rect.width > 0 ? ((clientX - rect.left) / rect.width - 0.5) * width : 0;
-  const offsetY = rect.height > 0 ? ((clientY - rect.top) / rect.height - 0.5) * height : 0;
-  view.centerX = anchor.x - offsetX;
-  view.centerY = anchor.y - offsetY;
-  applyViewBox();
-}
-
-function centerOnPoint(mapX, mapY) {
-  view.centerX = mapX;
-  view.centerY = mapY;
-  applyViewBox();
-}
-
-function centerOnPlayer() {
-  if (!player) {
-    centerOnPoint(sectorCenterX(SECTOR_X_ORIGIN), -sectorCenterY(SECTOR_Y_ORIGIN));
-    return;
-  }
-  const point = toMapPoint(player.x, player.y);
-  centerOnPoint(point.x, point.y);
-}
-
-function getVisibleWorldBounds() {
-  const { width, height } = getViewSize();
-  const left = view.centerX - width / 2;
-  const right = view.centerX + width / 2;
-  const top = view.centerY - height / 2;
-  const bottom = view.centerY + height / 2;
-  return {
-    minX: left,
-    maxX: right,
-    minY: -bottom,
-    maxY: -top
-  };
-}
-
-function renderTiles() {
-  if (!terrainGroup) return;
-  const profile = state.selectedProfile;
-  if (!profile) {
-    terrainGroup.replaceChildren();
-    lastTileKey = '';
-    return;
-  }
-
-  const bounds = getVisibleWorldBounds();
-  const origins = getSectorOrigins();
-  const sxMin = Math.max(0, Math.floor(bounds.minX / SECTOR_SIZE) + origins.x - 1);
-  const sxMax = Math.min(255, Math.floor(bounds.maxX / SECTOR_SIZE) + origins.x + 1);
-  const syMin = Math.max(0, Math.floor(bounds.minY / SECTOR_SIZE) + origins.y - 1);
-  const syMax = Math.min(255, Math.floor(bounds.maxY / SECTOR_SIZE) + origins.y + 1);
-  const key = `${profile}:${isDungeon ? `${dungeonName}:${floorName}` : 'world'}:${sxMin}:${sxMax}:${syMin}:${syMax}`;
-  if (key === lastTileKey) return;
-  lastTileKey = key;
-
-  terrainGroup.replaceChildren();
-  createSvg(
-    'rect',
-    {
-      x: (sxMin - origins.x) * SECTOR_SIZE,
-      y: -((syMax - origins.y + 1) * SECTOR_SIZE),
-      width: (sxMax - sxMin + 1) * SECTOR_SIZE,
-      height: (syMax - syMin + 1) * SECTOR_SIZE,
-      fill: 'rgba(12, 23, 19, 0.65)'
-    },
-    terrainGroup
-  );
-
-  for (let sy = syMin; sy <= syMax; sy++) {
-    for (let sx = sxMin; sx <= sxMax; sx++) {
-      const x = (sx - origins.x) * SECTOR_SIZE;
-      const y = -((sy - origins.y) * SECTOR_SIZE + SECTOR_SIZE);
-      let href = `/v1/profiles/${encodeURIComponent(profile)}/map/sector/${sx}/${sy}`;
-      if (isDungeon && dungeonName && floorName) {
-        href += `?dungeon=${encodeURIComponent(dungeonName)}&floor=${encodeURIComponent(floorName)}`;
-      }
-      const image = createSvg(
-        'image',
-        {
-          x,
-          y,
-          width: SECTOR_SIZE,
-          height: SECTOR_SIZE,
-          href,
-          preserveAspectRatio: 'none',
-          class: 'map-tile'
-        },
-        terrainGroup
-      );
-      image.style.pointerEvents = 'none';
-      image.addEventListener('error', () => {
-        image.style.opacity = '0';
-      });
-    }
-  }
-}
-
-function renderGrid() {
-  if (!gridGroup) return;
-  gridGroup.replaceChildren();
-  if (!showGridToggle?.checked) return;
-  const bounds = getVisibleWorldBounds();
-  const origins = getSectorOrigins();
-  const sxMin = Math.floor(bounds.minX / SECTOR_SIZE) + origins.x;
-  const sxMax = Math.floor(bounds.maxX / SECTOR_SIZE) + origins.x;
-  const syMin = Math.floor(bounds.minY / SECTOR_SIZE) + origins.y;
-  const syMax = Math.floor(bounds.maxY / SECTOR_SIZE) + origins.y;
-  const topMap = -bounds.maxY;
-  const bottomMap = -bounds.minY;
-  const leftMap = bounds.minX;
-  const rightMap = bounds.maxX;
-
-  for (let sx = sxMin; sx <= sxMax + 1; sx++) {
-    const x = (sx - origins.x) * SECTOR_SIZE;
-    createSvg('line', { x1: x, y1: topMap, x2: x, y2: bottomMap, class: 'map-grid-line major' }, gridGroup);
-  }
-  for (let sy = syMin; sy <= syMax + 1; sy++) {
-    const worldY = (sy - origins.y) * SECTOR_SIZE;
-    const mapY = -worldY;
-    createSvg('line', { x1: leftMap, y1: mapY, x2: rightMap, y2: mapY, class: 'map-grid-line major' }, gridGroup);
-  }
-}
-
-function getEntityKey(entity) {
-  return `${entity.category}:${entity.uid}`;
-}
-
-function getSelectedEntity() {
-  if (!selectedEntity) return null;
-  return entities.find((entity) => getEntityKey(entity) === selectedEntity) || null;
-}
-
-function normalizeEntities(rawEntities, currentPlayer) {
-  const list = Array.isArray(rawEntities) ? rawEntities : [];
-  return list
-    .filter((entity) => entity && entity.uid)
-    .map((entity) => {
-      const links = Array.isArray(entity.links) ? entity.links.filter((link) => link && link.targetId !== 0) : [];
-      const category =
-        entity.category === 'player'
-          ? 'player'
-          : entity.category === 'item'
-            ? 'item'
-            : entity.category === 'cos'
-              ? 'cos'
-              : entity.category === 'teleporter' || links.length > 0
-                ? 'teleporter'
-                : entity.category === 'monster'
-                  ? 'monster'
-                  : 'npc';
-      const normalized = {
-        ...entity,
-        uid: Number(entity.uid),
-        category,
-        name: entity.name || `Entity ${entity.uid}`,
-        servername: entity.servername || '',
-        model: Number(entity.model || 0),
-        x: Number(entity.x || 0),
-        y: Number(entity.y || 0),
-        z: Number(entity.z || 0),
-        region: Number(entity.region || 0),
-        sectorX: Number(entity.sectorX || 0),
-        sectorY: Number(entity.sectorY || 0),
-        level: Number(entity.level || 0),
-        hp: Number(entity.hp || 0),
-        maxHp: Number(entity.maxHp || 0),
-        rarity: entity.rarity || '',
-        isUnique: Boolean(entity.isUnique),
-        role: entity.role || '',
-        targetId: Number(entity.targetId || 0),
-        attackingPlayer: Boolean(entity.attackingPlayer),
-        lifeState: entity.lifeState || '',
-        motionState: entity.motionState || '',
-        bodyState: entity.bodyState || '',
-        battleState: entity.battleState || '',
-        badEffect: entity.badEffect || '',
-        actualSpeed: Number(entity.actualSpeed || 0),
-        moving: Boolean(entity.moving),
-        hasDestination: Boolean(entity.hasDestination),
-        race: entity.race || '',
-        gender: entity.gender || '',
-        guildName: entity.guildName || '',
-        links,
-        services: getNpcServicesForCode(entity.servername || ''),
-        distance: 0
-      };
-      if (currentPlayer) {
-        normalized.distance = Math.hypot(normalized.x - currentPlayer.x, normalized.y - currentPlayer.y);
-      }
-      return normalized;
-    });
-}
-
-function normalizeLocalPlayers(rawPlayers) {
-  const list = Array.isArray(rawPlayers) ? rawPlayers : [];
-  return list
-    .filter((item) => item && item.name)
-    .map((item) => ({
-      ...item,
-      profile: item.profile || '',
-      sessionId: item.sessionId || '',
-      name: item.name || '',
-      uniqueId: Number(item.uniqueId || 0),
-      level: Number(item.level || 0),
-      race: item.race || '',
-      serverName: item.serverName || '',
-      x: Number(item.x || 0),
-      y: Number(item.y || 0),
-      z: Number(item.z || 0),
-      region: Number(item.region || 0),
-      inParty: Boolean(item.inParty),
-      details: item.details || null
-    }))
-    .filter((item) => Number.isFinite(item.x) && Number.isFinite(item.y) && item.region !== 0);
-}
-
-function getEntityFilterKey(entity) {
-  if (!entity) return 'npc';
-  if (entity.category === 'teleporter' || entity.category === 'return-point' || entity.category === 'ground-teleport') return 'teleporter';
-  if (entity.category === 'unique-spawn') return 'monster';
-  return entity.category === 'monster' || entity.category === 'npc' || entity.category === 'player' || entity.category === 'item' || entity.category === 'cos'
-    ? entity.category
-    : 'npc';
-}
-
-function getMonsterType(entity) {
-  const rarity = String(entity?.rarity || 'General');
-  return Object.prototype.hasOwnProperty.call(mapFilters.monsterTypes, rarity) ? rarity : 'Unknown';
-}
-
-function isEntityFilterEnabled(entity) {
-  const filterKey = getEntityFilterKey(entity);
-  if (mapFilters[filterKey] === false) return false;
-  if (filterKey === 'monster') return mapFilters.monsterTypes[getMonsterType(entity)] !== false;
-  return true;
 }
 
 function getPartyMemberDetailLoader(member) {
@@ -1562,412 +1266,6 @@ function getPartyMemberDetailLoader(member) {
   return () => Promise.resolve(member);
 }
 
-function renderMapPlayers() {
-  if (partyGroup) partyGroup.replaceChildren();
-  if (localPlayersGroup) localPlayersGroup.replaceChildren();
-  if (!player) return;
-
-  const invZoom = 1 / view.zoom;
-  const currentRegion = Number(player.region) || 0;
-  const playerName = String(player.name || '').toLowerCase();
-  const partyNames = new Set();
-
-  if (mapFilters.party === false) {
-    // party layer hidden
-  } else for (const member of partyMembers) {
-    if (!member || member.isSelf) continue;
-    const name = String(member.name || 'Party member');
-    if (playerName && name.toLowerCase() === playerName) continue;
-    if (isDungeon && Number(member.region) !== currentRegion) continue;
-    partyNames.add(name.toLowerCase());
-
-    const point = toMapPoint(member.x, member.y);
-    const targeted =
-      Boolean(player.targetId) && Boolean(member.uniqueId) && Number(player.targetId) === Number(member.uniqueId);
-    const group = createSvg(
-      'g',
-      {
-        class: `map-party-player${member.isLeader ? ' leader' : ''}${targeted ? ' targeted' : ''}`,
-        'data-player-kind': 'party',
-        'data-player-name': name,
-        transform: `translate(${point.x} ${point.y}) scale(${invZoom})`
-      },
-      partyGroup
-    );
-    group.addEventListener('click', (event) => {
-      event.stopPropagation();
-      void openInspector(
-        name,
-        member.isLeader ? 'Party member · Leader' : 'Party member',
-        getPartyMemberDetailLoader(member),
-        localPlayers.find((item) => String(item.name || '').toLowerCase() === name.toLowerCase())?.profile || state.selectedProfile
-      );
-    });
-    createSvg('circle', { r: 9, class: 'map-party-player-ring' }, group);
-    createSvg('circle', { r: 5.5, class: 'map-party-player-body' }, group);
-    if (showLabelsToggle?.checked) {
-      const label = createSvg('text', { x: 0, y: -14, class: 'map-party-player-label' }, group);
-      label.textContent = member.isLeader ? `${name} (leader)` : name;
-    }
-  }
-
-  if (mapFilters.local === false) {
-    // local layer hidden
-  } else for (const local of localPlayers) {
-    if (!local) continue;
-    if (isDungeon && Number(local.region) !== currentRegion) continue;
-    const name = String(local.name || 'Local player');
-    const key = name.toLowerCase();
-    if (playerName && key === playerName) continue;
-    if (partyNames.has(key)) continue;
-
-    const point = toMapPoint(local.x, local.y);
-    const targeted =
-      Boolean(player.targetId) && Boolean(local.uniqueId) && Number(player.targetId) === Number(local.uniqueId);
-    const group = createSvg(
-      'g',
-      {
-        class: `map-local-player${targeted ? ' targeted' : ''}`,
-        'data-player-kind': 'local',
-        'data-player-name': name,
-        transform: `translate(${point.x} ${point.y}) scale(${invZoom})`
-      },
-      localPlayersGroup
-    );
-    group.addEventListener('click', (event) => {
-      event.stopPropagation();
-      void openInspector(name, 'Local player', () => fetchPlayerDetails(local.profile), local.profile);
-    });
-    createSvg('circle', { r: 9, class: 'map-local-player-ring' }, group);
-    createSvg('circle', { r: 5.5, class: 'map-local-player-body' }, group);
-    if (showLabelsToggle?.checked) {
-      const label = createSvg('text', { x: 0, y: -14, class: 'map-local-player-label' }, group);
-      label.textContent = name;
-    }
-  }
-}
-
-function renderPlayer() {
-  if (!playerGroup) return;
-  playerGroup.setAttribute('data-player-kind', 'self');
-  playerGroup.replaceChildren();
-  if (!player) {
-    renderMapPlayers();
-    return;
-  }
-  const point = toMapPoint(player.x, player.y);
-  const destination = player.destination ? toMapPoint(player.destination.x, player.destination.y) : null;
-  let angle = 0;
-  if (destination) {
-    angle = Math.atan2(destination.y - point.y, destination.x - point.x);
-  } else if (Number.isFinite(player.angle)) {
-    angle = -Number(player.angle);
-  }
-  createSvg(
-    'circle',
-    {
-      cx: point.x,
-      cy: point.y,
-      r: 28 / view.zoom,
-      fill: 'url(#map-glow)'
-    },
-    playerGroup
-  );
-  createSvg(
-    'circle',
-    {
-      cx: point.x,
-      cy: point.y,
-      r: 10 / view.zoom,
-      fill: 'rgba(88, 166, 255, 0.16)',
-      stroke: 'rgba(88, 166, 255, 0.65)',
-      'stroke-width': 1.5 / view.zoom
-    },
-    playerGroup
-  );
-  const arrow = createSvg(
-    'g',
-    {
-      transform: `translate(${point.x} ${point.y}) rotate(${(angle * 180) / Math.PI}) scale(${1 / view.zoom})`
-    },
-    playerGroup
-  );
-  createSvg(
-    'path',
-    {
-      d: 'M 10 0 L -6 7 L -2 0 L -6 -7 Z',
-      fill: '#58a6ff',
-      stroke: '#e8f4ff',
-      'stroke-width': 1.5,
-      'stroke-linejoin': 'round'
-    },
-    arrow
-  );
-  if (showLabelsToggle?.checked && player.name) {
-    const label = createSvg(
-      'text',
-      {
-        x: point.x,
-        y: point.y + 22 / view.zoom,
-        class: 'map-entity-label',
-        style: `font-size:${11 / view.zoom}px`
-      },
-      playerGroup
-    );
-    label.textContent = player.name;
-  }
-  renderMapPlayers();
-}
-
-function renderEntities() {
-  if (!entitiesGroup) return;
-  entitiesGroup.replaceChildren();
-  entityElements = new Map();
-  if (!player) return;
-
-  const invZoom = 1 / view.zoom;
-  const bounds = getVisibleWorldBounds();
-  const margin = 80;
-  const trackedPlayerNames = new Set(
-    [player.name, ...partyMembers.map((member) => member.name), ...localPlayers.map((local) => local.name)]
-      .filter(Boolean)
-      .map((name) => String(name).toLowerCase())
-  );
-  for (const entity of entities) {
-    if (!isEntityFilterEnabled(entity)) continue;
-    if (entity.static && (entity.x < bounds.minX - margin || entity.x > bounds.maxX + margin || entity.y < bounds.minY - margin || entity.y > bounds.maxY + margin)) continue;
-    if (entity.category === 'player' && trackedPlayerNames.has(String(entity.name || '').toLowerCase())) continue;
-    const key = getEntityKey(entity);
-    const selected = selectedEntity === key;
-    const targeted = Boolean(player.targetId) && Number(player.targetId) === Number(entity.uid);
-    const point = toMapPoint(entity.x, entity.y);
-    const group = createSvg(
-      'g',
-      {
-        class: `map-entity${selected ? ' selected' : ''}${targeted ? ' targeted' : ''}${entity.static ? ' static-npc' : ''}`,
-        'data-kind': entity.category,
-        'data-uid': entity.uid,
-        transform: `translate(${point.x} ${point.y}) scale(${invZoom})`
-      },
-      entitiesGroup
-    );
-    entityElements.set(key, group);
-
-    const unique = entity.category === 'monster' && entity.isUnique;
-    createSvg(
-      'circle',
-      {
-        r: entity.category === 'teleporter' || entity.category === 'unique-spawn' || entity.category === 'return-point' ? 13 : unique ? 13 : 10,
-        class: 'map-entity-ring',
-        'stroke-width': 2
-      },
-      group
-    );
-
-    if (entity.category === 'ground-teleport') {
-      createSvg(
-        'circle',
-        {
-          cx: 0,
-          cy: 0,
-          r: 11,
-          fill: 'none',
-          stroke: '#4fd1c5',
-          'stroke-width': 1.6,
-          opacity: 0.75
-        },
-        group
-      );
-      createSvg(
-        'circle',
-        {
-          cx: 0,
-          cy: 0,
-          r: 7,
-          fill: '#4fd1c5',
-          stroke: '#0e2524',
-          'stroke-width': 1.8,
-          class: 'map-entity-body'
-        },
-        group
-      );
-      createSvg(
-        'path',
-        {
-          d: 'M -3.5 0 A 3.5 3.5 0 0 1 3.5 0 M -3.5 0 A 3.5 3.5 0 0 0 3.5 0',
-          fill: 'none',
-          stroke: '#0e2524',
-          'stroke-width': 1.4
-        },
-        group
-      );
-    } else if (entity.category === 'return-point') {
-      createSvg(
-        'circle',
-        {
-          cx: 0,
-          cy: 0,
-          r: 7,
-          fill: '#7ee787',
-          stroke: '#102418',
-          'stroke-width': 1.8,
-          class: 'map-entity-body'
-        },
-        group
-      );
-      createSvg(
-        'path',
-        {
-          d: 'M 0 -4 L 4 0 L 0 4 L -4 0 Z',
-          fill: '#102418'
-        },
-        group
-      );
-    } else if (entity.category === 'unique-spawn') {
-      createSvg(
-        'path',
-        {
-          d: 'M 0 -9 L 8 0 L 0 9 L -8 0 Z',
-          fill: '#c084fc',
-          stroke: '#f3e8ff',
-          'stroke-width': 1.8,
-          class: 'map-entity-body'
-        },
-        group
-      );
-      createSvg('circle', { cx: 0, cy: 0, r: 2.5, fill: '#2a1038' }, group);
-    } else if (entity.category === 'teleporter') {
-      createSvg(
-        'rect',
-        {
-          x: -6.5,
-          y: -6.5,
-          width: 13,
-          height: 13,
-          rx: 2,
-          transform: 'rotate(45)',
-          fill: '#ffce54',
-          stroke: '#1a222c',
-          'stroke-width': 1.8,
-          class: 'map-entity-body'
-        },
-        group
-      );
-      createSvg('circle', { cx: 0, cy: 0, r: 2.2, fill: '#1a222c' }, group);
-    } else if (entity.category === 'item') {
-      createSvg(
-        'rect',
-        {
-          x: -4.5,
-          y: -4.5,
-          width: 9,
-          height: 9,
-          rx: 1.5,
-          transform: 'rotate(45)',
-          fill: '#ffd166',
-          stroke: '#3a2a05',
-          'stroke-width': 1.4,
-          class: 'map-entity-body'
-        },
-        group
-      );
-    } else if (entity.category === 'cos') {
-      createSvg(
-        'circle',
-        {
-          cx: 0,
-          cy: 0,
-          r: 6,
-          fill: '#f472b6',
-          stroke: '#3a1027',
-          'stroke-width': 1.5,
-          class: 'map-entity-body'
-        },
-        group
-      );
-      const letter = createSvg('text', { x: 0, y: 2.5, 'font-size': 7, 'text-anchor': 'middle', fill: '#3a1027', 'font-weight': 700 }, group);
-      letter.textContent = 'C';
-    } else if (entity.category === 'player') {
-      createSvg(
-        'circle',
-        {
-          cx: 0,
-          cy: 0,
-          r: 6.5,
-          fill: '#7dd3fc',
-          stroke: '#0b2533',
-          'stroke-width': 1.6,
-          class: 'map-entity-body'
-        },
-        group
-      );
-      const letter = createSvg('text', { x: 0, y: 2.5, 'font-size': 7, 'text-anchor': 'middle', fill: '#0b2533', 'font-weight': 700 }, group);
-      letter.textContent = 'P';
-    } else if (entity.category === 'monster') {
-      createSvg(
-        'circle',
-        {
-          cx: 0,
-          cy: 0,
-          r: unique ? 8.5 : 5.5,
-          fill: unique ? '#c084fc' : '#ff7b72',
-          stroke: unique ? '#f3e8ff' : '#2a1414',
-          'stroke-width': unique ? 2 : 1.4,
-          class: 'map-entity-body'
-        },
-        group
-      );
-      createSvg(
-        'path',
-        {
-          d: 'M 0 -3.4 L 2.4 2 L -2.4 2 Z',
-          fill: 'rgba(20, 12, 12, 0.68)',
-          transform: unique ? 'scale(1.35)' : ''
-        },
-        group
-      );
-    } else {
-      createSvg(
-        'circle',
-        {
-          cx: 0,
-          cy: 0,
-          r: 5.5,
-          fill: '#4fd1c5',
-          stroke: '#0e2524',
-          'stroke-width': 1.6,
-          class: 'map-entity-body'
-        },
-        group
-      );
-      const letter = createSvg('text', { x: 0, y: 2.5, 'font-size': 7, 'text-anchor': 'middle', fill: '#0e2524', 'font-weight': 700 }, group);
-      letter.textContent = 'N';
-    }
-
-    if (showLabelsToggle?.checked) {
-      const showLabel =
-        selected ||
-        entity.category === 'return-point' ||
-        entity.category === 'unique-spawn' ||
-        entity.category === 'ground-teleport' ||
-        (!entity.static && (entity.category === 'teleporter' || entity.category === 'player' || entity.category === 'cos' || unique || entity.category === 'npc')) ||
-        (entity.static && entity.category === 'teleporter' && entity.distance < 160) ||
-        (player && entity.distance < 90);
-      if (showLabel) {
-        const label = createSvg('text', { x: 0, y: -14, class: 'map-entity-label', style: 'font-size:10px' }, group);
-        label.textContent = entity.name;
-      }
-    }
-
-    group.addEventListener('click', (event) => {
-      event.stopPropagation();
-      selectEntity(entity.uid, entity.category, { center: false, inspect: true });
-    });
-    group.addEventListener('pointerenter', (event) => showTooltip(entity, event));
-    group.addEventListener('pointermove', (event) => showTooltip(entity, event));
-    group.addEventListener('pointerleave', hideTooltip);
-  }
-}
 
 function showTooltip(entity, event) {
   if (!tooltip) return;
@@ -2006,19 +1304,6 @@ function hideTooltip() {
   if (tooltip) tooltip.hidden = true;
 }
 
-function selectEntity(uid, category, { center = false, inspect = false } = {}) {
-  selectedEntity = `${category}:${uid}`;
-  renderEntities();
-  const entity = getSelectedEntity();
-  if (entity && center) {
-    const point = toMapPoint(entity.x, entity.y);
-    centerOnPoint(point.x, point.y);
-  }
-  if (entity && inspect) {
-    void openInspector(entity.name || getEntityTypeLabel(entity), getEntityTypeLabel(entity), () => fetchEntityDetails(entity));
-  }
-}
-
 function findLiveNpcEntity(code, maxDistance = Infinity) {
   const targetCode = String(code || '')
     .trim()
@@ -2050,12 +1335,6 @@ function isNpcInRange(entity) {
     return Number.isFinite(entity.distance) && entity.distance <= NPC_INTERACT_RANGE;
   }
   return Boolean(findLiveNpcEntity(entity.servername, NPC_INTERACT_RANGE));
-}
-
-function clearSelection() {
-  selectedEntity = null;
-  closeInspector();
-  renderEntities();
 }
 
 function createElement(tag, className, text = '') {
@@ -2402,199 +1681,6 @@ async function loadNpcStoragePanel(code, service, requestId) {
   npcPanelContent.append(createStorageSection('Storage', storageContainer, 'withdraw', 'Withdraw', 'Storage is empty.'), createStorageSection('Inventory', inventoryContainer, 'deposit', 'Store', 'Inventory is empty.'));
 }
 
-function clearRoute() {
-  activeRoute = null;
-  redrawActiveRoute();
-}
-
-function appendRoutePolyline(points, className = 'map-route-line') {
-  if (!routeGroup || points.length < 2) return;
-  createSvg(
-    'polyline',
-    {
-      points: points.map((point) => `${point.x},${point.y}`).join(' '),
-      class: className,
-      'vector-effect': 'non-scaling-stroke'
-    },
-    routeGroup
-  );
-}
-
-function appendRouteTeleport(line) {
-  if (!routeGroup) return;
-  createSvg(
-    'line',
-    {
-      x1: line.from.x,
-      y1: line.from.y,
-      x2: line.to.x,
-      y2: line.to.y,
-      class: 'map-route-line teleport',
-      'vector-effect': 'non-scaling-stroke'
-    },
-    routeGroup
-  );
-}
-
-function appendDestinationMarker(point) {
-  if (!routeGroup || !point) return;
-  createSvg(
-    'circle',
-    {
-      cx: point.x,
-      cy: point.y,
-      r: 8 / view.zoom,
-      class: 'map-destination-marker',
-      'stroke-width': 2 / view.zoom
-    },
-    routeGroup
-  );
-}
-
-function redrawActiveRoute() {
-  if (!routeGroup) return;
-  routeGroup.replaceChildren();
-  if (!player) return;
-  const playerPoint = toMapPoint(player.x, player.y);
-
-  if (activeRoute?.type === 'navlink') {
-    appendRoutePolyline(activeRoute.points);
-    for (const line of activeRoute.teleportSegments || []) appendRouteTeleport(line);
-    appendDestinationMarker(activeRoute.destination);
-  } else {
-    const target = activeRoute?.type === 'direct' ? activeRoute.target : player.destination;
-    if (target) {
-      const destinationPoint = toMapPoint(target.x, target.y);
-      appendRoutePolyline([playerPoint, destinationPoint]);
-      appendDestinationMarker(destinationPoint);
-    }
-  }
-
-  if (scriptRunning && scriptRoute.length) {
-    const scriptPoints = scriptRoute.map((point) => toMapPoint(point.x, point.y));
-    appendRoutePolyline([playerPoint, ...scriptPoints], 'map-route-line script');
-    appendDestinationMarker(scriptPoints[scriptPoints.length - 1]);
-  }
-}
-
-function renderOverlay() {
-  if (!overlayGroup) return;
-  overlayGroup.replaceChildren();
-  if (!trainingArea) return;
-
-  const center = toMapPoint(trainingArea.x, trainingArea.y);
-  createSvg(
-    'circle',
-    {
-      cx: center.x,
-      cy: center.y,
-      r: Math.max(1, trainingArea.radius),
-      class: 'map-training-area',
-      'vector-effect': 'non-scaling-stroke'
-    },
-    overlayGroup
-  );
-  createSvg(
-    'circle',
-    {
-      cx: center.x,
-      cy: center.y,
-      r: 3 / view.zoom,
-      class: 'map-training-center'
-    },
-    overlayGroup
-  );
-  if (showLabelsToggle?.checked) {
-    const label = createSvg(
-      'text',
-      {
-        x: center.x,
-        y: center.y - trainingArea.radius - 6 / view.zoom,
-        class: 'map-training-label',
-        style: `font-size:${11 / view.zoom}px`
-      },
-      overlayGroup
-    );
-    label.textContent = `${trainingArea.name || 'Training area'} · r${trainingArea.radius}`;
-  }
-}
-
-function renderNavmesh() {
-  if (!navmeshGroup) return;
-  navmeshGroup.replaceChildren();
-  if (!showNavmeshToggle?.checked) return;
-  for (const cell of navmeshCells) {
-    const x1 = Number(cell.x1);
-    const y1 = Number(cell.y1 ?? cell.y0);
-    const x2 = Number(cell.x2);
-    const y2 = Number(cell.y2 ?? cell.y3);
-    if (![x1, y1, x2, y2].every(Number.isFinite)) continue;
-    createSvg(
-      'rect',
-      {
-        x: x1,
-        y: -y2,
-        width: Math.max(0.01, x2 - x1),
-        height: Math.max(0.01, y2 - y1),
-        class: `map-navmesh-cell${cell.b || cell.blocked ? ' blocked' : ''}`
-      },
-      navmeshGroup
-    );
-  }
-}
-
-function scheduleNavmeshRefresh() {
-  if (!showNavmeshToggle?.checked) return;
-  clearTimeout(navmeshTimer);
-  navmeshTimer = setTimeout(() => {
-    navmeshTimer = null;
-    void refreshNavmesh();
-  }, 180);
-}
-
-async function refreshNavmesh() {
-  if (!showNavmeshToggle?.checked || !state.selectedProfile) {
-    navmeshCells = [];
-    navmeshKey = '';
-    renderNavmesh();
-    return;
-  }
-  if (navmeshRequestInFlight) return;
-  const size = getViewSize();
-  const centerX = view.centerX;
-  const centerY = -view.centerY;
-  const radius = Math.round(Math.max(60, Math.min(240, Math.max(size.width, size.height) * 0.7)));
-  const key = `${Math.round(centerX / 24)}:${Math.round(centerY / 24)}:${radius}`;
-  if (key === navmeshKey) return;
-  navmeshRequestInFlight = true;
-  try {
-    const response = await api(`/v1/profiles/${encodeURIComponent(state.selectedProfile)}/map/navmesh`, {
-      method: 'POST',
-      body: JSON.stringify({ x: centerX, y: centerY, radius })
-    });
-    if (!showNavmeshToggle?.checked) return;
-    navmeshKey = key;
-    navmeshCells = Array.isArray(response?.data?.cells) ? response.data.cells : [];
-    renderNavmesh();
-  } catch (error) {
-    navmeshCells = [];
-    renderNavmesh();
-    setStatus(error.message, true);
-  } finally {
-    navmeshRequestInFlight = false;
-  }
-}
-
-function refreshMapPresentation({ recenter = false } = {}) {
-  if (recenter) centerOnPlayer();
-  renderPlayer();
-  renderEntities();
-  renderOverlay();
-  redrawActiveRoute();
-  renderTiles();
-  renderGrid();
-}
-
 function setMovementMode(mode) {
   movementMode = mode === 'navlink' ? 'navlink' : 'direct';
   for (const button of modeButtons) {
@@ -2605,6 +1691,7 @@ function setMovementMode(mode) {
   setPassiveStatus('');
   setStatus(movementMode === 'navlink' ? 'Navlink mode active. Click the map to route through walk links and teleports.' : 'Move mode active. Click the map to move directly within 150m.', true);
 }
+
 
 function applyState(rawState) {
   if (!rawState || !rawState.player) return;
@@ -2639,7 +1726,7 @@ function applyState(rawState) {
   };
 
   liveState = rawState;
-  entities = mergeStaticEntities(normalizeEntities(rawState.entities, player));
+  entities = mergeStaticEntities(normalizeEntities(rawState.entities, player, getNpcServicesForCode));
   partyMembers = Array.isArray(rawState.partyMembers)
     ? rawState.partyMembers
         .filter((member) => member && member.name && Number.isFinite(Number(member.x)) && Number.isFinite(Number(member.y)))
@@ -2699,7 +1786,7 @@ function applyState(rawState) {
   const firstLoad = !hasLoadedState;
   const regionChanged = previousPlayer && previousPlayer.region !== player.region;
   hasLoadedState = true;
-  if (firstLoad || regionChanged || mapContextChanged) lastTileKey = '';
+  void firstLoad; void regionChanged; void mapContextChanged;
   if (centerPlayerCheckbox?.checked) centerOnPlayer();
 
   const navigationMoving = Boolean(rawState.navigationMoving);
@@ -2731,7 +1818,7 @@ async function fetchMapState() {
   if (!profile || requestInFlight) return;
   requestInFlight = true;
   try {
-    const response = await api(`/v1/profiles/${encodeURIComponent(profile)}/map`);
+    const response = await dataSource.requestState(profile);
     if (profile !== state.selectedProfile) return;
 
     localPlayers = normalizeLocalPlayers(response.localPlayers);
@@ -2750,14 +1837,11 @@ async function fetchMapState() {
       isDungeon = false;
       dungeonName = '';
       floorName = '';
-      lastTileKey = '';
-      hasLoadedState = false;
+        hasLoadedState = false;
       clearRoute();
       updateRegionChip('', DEFAULT_REGION_ID);
       setStatus(lastSessionError);
-      renderPlayer();
-      renderEntities();
-      renderOverlay();
+      refreshRendererState();
       return;
     }
 
@@ -2777,20 +1861,15 @@ async function fetchMapState() {
   }
 }
 
-function updateMapCharacter() {
-  if (!mapCharacter) return;
-  const profile = state.selectedProfile || '';
-  const character = state.profileState?.profile?.toLowerCase() === profile.toLowerCase() ? state.profileState?.character : '';
-  mapCharacter.textContent = character ? `${profile} · ${character}` : profile;
-}
-
 export async function refreshMap() {
   if (!mapSection) return;
   const profile = state.selectedProfile || '';
-  await loadStaticPoints(profile);
+  void loadStaticPoints(profile);
   mapSection.hidden = !profile;
   if (!profile) {
+    dataSource.disconnect();
     currentProfile = '';
+    setViewStatus('map', '');
     clearPendingNpcAction();
     closeNpcPanel();
     liveState = null;
@@ -2806,17 +1885,13 @@ export async function refreshMap() {
     floorName = '';
     hasLoadedState = false;
     selectedEntity = null;
-    lastTileKey = '';
     clearRoute();
-    renderTiles();
-    renderPlayer();
-    renderEntities();
-    renderOverlay();
+    refreshRendererState();
     return;
   }
 
-  updateMapCharacter();
   if (profile !== currentProfile) {
+    dataSource.connect(profile);
     if (currentProfile) persistMapState();
     const previousView = normalizeMapView(view);
     currentProfile = profile;
@@ -2835,7 +1910,6 @@ export async function refreshMap() {
     floorName = '';
     hasLoadedState = false;
     selectedEntity = null;
-    lastTileKey = '';
     clearRoute();
     view = getStoredMapView(profile) || previousView || defaultMapView();
     if (previousView) view.zoom = previousView.zoom;
@@ -2847,507 +1921,204 @@ export async function refreshMap() {
   await fetchMapState();
 }
 
-function getMoveProfiles() {
-  const active = state.selectedProfile;
-  if (!active) return { profiles: [], skipped: 0 };
 
-  const activeLower = active.toLowerCase();
-  const client = findClientForProfile(active);
-  const selected = new Set(
-    [active, ...(state.selectedProfiles || [])]
-      .filter(Boolean)
-      .map((profile) => String(profile).toLowerCase())
-  );
-  const candidates = (client?.profiles || [active]).filter((profile) =>
-    selected.has(profile.toLowerCase())
-  );
-  if (!candidates.some((profile) => profile.toLowerCase() === activeLower)) candidates.unshift(active);
-
-  const profiles = candidates.filter(
-    (profile) => profile.toLowerCase() === activeLower || findSessionForProfile(profile)
-  );
-  return { profiles, skipped: candidates.length - profiles.length };
+function screenToMap(clientX, clientY) {
+  return cameraScreenToMap(clientX, clientY, view, viewport);
 }
 
-async function issueMove(target, requestedMode) {
-  if (!state.selectedProfile) return;
+function screenToWorldPoint(clientX, clientY) {
+  return cameraScreenToWorldPoint(clientX, clientY, view, viewport);
+}
+
+function zoomAt(clientX, clientY, nextZoom) {
+  cameraZoomAt(clientX, clientY, nextZoom, view, viewport, applyViewBox);
+}
+
+function centerOnPoint(mapX, mapY) {
+  cameraCenterOnPoint(mapX, mapY, view, applyViewBox);
+}
+
+function centerOnPlayer() {
   if (!player) {
-    setStatus('Start a worker and connect a character before moving.', true);
+    centerOnPoint(sectorCenterX(SECTOR_X_ORIGIN), -sectorCenterY(SECTOR_Y_ORIGIN));
     return;
   }
-  clearPendingNpcAction();
-  const region = target.region || player.region;
-  const destination = {
-    x: Number(target.x),
-    y: Number(target.y),
-    region,
-    name: target.name || ''
+  const point = toMapPoint(player.x, player.y);
+  centerOnPoint(point.x, point.y);
+}
+
+function getViewSize() {
+  return getMapViewSize(view, viewport);
+}
+
+function getVisibleWorldBounds() {
+  return cameraVisibleWorldBounds(view, viewport);
+}
+
+function buildRendererState() {
+  return {
+    view,
+    profile: state.selectedProfile || '',
+    clientKey: resolveMapClientKey(state.selectedProfile || ''),
+    isDungeon,
+    dungeonName,
+    floorName,
+    player,
+    entities,
+    partyMembers,
+    localPlayers,
+    trainingArea,
+    scriptRoute,
+    scriptRunning,
+    activeRoute,
+    navmeshCells,
+    showLabels: showLabelsToggle ? showLabelsToggle.checked : true,
+    showGrid: showGridToggle ? showGridToggle.checked : true,
+    showNavmesh: Boolean(showNavmeshToggle?.checked),
+    filters: mapFilters,
+    selectedEntity,
+    sequence: liveState?.sequence,
+    timestamp: Date.now()
   };
-  if (!Number.isFinite(destination.x) || !Number.isFinite(destination.y)) return;
-
-  const mode = requestedMode || movementMode;
-  const { profiles, skipped } = getMoveProfiles();
-  if (!profiles.length) {
-    setStatus('Start a worker and connect a character before moving.', true);
-    return;
-  }
-
-  const applied = [];
-  const errors = [];
-  let activeSteps = 0;
-  for (const profile of profiles) {
-    const updateView = profile.toLowerCase() === state.selectedProfile.toLowerCase();
-    try {
-      let result;
-      if (mode === 'navlink' || mode === 'no-teleport') {
-        result = await moveWithNavlink(destination, mode, profile, { updateView, notify: false });
-      } else {
-        result = await moveDirect(destination, profile, { updateView, notify: false });
-      }
-      applied.push(profile);
-      if (updateView) activeSteps = result?.steps || 0;
-    } catch (error) {
-      errors.push(`${profile}: ${error.message}`);
-    }
-  }
-
-  if (applied.some((profile) => profile.toLowerCase() === state.selectedProfile.toLowerCase())) {
-    void fetchMapState();
-  }
-
-  const label = destination.name ? `${destination.name} ` : '';
-  const modeLabel =
-    mode === 'navlink' ? 'navlink' : mode === 'no-teleport' ? 'walk-only navlink' : 'direct';
-  if (profiles.length === 1 && applied.length === 1) {
-    if (mode === 'navlink' || mode === 'no-teleport') {
-      setStatus(
-        `Following ${mode === 'no-teleport' ? 'walk-only ' : ''}navlink route to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) · ${activeSteps} step${activeSteps === 1 ? '' : 's'}`,
-        true
-      );
-    } else {
-      setStatus(
-        `Moving directly to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) in region ${destination.region}`,
-        true
-      );
-    }
-    return;
-  }
-
-  if (applied.length) {
-    const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
-    const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
-    setStatus(
-      `Moving ${applied.length} profile${applied.length === 1 ? '' : 's'} ${modeLabel} to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) in region ${destination.region}${skippedText}${errorText}`,
-      true
-    );
-    return;
-  }
-
-  setStatus(errors.join('; ') || 'Movement failed.', true);
 }
 
-async function setReverseScrollPoint(point) {
-  const profile = state.selectedProfile;
-  if (!profile || !point?.returnPointId) return;
+function refreshRendererState() {
+  if (!renderer) return;
+  renderer.setState(buildRendererState());
+}
+
+function applyViewBox() {
+  if (zoomLabel) zoomLabel.textContent = `${Math.round(view.zoom * 100)}%`;
+  renderer?.scheduleRender();
+  scheduleNavmeshRefresh();
+  if (currentProfile) scheduleMapStateSave();
+}
+
+function getSelectedEntity() {
+  if (!selectedEntity) return null;
+  return entities.find((entity) => getEntityKey(entity) === selectedEntity) || null;
+}
+
+function clearRoute() {
+  activeRoute = null;
+  refreshRendererState();
+}
+
+function scheduleNavmeshRefresh() {
+  if (!showNavmeshToggle?.checked) return;
+  clearTimeout(navmeshTimer);
+  navmeshTimer = setTimeout(() => {
+    navmeshTimer = null;
+    void refreshNavmesh();
+  }, 180);
+}
+
+async function refreshNavmesh() {
+  if (!showNavmeshToggle?.checked || !state.selectedProfile) {
+    navmeshCells = [];
+    navmeshKey = '';
+    refreshRendererState();
+    return;
+  }
+  if (navmeshRequestInFlight) return;
+  const size = getViewSize();
+  const centerX = view.centerX;
+  const centerY = -view.centerY;
+  const radius = Math.round(Math.max(60, Math.min(240, Math.max(size.width, size.height) * 0.7)));
+  const key = `${Math.round(centerX / 24)}:${Math.round(centerY / 24)}:${radius}`;
+  if (key === navmeshKey) return;
+  navmeshRequestInFlight = true;
   try {
-    const response = await api(`/v1/profiles/${encodeURIComponent(profile)}/training`);
-    const plan = response?.plan;
-    if (!plan?.hasConfig) throw new Error('No character config found for this profile.');
-    const request = {
-      areas: plan.areas || [],
-      options: {
-        ...(plan.options || {}),
-        useReverseScroll: true,
-        reverseScrollMode: 7,
-        reverseScrollTeleportId: Number(point.returnPointId)
-      },
-      avoidance: plan.avoidance || { avoidMonsters: [], preferMonsters: [], berserkMonsters: [], avoidMonsterCodes: [], preferMonsterCodes: [], berserkMonsterCodes: [] },
-      pickup: plan.pickup || {}
-    };
-    const savedPlan = await saveProfileConfig(profile, 'training', request);
-    if (profile.toLowerCase() === (state.selectedProfile || '').toLowerCase()) {
-      window.dispatchEvent(new CustomEvent('training-plan-changed', { detail: { profile, plan: savedPlan } }));
-    }
-    setStatus(`Reverse scroll specified point set to '${point.name}' (#${point.returnPointId}).`, true);
+    const response = await dataSource.requestNavmesh(centerX, centerY, radius, state.selectedProfile);
+    if (!showNavmeshToggle?.checked) return;
+    navmeshKey = key;
+    navmeshCells = Array.isArray(response?.data?.cells) ? response.data.cells : [];
+    refreshRendererState();
   } catch (error) {
-    setStatus(error.message || 'Could not set reverse scroll point.', true);
+    navmeshCells = [];
+    refreshRendererState();
+    setStatus(error.message, true);
+  } finally {
+    navmeshRequestInFlight = false;
   }
 }
 
-async function setTrainingArea(x, y, region, name = '') {
-  if (!state.selectedProfile) return;
-  const { profiles, skipped } = getMoveProfiles();
-  if (!profiles.length) {
-    setStatus('Start a worker before setting a training area.', true);
-    return;
-  }
+function refreshMapPresentation({ recenter = false } = {}) {
+  if (recenter) centerOnPlayer();
+  refreshRendererState();
+}
 
-  const applied = [];
-  const errors = [];
-  for (const profile of profiles) {
-    try {
-      const plan = await api(`/v1/profiles/${encodeURIComponent(profile)}/map/training-area`, {
-        method: 'POST',
-        body: JSON.stringify({ x, y, region, name })
-      });
-      applied.push(profile);
-      window.dispatchEvent(
-        new CustomEvent('training-plan-changed', {
-          detail: { profile, plan }
-        })
-      );
-    } catch (error) {
-      errors.push(`${profile}: ${error.message}`);
-    }
+function selectEntity(uid, category, { center = false, inspect = false } = {}) {
+  selectedEntity = `${category}:${uid}`;
+  refreshRendererState();
+  const entity = getSelectedEntity();
+  if (entity && center) {
+    const point = toMapPoint(entity.x, entity.y);
+    centerOnPoint(point.x, point.y);
   }
-
-  if (applied.some((profile) => profile.toLowerCase() === state.selectedProfile.toLowerCase())) {
-    void fetchMapState();
-  }
-
-  const target = `X: ${formatCoord(x)} · Y: ${formatCoord(y)} · Region ${region}`;
-  if (profiles.length === 1 && applied.length === 1) {
-    setStatus(`Training area set to ${target}`, true);
-    return;
-  }
-  if (applied.length) {
-    const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
-    const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
-    setStatus(
-      `Training area set on ${applied.length} profile${applied.length === 1 ? '' : 's'} (${target})${skippedText}${errorText}`,
-      true
+  if (entity && inspect) {
+    void openInspector(
+      entity.name || getEntityTypeLabel(entity),
+      getEntityTypeLabel(entity),
+      () => fetchEntityDetails(entity)
     );
-    return;
   }
-  setStatus(errors.join('; ') || 'Could not set training area.', true);
 }
 
-async function moveDirect(
-  target,
-  profile = state.selectedProfile,
-  { updateView = profile.toLowerCase() === state.selectedProfile.toLowerCase(), notify = updateView } = {}
-) {
-  const endpoint = `/v1/profiles/${encodeURIComponent(profile)}/map/move`;
-  try {
-    await api(endpoint, {
-      method: 'POST',
-      body: JSON.stringify({
-        x: target.x,
-        y: target.y,
-        region: target.region,
-        mode: 'direct'
-      })
-    });
-  } catch (error) {
-    throw new Error(error.message || 'Direct movement was rejected.');
-  }
+function clearSelection() {
+  selectedEntity = null;
+  closeInspector();
+  refreshRendererState();
+}
 
-  if (updateView) {
-    activeRoute = {
-      type: 'direct',
-      target
-    };
-    redrawActiveRoute();
-  }
-  if (notify) {
-    const label = target.name ? `${target.name} ` : '';
-    setStatus(`Moving directly to ${label}(${formatCoord(target.x)}, ${formatCoord(target.y)}) in region ${target.region}`, true);
-    void fetchMapState();
-  }
-  return { steps: 0 };
+function issueMove(target, requestedMode) {
+  return actions.issueMove(target, requestedMode);
+}
+
+function setReverseScrollPoint(point) {
+  return actions.setReverseScrollPoint(point);
+}
+
+function setTrainingArea(x, y, region, name = '') {
+  return actions.setTrainingArea(x, y, region, name);
+}
+
+function moveDirect(target, profile, options) {
+  return actions.moveDirect(target, profile, options);
+}
+
+function moveWithNavlink(target, mode, profile, options) {
+  return actions.moveWithNavlink(target, mode, profile, options);
+}
+
+function executeReturnPoint(point) {
+  return actions.executeReturnPoint(point);
+}
+
+function setReturnPoint(entity) {
+  return actions.setReturnPoint(entity);
+}
+
+function executeTeleport(npc, link) {
+  return actions.executeTeleport(npc, link);
+}
+
+function stopMovement() {
+  return actions.stopMovement();
 }
 
 export async function moveToTargetWithRoute(target, profile = state.selectedProfile) {
-  if (!profile || !target) {
-    throw new Error('A target and profile are required to start movement.');
-  }
-  const destination = {
-    x: Number(target.x),
-    y: Number(target.y),
-    region: Number(target.region) || 0,
-    name: target.name || ''
-  };
-  if (!Number.isFinite(destination.x) || !Number.isFinite(destination.y) || destination.region <= 0) {
-    throw new Error('The target has no valid map position.');
-  }
-
-  if (currentProfile.toLowerCase() !== profile.toLowerCase() || !player) {
-    await refreshMap();
-  }
-
-  const result = await moveWithNavlink(destination, 'navlink', profile, {
-    updateView: true,
-    notify: false
-  });
-  const label = destination.name ? `${destination.name} ` : '';
-  setStatus(
-    `Following navlink route to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) · ${result.steps} step${result.steps === 1 ? '' : 's'}`,
-    true
-  );
-  return result;
+  return actions.moveToTargetWithRoute(target, profile);
 }
 
-async function moveWithNavlink(
-  target,
-  mode = 'navlink',
-  profile = state.selectedProfile,
-  { updateView = profile.toLowerCase() === state.selectedProfile.toLowerCase(), notify = updateView } = {}
-) {
-  const prefix = `/v1/profiles/${encodeURIComponent(profile)}/map`;
-  const noTeleport = mode === 'no-teleport';
-  let pathResponse;
-  try {
-    pathResponse = await api(`${prefix}/path`, {
-      method: 'POST',
-      body: JSON.stringify({
-        x: target.x,
-        y: target.y,
-        region: target.region,
-        noTeleport
-      })
-    });
-  } catch (error) {
-    throw new Error(error.message || 'Could not calculate a navlink path.');
-  }
-
-  const steps = Array.isArray(pathResponse?.data?.steps) ? pathResponse.data.steps : [];
-  const points = [];
-  const teleportSegments = [];
-  if (updateView && player) points.push(toMapPoint(player.x, player.y));
-  let previousPoint = points[0] || null;
-  if (updateView) {
-    for (const step of steps) {
-      const point = toMapPoint(step.x, step.y);
-      if (step.type === 'teleport') {
-        if (previousPoint) teleportSegments.push({ from: previousPoint, to: point });
-      } else {
-        points.push(point);
-      }
-      previousPoint = point;
-    }
-  }
-  const destinationPoint = toMapPoint(target.x, target.y);
-  if (updateView && (!points.length || distance(points[points.length - 1], destinationPoint) > 0.5)) {
-    points.push(destinationPoint);
-  }
-
-  try {
-    await api(`${prefix}/move`, {
-      method: 'POST',
-      body: JSON.stringify({
-        x: target.x,
-        y: target.y,
-        region: target.region,
-        mode: noTeleport ? 'no-teleport' : 'navlink'
-      })
-    });
-  } catch (error) {
-    if (updateView) clearRoute();
-    throw new Error(error.message || 'Navlink movement was rejected.');
-  }
-
-  if (updateView) {
-    activeRoute = {
-      type: 'navlink',
-      target,
-      points,
-      teleportSegments,
-      destination: destinationPoint
-    };
-    wasNavigationMoving = true;
-    redrawActiveRoute();
-  }
-  if (notify) {
-    const label = target.name ? `${target.name} ` : '';
-    setStatus(`Following ${noTeleport ? 'walk-only ' : ''}navlink route to ${label}(${formatCoord(target.x)}, ${formatCoord(target.y)}) · ${steps.length} step${steps.length === 1 ? '' : 's'}`, true);
-    void fetchMapState();
-  }
-  return { steps: steps.length };
-}
-
-async function executeReturnPoint(point) {
-  if (!state.selectedProfile || !point?.returnPointId) return;
-  clearPendingNpcAction();
-  const { profiles, skipped } = getMoveProfiles();
-  if (!profiles.length) {
-    setStatus('Start a worker before using a return point.', true);
+function updateTooltipFromPointer(event) {
+  if (!renderer) {
+    hideTooltip();
     return;
   }
-
-  const applied = [];
-  const errors = [];
-  for (const profile of profiles) {
-    try {
-      await api(`/v1/profiles/${encodeURIComponent(profile)}/map/return-point`, {
-        method: 'POST',
-        body: JSON.stringify({ id: point.returnPointId })
-      });
-      applied.push(profile);
-    } catch (error) {
-      errors.push(`${profile}: ${error.message}`);
-    }
-  }
-
-  if (applied.some((profile) => profile.toLowerCase() === state.selectedProfile.toLowerCase())) {
-    clearRoute();
-    void fetchMapState();
-  }
-
-  if (profiles.length === 1 && applied.length === 1) {
-    setStatus(`Teleport request sent to reverse return point: ${point.name}`, true);
-    return;
-  }
-  if (applied.length) {
-    const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
-    const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
-    setStatus(
-      `Return point teleport sent on ${applied.length} profile${applied.length === 1 ? '' : 's'}: ${point.name}${skippedText}${errorText}`,
-      true
-    );
-    return;
-  }
-  setStatus(errors.join('; ') || 'Return point teleport failed.', true);
-}
-
-function isReturnPointGate(entity) {
-  if (!entity || Number(entity.uid) <= 0) return false;
-  if (entity.category !== 'teleporter' && entity.category !== 'npc') return false;
-  const name = String(entity.name || '').toLowerCase();
-  const servername = String(entity.servername || '').toLowerCase();
-  return name.includes('dimensional gate') || servername.includes('_gate');
-}
-
-async function setReturnPoint(entity) {
-  if (!state.selectedProfile || !entity || Number(entity.uid) <= 0) return;
-  clearPendingNpcAction();
-  const { profiles, skipped } = getMoveProfiles();
-  if (!profiles.length) {
-    setStatus('Start a worker before setting a return point.', true);
-    return;
-  }
-
-  const uid = Math.trunc(Number(entity.uid));
-  const applied = [];
-  const errors = [];
-  for (const profile of profiles) {
-    try {
-      await api(`/v1/profiles/${encodeURIComponent(profile)}/map/set-return-point`, {
-        method: 'POST',
-        body: JSON.stringify({ npcUid: uid })
-      });
-      applied.push(profile);
-    } catch (error) {
-      errors.push(`${profile}: ${error.message}`);
-    }
-  }
-
-  const gateName = entity.name || 'Dimensional Gate';
-  if (profiles.length === 1 && applied.length === 1) {
-    setStatus(`Return point designated at ${gateName} · UID ${uid}`, true);
-    return;
-  }
-  if (applied.length) {
-    const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
-    const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
-    setStatus(
-      `Return point designated on ${applied.length} profile${applied.length === 1 ? '' : 's'} at ${gateName} · UID ${uid}${skippedText}${errorText}`,
-      true
-    );
-    return;
-  }
-  setStatus(errors.join('; ') || 'Could not designate return point.', true);
-}
-
-async function executeTeleport(npc, link) {
-  if (!state.selectedProfile) return;
-  clearPendingNpcAction();
-  const { profiles, skipped } = getMoveProfiles();
-  if (!profiles.length) {
-    setStatus('Start a worker before using a teleporter.', true);
-    return;
-  }
-
-  const applied = [];
-  const errors = [];
-  for (const profile of profiles) {
-    try {
-      await api(`/v1/profiles/${encodeURIComponent(profile)}/map/teleport`, {
-        method: 'POST',
-        body: JSON.stringify({
-          npcUid: npc.uid,
-          targetId: link.targetId
-        })
-      });
-      applied.push(profile);
-    } catch (error) {
-      errors.push(`${profile}: ${error.message}`);
-    }
-  }
-
-  if (applied.some((profile) => profile.toLowerCase() === state.selectedProfile.toLowerCase())) {
-    clearRoute();
-    void fetchMapState();
-  }
-
-  const destination = `${link.zone || `destination ${link.targetId}`} (${link.regionName || `region ${link.region}`})`;
-  if (profiles.length === 1 && applied.length === 1) {
-    setStatus(`Teleport request sent via ${npc.name} → ${destination}`, true);
-    return;
-  }
-  if (applied.length) {
-    const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
-    const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
-    setStatus(
-      `Teleport via ${npc.name} sent on ${applied.length} profile${applied.length === 1 ? '' : 's'} → ${destination}${skippedText}${errorText}`,
-      true
-    );
-    return;
-  }
-  setStatus(errors.join('; ') || 'Teleport request failed.', true);
-}
-
-async function stopMovement() {
-  if (!state.selectedProfile) return;
-  clearPendingNpcAction();
-  const { profiles, skipped } = getMoveProfiles();
-  if (!profiles.length) {
-    setStatus('Start a worker before stopping movement.', true);
-    return;
-  }
-
-  const applied = [];
-  const errors = [];
-  for (const profile of profiles) {
-    try {
-      await api(`/v1/profiles/${encodeURIComponent(profile)}/map/stop`, {
-        method: 'POST',
-        body: JSON.stringify({})
-      });
-      applied.push(profile);
-    } catch (error) {
-      errors.push(`${profile}: ${error.message}`);
-    }
-  }
-
-  if (applied.some((profile) => profile.toLowerCase() === state.selectedProfile.toLowerCase())) {
-    clearRoute();
-    void fetchMapState();
-  }
-
-  if (profiles.length === 1 && applied.length === 1) {
-    setStatus('Stopped navlink movement.', true);
-    return;
-  }
-  if (applied.length) {
-    const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
-    const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
-    setStatus(
-      `Stopped movement on ${applied.length} profile${applied.length === 1 ? '' : 's'}${skippedText}${errorText}`,
-      true
-    );
-    return;
-  }
-  setStatus(errors.join('; ') || 'Stop movement failed.', true);
+  const hit = renderer.hitTest(event.clientX, event.clientY, 4);
+  if (hit?.kind === 'entity') showTooltip(hit.entity, event);
+  else hideTooltip();
 }
 
 function handleMapClick(event) {
@@ -3355,9 +2126,17 @@ function handleMapClick(event) {
     suppressClick = false;
     return;
   }
-  const entityTarget = event.target.closest?.('.map-entity');
-  if (entityTarget) return;
-  clearSelection();
+  const hit = renderer?.hitTest(event.clientX, event.clientY, 4);
+  if (!hit) {
+    clearSelection();
+    return;
+  }
+  if (hit.kind === 'player' || hit.kind === 'party' || hit.kind === 'local') {
+    return;
+  }
+  if (hit.kind === 'entity') {
+    selectEntity(hit.entity.uid, hit.entity.category, { center: false, inspect: false });
+  }
 }
 
 function formatRegion(regionName, region) {
@@ -3404,155 +2183,142 @@ function showTrackedPlayerMenu(event, kindLabel, data, summaryItems, detailLoade
 function showMapContextMenu(event) {
   event.preventDefault();
   event.stopPropagation();
-  const entityTarget = event.target.closest?.('.map-entity');
-  if (entityTarget) {
-    const uid = Number(entityTarget.dataset.uid || 0);
-    const category = entityTarget.dataset.kind || '';
-    const entity = entities.find((item) => item.uid === uid && item.category === category) || entities.find((item) => item.uid === uid);
-    if (entity) {
-      selectEntity(entity.uid, entity.category, { center: false });
-      const items = [...createEntityInfoItems(entity)];
-      items.push(
-        { separator: true },
-        {
-          label: 'Open info',
-          icon: 'info',
-          action: () => void openInspector(entity.name || getEntityTypeLabel(entity), getEntityTypeLabel(entity), () => fetchEntityDetails(entity))
-        },
-        {
-          label: 'Copy info',
-          icon: 'copy',
-          action: () => void copyEntityDetails(entity)
-        }
-      );
-      if (isReturnPointGate(entity)) {
-        items.push({ separator: true });
-        items.push({
-          label: 'Set as return point',
-          icon: 'map-pin',
-          action: () => void setReturnPoint(entity)
-        });
+  const hit = renderer?.hitTest(event.clientX, event.clientY, 4);
+  if (hit?.kind === 'entity' && hit.entity) {
+    const entity = hit.entity;
+    selectEntity(entity.uid, entity.category, { center: false });
+    const items = [...createEntityInfoItems(entity)];
+    items.push(
+      { separator: true },
+      {
+        label: 'Open info',
+        icon: 'info',
+        action: () => void openInspector(entity.name || getEntityTypeLabel(entity), getEntityTypeLabel(entity), () => fetchEntityDetails(entity))
+      },
+      {
+        label: 'Copy info',
+        icon: 'copy',
+        action: () => void copyEntityDetails(entity)
       }
-      const npcServices = getNpcServices(entity).filter((service) => ACTIONABLE_NPC_SERVICES.has(service));
-      if (npcServices.length) {
-        const inRange = isNpcInRange(entity);
-        items.push({ separator: true });
-        for (const service of npcServices) {
-          items.push({
-            label: `${inRange ? 'Open' : 'Travel & open'} ${getNpcServiceDisplayName(service)}`,
-            icon: service === 'shop' ? 'shopping-cart' : 'archive',
-            action: () => void requestNpcService(entity, service)
-          });
-        }
-      }
-      items.push(
-        { separator: true },
-        {
-          label: `Move to ${entity.name}`,
-          icon: 'mouse-pointer-click',
-          action: () => issueMove({ x: entity.x, y: entity.y, region: entity.region, name: entity.name }, 'direct')
-        },
-        {
-          label: 'Move with navlink',
-          icon: 'route',
-          action: () => issueMove({ x: entity.x, y: entity.y, region: entity.region, name: entity.name }, 'navlink')
-        },
-        {
-          label: 'Move without teleporting',
-          icon: 'footprints',
-          action: () => issueMove({ x: entity.x, y: entity.y, region: entity.region, name: entity.name }, 'no-teleport')
-        }
-      );
-      if (entity.category === 'return-point' && entity.returnPointId) {
-        items.push({
-          label: 'Set as reverse scroll specified point',
-          icon: 'map-pin',
-          action: () => void setReverseScrollPoint(entity)
-        });
-        items.push({
-          label: 'Teleport to return point',
-          icon: 'door-open',
-          action: () => void executeReturnPoint(entity)
-        });
-      }
-      items.push({
-        label: 'Set training area',
-        icon: 'flag',
-        action: () => void setTrainingArea(entity.x, entity.y, entity.region, entity.name)
-      });
-
-      if (entity.category === 'teleporter' && entity.links.length) {
-        items.push({ separator: true });
-        items.push({
-          label: 'Teleport actions',
-          icon: 'door-open',
-          submenu: entity.links.map((link) => ({
-            label: `${link.zone || `Destination ${link.targetId}`} · ${link.regionName || `Region ${link.region}`} · ${link.fee}g`,
-            icon: 'map-pin',
-            action: () => executeTeleport(entity, link)
-          }))
-        });
-      }
-
+    );
+    if (isReturnPointGate(entity)) {
       items.push({ separator: true });
       items.push({
-        label: 'Center on entity',
-        icon: 'crosshair',
-        action: () => selectEntity(entity.uid, entity.category, { center: true })
+        label: 'Set as return point',
+        icon: 'map-pin',
+        action: () => void setReturnPoint(entity)
+      });
+    }
+    const npcServices = getNpcServices(entity).filter((service) => ACTIONABLE_NPC_SERVICES.has(service));
+    if (npcServices.length) {
+      const inRange = isNpcInRange(entity);
+      items.push({ separator: true });
+      for (const service of npcServices) {
+        items.push({
+          label: `${inRange ? 'Open' : 'Travel & open'} ${getNpcServiceDisplayName(service)}`,
+          icon: service === 'shop' ? 'shopping-cart' : 'archive',
+          action: () => void requestNpcService(entity, service)
+        });
+      }
+    }
+    items.push(
+      { separator: true },
+      {
+        label: `Move to ${entity.name}`,
+        icon: 'mouse-pointer-click',
+        action: () => issueMove({ x: entity.x, y: entity.y, region: entity.region, name: entity.name }, 'direct')
+      },
+      {
+        label: 'Move with navlink',
+        icon: 'route',
+        action: () => issueMove({ x: entity.x, y: entity.y, region: entity.region, name: entity.name }, 'navlink')
+      },
+      {
+        label: 'Move without teleporting',
+        icon: 'footprints',
+        action: () => issueMove({ x: entity.x, y: entity.y, region: entity.region, name: entity.name }, 'no-teleport')
+      }
+    );
+    if (entity.category === 'return-point' && entity.returnPointId) {
+      items.push({
+        label: 'Set as reverse scroll specified point',
+        icon: 'map-pin',
+        action: () => void setReverseScrollPoint(entity)
       });
       items.push({
-        label: 'Clear selection',
-        icon: 'x',
-        action: clearSelection
+        label: 'Teleport to return point',
+        icon: 'door-open',
+        action: () => void executeReturnPoint(entity)
       });
-      mapContextMenu.show(event.clientX, event.clientY, items);
-      return;
     }
+    items.push({
+      label: 'Set training area',
+      icon: 'flag',
+      action: () => void setTrainingArea(entity.x, entity.y, entity.region, entity.name)
+    });
+
+    if (entity.category === 'teleporter' && entity.links.length) {
+      items.push({ separator: true });
+      items.push({
+        label: 'Teleport actions',
+        icon: 'door-open',
+        submenu: entity.links.map((link) => ({
+          label: `${link.zone || `Destination ${link.targetId}`} · ${link.regionName || `Region ${link.region}`} · ${link.fee}g`,
+          icon: 'map-pin',
+          action: () => executeTeleport(entity, link)
+        }))
+      });
+    }
+
+    items.push({ separator: true });
+    items.push({
+      label: 'Center on entity',
+      icon: 'crosshair',
+      action: () => selectEntity(entity.uid, entity.category, { center: true })
+    });
+    items.push({
+      label: 'Clear selection',
+      icon: 'x',
+      action: clearSelection
+    });
+    mapContextMenu.show(event.clientX, event.clientY, items);
+    return;
   }
 
-  const partyMarker = event.target.closest?.('.map-party-player');
-  if (partyMarker) {
-    const name = String(partyMarker.getAttribute('data-player-name') || '');
-    const member = partyMembers.find((item) => String(item.name || '').toLowerCase() === name.toLowerCase());
-    if (member) {
-      const partyLocal = localPlayers.find((item) => String(item.name || '').toLowerCase() === String(member.name || '').toLowerCase());
-      showTrackedPlayerMenu(
-        event,
-        'Party member',
-        member,
-        [
-          createInfoItem(`Party member · ${member.name}${member.isLeader ? ' · Leader' : ''}`, 'users'),
-          createInfoItem(`Level: ${member.level} · HP: ${member.hpPercent}% · MP: ${member.mpPercent}%`, 'heart-pulse'),
-          createInfoItem(`X: ${formatCoord(member.x)} · Y: ${formatCoord(member.y)} · ${formatRegion(member.regionName, member.region)}`, 'map-pin')
-        ],
-        getPartyMemberDetailLoader(member)
-      );
-      return;
-    }
+  if (hit?.kind === 'party' && hit.entity) {
+    const member = hit.entity;
+    showTrackedPlayerMenu(
+      event,
+      'Party member',
+      member,
+      [
+        createInfoItem(`Party member · ${member.name}${member.isLeader ? ' · Leader' : ''}`, 'users'),
+        createInfoItem(`Level: ${member.level} · HP: ${member.hpPercent}% · MP: ${member.mpPercent}%`, 'heart-pulse'),
+        createInfoItem(`X: ${formatCoord(member.x)} · Y: ${formatCoord(member.y)} · ${formatRegion(member.regionName, member.region)}`, 'map-pin')
+      ],
+      getPartyMemberDetailLoader(member)
+    );
+    return;
   }
 
-  const localMarker = event.target.closest?.('.map-local-player');
-  if (localMarker) {
-    const name = String(localMarker.getAttribute('data-player-name') || '');
-    const local = localPlayers.find((item) => String(item.name || '').toLowerCase() === name.toLowerCase());
-    if (local) {
-      showTrackedPlayerMenu(
-        event,
-        'Local player',
-        local,
-        [
-          createInfoItem(`Local player · ${local.name}`, 'user-round'),
-          createInfoItem(`Profile: ${local.profile || '—'} · Session: ${local.sessionId || '—'}`, 'server'),
-          createInfoItem(`Level: ${local.level}${local.race ? ` · ${local.race}` : ''} · In party: ${local.inParty ? 'Yes' : 'No'}`, 'star'),
-          createInfoItem(`X: ${formatCoord(local.x)} · Y: ${formatCoord(local.y)} · Region: ${local.region}`, 'map-pin')
-        ],
-        () => fetchPlayerDetails(local.profile)
-      );
-      return;
-    }
+  if (hit?.kind === 'local' && hit.entity) {
+    const local = hit.entity;
+    showTrackedPlayerMenu(
+      event,
+      'Local player',
+      local,
+      [
+        createInfoItem(`Local player · ${local.name}`, 'user-round'),
+        createInfoItem(`Profile: ${local.profile || '—'} · Session: ${local.sessionId || '—'}`, 'server'),
+        createInfoItem(`Level: ${local.level}${local.race ? ` · ${local.race}` : ''} · In party: ${local.inParty ? 'Yes' : 'No'}`, 'star'),
+        createInfoItem(`X: ${formatCoord(local.x)} · Y: ${formatCoord(local.y)} · Region: ${local.region}`, 'map-pin')
+      ],
+      () => fetchPlayerDetails(local.profile)
+    );
+    return;
   }
 
-  if (event.target.closest?.('#map-player') && player) {
+  if (hit?.kind === 'player' && player) {
     showTrackedPlayerMenu(
       event,
       'You',
@@ -3630,6 +2396,7 @@ function updateCursorCoordinates(event) {
 function initViewportInteractions() {
   viewport.addEventListener('click', handleMapClick);
   viewport.addEventListener('contextmenu', showMapContextMenu);
+  viewport.addEventListener('pointerleave', hideTooltip);
   viewport.addEventListener('auxclick', (event) => {
     if (event.button === 1) event.preventDefault();
   });
@@ -3648,7 +2415,11 @@ function initViewportInteractions() {
   });
   viewport.addEventListener('pointermove', (event) => {
     updateCursorCoordinates(event);
-    if (!dragging || !dragStart) return;
+    if (!dragging || !dragStart) {
+      updateTooltipFromPointer(event);
+      return;
+    }
+    hideTooltip();
     const rect = viewport.getBoundingClientRect();
     const dx = event.clientX - dragStart.clientX;
     const dy = event.clientY - dragStart.clientY;
@@ -3659,9 +2430,6 @@ function initViewportInteractions() {
     view.centerX = dragStart.centerX - (dx / rect.width) * width;
     view.centerY = dragStart.centerY - (dy / rect.height) * height;
     applyViewBox();
-    renderPlayer();
-    renderEntities();
-    redrawActiveRoute();
     viewport.style.cursor = 'grabbing';
   });
   const endDrag = (event) => {
@@ -3686,10 +2454,6 @@ function initViewportInteractions() {
       const factor = event.deltaY < 0 ? 1.14 : 1 / 1.14;
       zoomAt(event.clientX, event.clientY, view.zoom * factor);
       if (centerPlayerCheckbox?.checked) centerOnPlayer();
-      renderPlayer();
-      renderEntities();
-      renderOverlay();
-      redrawActiveRoute();
     },
     { passive: false }
   );
@@ -3701,17 +2465,11 @@ function initViewportInteractions() {
     else if (event.key === 'ArrowDown') view.centerY += step;
     else if (event.key === 'Home') {
       centerOnPlayer();
-      renderPlayer();
-      renderEntities();
-      redrawActiveRoute();
       event.preventDefault();
       return;
     } else return;
     event.preventDefault();
     applyViewBox();
-    renderPlayer();
-    renderEntities();
-    redrawActiveRoute();
   });
 }
 
@@ -3734,46 +2492,33 @@ function bindControls() {
     button.addEventListener('click', () => setMovementMode(button.dataset.mapMode));
   }
   showLabelsToggle?.addEventListener('change', () => {
-    renderPlayer();
-    renderEntities();
-    renderOverlay();
+    refreshRendererState();
     persistMapState();
   });
   showGridToggle?.addEventListener('change', () => {
-    renderGrid();
+    refreshRendererState();
     persistMapState();
   });
   showNavmeshToggle?.addEventListener('change', () => {
     navmeshKey = '';
     navmeshCells = [];
-    renderNavmesh();
+    refreshRendererState();
     if (showNavmeshToggle.checked) scheduleNavmeshRefresh();
     persistMapState();
   });
+  mapLegend?.addEventListener('toggle', () => persistMapState());
   zoomInButton?.addEventListener('click', () => {
     const rect = viewport.getBoundingClientRect();
     zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, view.zoom * 1.2);
     if (centerPlayerCheckbox?.checked) centerOnPlayer();
-    renderPlayer();
-    renderEntities();
-    renderOverlay();
-    redrawActiveRoute();
   });
   zoomOutButton?.addEventListener('click', () => {
     const rect = viewport.getBoundingClientRect();
     zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, view.zoom / 1.2);
     if (centerPlayerCheckbox?.checked) centerOnPlayer();
-    renderPlayer();
-    renderEntities();
-    renderOverlay();
-    redrawActiveRoute();
   });
   centerPlayerCheckbox?.addEventListener('change', () => {
     if (centerPlayerCheckbox.checked) centerOnPlayer();
-    renderPlayer();
-    renderEntities();
-    renderOverlay();
-    redrawActiveRoute();
     persistMapState();
   });
   stopMoveButton?.addEventListener('click', () => void stopMovement());
@@ -3781,8 +2526,7 @@ function bindControls() {
     checkbox?.addEventListener('change', () => {
       mapFilters[key] = checkbox.checked;
       persistMapState();
-      renderPlayer();
-      renderEntities();
+      refreshRendererState();
     });
   }
   for (const input of monsterTypeFilterInputs) {
@@ -3790,11 +2534,11 @@ function bindControls() {
       const type = input.dataset.monsterType || 'Unknown';
       mapFilters.monsterTypes[type] = input.checked;
       persistMapState();
-      renderPlayer();
-      renderEntities();
+      refreshRendererState();
     });
   }
 }
+
 
 export function initMap() {
   if (!mapSection || !canvas) return;
@@ -3802,6 +2546,7 @@ export function initMap() {
   if (showLabelsToggle) showLabelsToggle.checked = savedMapState.labels !== false;
   if (showGridToggle) showGridToggle.checked = savedMapState.grid !== false;
   if (showNavmeshToggle) showNavmeshToggle.checked = Boolean(savedMapState.navmesh);
+  if (mapLegend) mapLegend.open = savedMapState.legendOpen !== false;
   for (const [key, checkbox] of Object.entries(mapFilterToggles)) {
     if (checkbox) checkbox.checked = mapFilters[key] !== false;
   }
@@ -3809,6 +2554,7 @@ export function initMap() {
     const type = input.dataset.monsterType || 'Unknown';
     input.checked = mapFilters.monsterTypes[type] !== false;
   }
+  renderer = createMapRenderer(canvas, labelCanvas, mapAssetCache, viewport);
   bindControls();
   window.addEventListener('inventory-changed', (event) => {
     if (!inspectorPanel || inspectorPanel.hidden || !inspectorLoader) return;
@@ -3834,18 +2580,20 @@ export function initMap() {
       centerOnPoint(target.x, target.y);
     });
   });
-  playerGroup?.addEventListener('click', (event) => {
-    if (!player) return;
-    event.stopPropagation();
-    void openInspector(player.name || state.selectedProfile || 'You', 'You', () =>
-      fetchPlayerDetails(state.selectedProfile)
-    );
-  });
   if (state.selectedProfile) void loadStaticPoints();
   initViewportInteractions();
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => {
+      if (viewElement?.hidden) return;
+      applyViewBox();
+    }).observe(viewport);
+  }
+  window.addEventListener('resize', () => {
+    if (viewElement?.hidden) return;
+    applyViewBox();
+  });
   updateRegionChip('', DEFAULT_REGION_ID);
   applyViewBox();
-  refreshMapPresentation();
   pollTimer = setInterval(() => {
     if (!isPageFocused()) return;
     if (!viewElement || viewElement.hidden) return;
@@ -3853,3 +2601,4 @@ export function initMap() {
     void refreshMap();
   }, POLL_INTERVAL_MS);
 }
+

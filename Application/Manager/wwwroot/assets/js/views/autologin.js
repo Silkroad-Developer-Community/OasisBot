@@ -2,6 +2,7 @@ import { api, withPathRepair } from '../api.js';
 import { state, findClientForProfile, findSessionForProfile } from '../state.js';
 import { bindControls } from '../ui/controls.js';
 import { setMessage } from '../ui/dom.js';
+import { getCachedPortraitUrl, loadPortraitUrl } from '../ui/portrait-cache.js';
 
 const autologinSection = document.getElementById('autologin-section');
 const autologinDetails = document.getElementById('autologin-details');
@@ -11,25 +12,51 @@ const autologinControls = bindControls(autologinSection, {
 });
 
 let autologinSaveQueue = Promise.resolve();
+let renderedPortraitKey = '';
 
 export function renderCharacterPortrait() {
   const portrait = state.profileState?.characterPortrait;
   const profile = state.selectedProfile;
   if (!portrait || !profile) {
+    renderedPortraitKey = '';
     characterPortrait.hidden = true;
     characterPortrait.replaceChildren();
     return;
   }
 
+  const key = `${profile.toLowerCase()}|${portrait.toLowerCase()}`;
+  if (renderedPortraitKey === key && !characterPortrait.hidden) return;
+  renderedPortraitKey = key;
+
   const image = document.createElement('img');
   image.alt = state.profileState?.character || 'Current character';
-  image.src = `/v1/profiles/${encodeURIComponent(profile)}/character-portrait/${encodeURIComponent(portrait)}`;
   image.addEventListener('error', () => {
+    renderedPortraitKey = '';
     characterPortrait.hidden = true;
     characterPortrait.replaceChildren();
   });
+  const cached = getCachedPortraitUrl(profile, portrait);
+  if (cached) {
+    image.src = cached;
+    characterPortrait.replaceChildren(image);
+    characterPortrait.hidden = false;
+    return;
+  }
+
   characterPortrait.replaceChildren(image);
   characterPortrait.hidden = false;
+  void loadPortraitUrl(profile, portrait)
+    .then((url) => {
+      if (renderedPortraitKey !== key) return;
+      if (profile !== state.selectedProfile || state.profileState?.characterPortrait !== portrait) return;
+      image.src = url;
+    })
+    .catch(() => {
+      if (renderedPortraitKey !== key) return;
+      renderedPortraitKey = '';
+      characterPortrait.hidden = true;
+      characterPortrait.replaceChildren();
+    });
 }
 
 function setPlayerOptions(account, selectedCharacter = account?.selectedCharacter || '') {

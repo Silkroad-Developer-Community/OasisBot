@@ -135,6 +135,8 @@
 .party-matching-toolbar button { padding: 5px 9px; font-size: 11px; }
 .party-listing-list { display: grid; gap: 7px; }
 .party-listing { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 8px 9px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
+.party-listing.own { border-color: var(--accent-border); background: color-mix(in srgb, var(--accent-bg) 45%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent-border); }
+.party-listing-tag.own { border-color: var(--accent-border); background: var(--accent-bg); color: var(--accent-text); font-weight: 650; }
 .party-listing-main { display: grid; gap: 3px; min-width: 0; }
 .party-listing-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .party-listing-title { font-size: 12px; font-weight: 650; overflow-wrap: anywhere; }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
@@ -284,7 +284,7 @@ internal static class DdsDecoder
         return pixels;
     }
 
-    public static byte[] ToPng(byte[] ddsBytes)
+    public static byte[] ToPng(byte[] ddsBytes, int downscale = 1)
     {
         int width = GetWidth(ddsBytes);
         int height = GetHeight(ddsBytes);
@@ -294,6 +294,42 @@ internal static class DdsDecoder
         int[] pixels = Read(ddsBytes, Colour.ARGB, 0);
         if (pixels == null)
             return null;
+
+        if (downscale > 1)
+        {
+            var scaledWidth = Math.Max(1, width / downscale);
+            var scaledHeight = Math.Max(1, height / downscale);
+            var scaledPixels = new int[scaledWidth * scaledHeight];
+            var count = downscale * downscale;
+            for (int y = 0; y < scaledHeight; y++)
+            {
+                for (int x = 0; x < scaledWidth; x++)
+                {
+                    int r = 0,
+                        g = 0,
+                        b = 0,
+                        a = 0;
+                    for (int dy = 0; dy < downscale; dy++)
+                    {
+                        var sourceY = Math.Min(height - 1, y * downscale + dy);
+                        for (int dx = 0; dx < downscale; dx++)
+                        {
+                            var sourceX = Math.Min(width - 1, x * downscale + dx);
+                            var pixel = pixels[sourceY * width + sourceX];
+                            r += (pixel >> 16) & 0xFF;
+                            g += (pixel >> 8) & 0xFF;
+                            b += pixel & 0xFF;
+                            a += (pixel >> 24) & 0xFF;
+                        }
+                    }
+                    scaledPixels[y * scaledWidth + x] =
+                        ((a / count) << 24) | ((r / count) << 16) | ((g / count) << 8) | (b / count);
+                }
+            }
+            pixels = scaledPixels;
+            width = scaledWidth;
+            height = scaledHeight;
+        }
 
         var raw = new byte[height * (1 + width * 4)];
         int pos = 0;
@@ -329,6 +365,79 @@ internal static class DdsDecoder
         WriteChunk(png, "IDAT", compressed.ToArray());
         WriteChunk(png, "IEND", Array.Empty<byte>());
         return png.ToArray();
+    }
+    public static byte[] ToRgbaScaled(byte[] ddsBytes, int targetWidth, int targetHeight)
+    {
+        if (targetWidth <= 0 || targetHeight <= 0)
+            return null;
+
+        int sourceWidth = GetWidth(ddsBytes);
+        int sourceHeight = GetHeight(ddsBytes);
+        if (sourceWidth <= 0 || sourceHeight <= 0)
+            return null;
+
+        var mipCount =
+            (ddsBytes[28] & 0xFF)
+            | ((ddsBytes[29] & 0xFF) << 8)
+            | ((ddsBytes[30] & 0xFF) << 16)
+            | ((ddsBytes[31] & 0xFF) << 24);
+        var level = 0;
+        var levelWidth = sourceWidth;
+        var levelHeight = sourceHeight;
+        while (
+            mipCount > 1
+            && level + 1 < mipCount
+            && levelWidth / 2 >= targetWidth
+            && levelHeight / 2 >= targetHeight
+        )
+        {
+            level++;
+            levelWidth = Math.Max(1, levelWidth / 2);
+            levelHeight = Math.Max(1, levelHeight / 2);
+        }
+
+        int[] pixels = Read(ddsBytes, Colour.ARGB, level);
+        if (pixels == null)
+            return null;
+
+        var result = new byte[targetWidth * targetHeight * 4];
+        var offset = 0;
+        for (int y = 0; y < targetHeight; y++)
+        {
+            var sy0 = y * levelHeight / targetHeight;
+            var sy1 = Math.Max(sy0 + 1, (y + 1) * levelHeight / targetHeight);
+            var samplesY = Math.Min(2, sy1 - sy0);
+            for (int x = 0; x < targetWidth; x++)
+            {
+                var sx0 = x * levelWidth / targetWidth;
+                var sx1 = Math.Max(sx0 + 1, (x + 1) * levelWidth / targetWidth);
+                var samplesX = Math.Min(2, sx1 - sx0);
+                int r = 0,
+                    g = 0,
+                    b = 0,
+                    a = 0;
+                var count = samplesX * samplesY;
+                for (int iy = 0; iy < samplesY; iy++)
+                {
+                    var sy = sy0 + ((2 * iy + 1) * (sy1 - sy0)) / (2 * samplesY);
+                    var row = Math.Min(levelHeight - 1, sy) * levelWidth;
+                    for (int ix = 0; ix < samplesX; ix++)
+                    {
+                        var sx = Math.Min(levelWidth - 1, sx0 + ((2 * ix + 1) * (sx1 - sx0)) / (2 * samplesX));
+                        var pixel = pixels[row + sx];
+                        r += (pixel >> 16) & 0xFF;
+                        g += (pixel >> 8) & 0xFF;
+                        b += pixel & 0xFF;
+                        a += (pixel >> 24) & 0xFF;
+                    }
+                }
+                result[offset++] = (byte)(r / count);
+                result[offset++] = (byte)(g / count);
+                result[offset++] = (byte)(b / count);
+                result[offset++] = (byte)(a / count);
+            }
+        }
+        return result;
     }
 
     private static void WriteChunk(Stream stream, string type, byte[] data)

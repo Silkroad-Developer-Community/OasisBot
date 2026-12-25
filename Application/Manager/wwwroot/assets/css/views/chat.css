@@ -25,3 +25,5 @@
   .chat-composer button { width: 100%; }
   .chat-message { max-width: 100%; }
 }
+
+.chat-history-sentinel { padding: 4px; color: var(--muted); font-size: 11px; text-align: center; }

@@ -1,6 +1,6 @@
 import { api, saveProfileConfig } from '../api.js';
 import { state, saveUiState } from '../state.js';
-import { createTextElement, refreshIcons, showViewLoading, hideViewLoading } from '../ui/dom.js';
+import { createTextElement, refreshIcons, setViewStatus, showViewLoading, hideViewLoading } from '../ui/dom.js';
 import { createContextMenu } from '../ui/context-menu.js';
 import { createInitials } from '../ui/format.js';
 import { createPlayerAvatar } from '../ui/player-avatar.js';
@@ -15,8 +15,6 @@ const partySubviewElements = {
   matching: document.getElementById('party-subview-matching'),
   buffing: document.getElementById('party-subview-buffing')
 };
-const partyCharacter = document.getElementById('party-character');
-const partyStatus = document.getElementById('party-status');
 const inviteBanner = document.getElementById('party-invite-banner');
 const inviteTitle = document.getElementById('party-invite-title');
 const inviteDetails = document.getElementById('party-invite-details');
@@ -548,32 +546,33 @@ function canAct() {
 function renderPartyStatus() {
   const profile = state.selectedProfile;
   if (!profile) {
-    partyStatus.textContent = 'Select a profile to manage its party.';
+    setViewStatus('party', 'Select a profile to manage its party.');
     return;
   }
   if (!sessionRunning) {
-    partyStatus.textContent = 'Start a worker to see and control the live party. Party configuration can still be edited; changes are saved automatically.';
+    setViewStatus('party', 'Start a worker to see and control the live party. Party configuration can still be edited; changes are saved automatically.');
     return;
   }
   if (stateError) {
-    partyStatus.textContent = stateError;
+    setViewStatus('party', stateError);
     return;
   }
   if (!stateData?.ready) {
-    partyStatus.textContent = 'The worker is running but is not connected to a character.';
+    setViewStatus('party', 'The worker is running but is not connected to a character.');
     return;
   }
   if (actionError) {
-    partyStatus.textContent = actionError;
+    setViewStatus('party', actionError);
     return;
   }
+  const character = stateData.character?.name ? `${stateData.character.name}${stateData.character.level ? ` · Lv. ${stateData.character.level}` : ''}` : profile;
   if (!stateData.inParty) {
-    partyStatus.textContent = `Not in a party · ${stateData.character?.level ? `Lv. ${stateData.character.level}` : 'Connected'}. Invite a local or nearby player to start one.`;
+    setViewStatus('party', `${character} · Not in a party · ${stateData.character?.level ? `Lv. ${stateData.character.level}` : 'Connected'}. Invite a local or nearby player to start one.`);
     return;
   }
   const role = stateData.isLeader ? 'You are the leader' : `Leader: ${stateData.leaderName || 'Unknown'}`;
   const maxMembers = Number(stateData.maxMembers) || (config?.expAutoShare !== false || config?.itemAutoShare !== false ? 8 : 4);
-  partyStatus.textContent = `In party · ${role} · ${stateData.members?.length || 0} / ${maxMembers} members`;
+  setViewStatus('party', `${character} · In party · ${role} · ${stateData.members?.length || 0} / ${maxMembers} members`);
 }
 
 function createMemberAvatar(member) {
@@ -791,15 +790,34 @@ function renderMatchingList() {
   listPagePill.append(pageIcon, createTextElement('span', '', matchingList ? `Page ${page + 1} of ${Math.max(1, pageCount)}` : 'Page -'));
   listPageLabel.textContent = matchingList ? `Page ${page + 1} of ${Math.max(1, pageCount)}` : 'Page -';
 
-  const entries = Array.isArray(matchingList?.parties) ? matchingList.parties : [];
+  const selfName = String(stateData?.character?.name || '')
+    .trim()
+    .toLowerCase();
+  const ownEntryId = stateData?.matching?.hasEntry ? Number(stateData.matching.id) || 0 : 0;
+  const seenIds = new Set();
+  const entries = (Array.isArray(matchingList?.parties) ? matchingList.parties : []).filter((entry) => {
+    if (!entry) return false;
+    const id = Number(entry.id) || 0;
+    if (!id) return true;
+    if (seenIds.has(id)) return false;
+    seenIds.add(id);
+    return true;
+  });
   if (!entries.length) {
     listElement.append(createTextElement('div', 'party-empty', matchingList ? 'No parties found on this page.' : 'No party list loaded.'));
     return;
   }
 
   for (const entry of entries) {
+    const entryId = Number(entry.id) || 0;
+    const isOwn =
+      (ownEntryId > 0 && entryId === ownEntryId) ||
+      (Boolean(selfName) &&
+        String(entry.leader || '')
+          .trim()
+          .toLowerCase() === selfName);
     const row = document.createElement('div');
-    row.className = 'party-listing';
+    row.className = `party-listing${isOwn ? ' own' : ''}`;
     row.append(createPlayerPortrait({ portrait: '', race: entry.race || '', name: entry.leader }));
 
     const main = document.createElement('div');
@@ -807,6 +825,7 @@ function renderMatchingList() {
     const titleRow = document.createElement('div');
     titleRow.className = 'party-listing-title-row';
     titleRow.append(createTextElement('span', 'party-listing-title', entry.title || 'Untitled party'));
+    if (isOwn) titleRow.append(createTextElement('span', 'party-listing-tag own', 'Your listing'));
     const purposeClass = String(entry.purpose).toLowerCase() === 'hunting' ? 'on' : String(entry.purpose).toLowerCase() === 'trade' ? 'warn' : '';
     titleRow.append(createTextElement('span', `party-pill${purposeClass ? ` ${purposeClass}` : ''}`, entry.purpose || 'Hunting'));
     main.append(titleRow);
@@ -836,18 +855,20 @@ function renderMatchingList() {
     main.append(tags);
     row.append(main);
 
-    const side = document.createElement('div');
-    side.className = 'party-listing-side';
-    const join = document.createElement('button');
-    join.type = 'button';
-    join.disabled = !canAct();
-    const joinIcon = document.createElement('i');
-    joinIcon.setAttribute('data-lucide', 'user-plus');
-    joinIcon.setAttribute('aria-hidden', 'true');
-    join.append(joinIcon, createTextElement('span', '', 'Join'));
-    join.addEventListener('click', () => void runPartyAction('join-matching', { id: Number(entry.id) }));
-    side.append(join);
-    row.append(side);
+    if (!isOwn) {
+      const side = document.createElement('div');
+      side.className = 'party-listing-side';
+      const join = document.createElement('button');
+      join.type = 'button';
+      join.disabled = !canAct();
+      const joinIcon = document.createElement('i');
+      joinIcon.setAttribute('data-lucide', 'user-plus');
+      joinIcon.setAttribute('aria-hidden', 'true');
+      join.append(joinIcon, createTextElement('span', '', 'Join'));
+      join.addEventListener('click', () => void runPartyAction('join-matching', { id: entryId }));
+      side.append(join);
+      row.append(side);
+    }
     listElement.append(row);
   }
 }
@@ -1135,8 +1156,6 @@ function openBuffSkillMenu(anchor, member) {
 }
 
 function renderAll() {
-  const character = stateData?.character;
-  partyCharacter.textContent = character?.name ? `${character.name}${character.level ? ` · Lv. ${character.level}` : ''}` : state.selectedProfile || '';
   renderPartyStatus();
   renderPendingInvite();
   if (state.partySubview === 'general') {
@@ -1370,8 +1389,7 @@ export async function refreshParty() {
       picker.input.value = '';
       picker.selected = null;
     }
-    partyCharacter.textContent = profile;
-    partyStatus.textContent = 'Loading party data...';
+    setViewStatus('party', `Loading party data for ${profile}...`);
   }
 
   try {

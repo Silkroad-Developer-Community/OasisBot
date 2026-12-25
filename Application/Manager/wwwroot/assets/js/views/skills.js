@@ -1,6 +1,6 @@
 import { api, getProfileSyncTargets, saveProfileConfig } from '../api.js';
 import { state, findSessionForProfile } from '../state.js';
-import { createTextElement, refreshIcons, setMessage } from '../ui/dom.js';
+import { createTextElement, refreshIcons, setMessage, setViewStatus } from '../ui/dom.js';
 import { createContextMenu } from '../ui/context-menu.js';
 import { createIconSelect } from '../ui/icon-select.js';
 import { createInitials } from '../ui/format.js';
@@ -8,8 +8,6 @@ import { showSkillInfo } from '../ui/skill-info.js';
 import { attachSkillTooltip } from '../ui/skill-tooltip.js';
 
 const skillsSection = document.getElementById('skills-section');
-const skillsStatus = document.getElementById('skills-status');
-const skillsCharacter = document.getElementById('skills-character');
 const attackList = document.getElementById('skills-attack-list');
 const buffList = document.getElementById('skills-buff-list');
 const attackSelectedList = document.getElementById('skills-attack-selected');
@@ -393,15 +391,15 @@ function renderConfigControls() {
 function renderSkillsHeader() {
   if (!state.selectedProfile) return;
   const character = skillsData?.character ? `${skillsData.character} · Level ${skillsData.level}` : 'No character loaded';
-  skillsCharacter.textContent = character;
   const sessionText = sessionRunning ? 'Worker running' : 'No running worker';
   const errorText = skillsError ? ` · ${skillsError}` : '';
-  skillsStatus.textContent = `${state.selectedProfile} · ${sessionText}${errorText}`;
+  setViewStatus('skills', `${state.selectedProfile} · ${character} · ${sessionText}${errorText}`);
 }
 
 function renderSkills() {
   if (!state.selectedProfile) {
     skillsSection.hidden = true;
+    setViewStatus('skills', '');
     skillsData = null;
     skillsConfig = null;
     configProfile = '';

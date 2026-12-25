@@ -97,10 +97,11 @@ internal static partial class ManagerProfileStore
     private static List<string> NormalizeStringList(IEnumerable<string> values, int maxItems)
     {
         var result = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var raw in values ?? Array.Empty<string>())
         {
             var value = (raw ?? string.Empty).Trim();
-            if (value.Length == 0 || result.Contains(value))
+            if (value.Length == 0 || !seen.Add(value))
                 continue;
             if (result.Count >= maxItems)
                 break;
