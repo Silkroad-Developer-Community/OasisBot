@@ -598,10 +598,10 @@ public class Proxy
                 || !Server.IsConnected
             )
             {
-                error = "VTC: an active game-server session is required for this switch.";
+                error = "An active game-server session is required for this switch.";
                 return false;
             }
-            if (_probeHost == null || !_probeHost.IsReady)
+            if (Game.ClientType == GameClientType.VTC_Game && (_probeHost == null || !_probeHost.IsReady))
             {
                 error =
                     "VTC: restart the client with this build so its XIGNCODE session host is initialized before login.";
@@ -620,7 +620,10 @@ public class Proxy
             }
         }
         previous?.Shutdown();
-        Log.Debug("VTC: switched to clientless; the existing XIGNCODE session host is retained.");
+        if (Game.ClientType == GameClientType.VTC_Game)
+            Log.Debug("VTC: switched to clientless; the existing XIGNCODE session host is retained.");
+        else
+            Log.Debug("Switched to clientless mode.");
         return true;
     }
 

@@ -50,20 +50,12 @@ public class ClientlessManager
     {
         if (Game.Clientless)
             return true;
-        if (Game.ClientType == GameClientType.VTC_Game)
+        if (Kernel.Proxy == null)
+            return false;
+        if (!Kernel.Proxy.TrySwitchToClientless(out var error))
         {
-            if (Kernel.Proxy == null)
-                return false;
-            if (!Kernel.Proxy.TrySwitchToClientless(out var error))
-            {
-                Log.Warn(error);
-                return false;
-            }
-        }
-        else
-        {
-            Kernel.Proxy.Client?.Shutdown();
-            Game.Clientless = true;
+            Log.Warn(error);
+            return false;
         }
 
         KeepAlivePacketWorker();
