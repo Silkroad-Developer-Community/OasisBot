@@ -208,6 +208,7 @@ internal class AttackBundle : IBundle
     }
 
     private const float AttackRangeTolerance = 0.75f;
+    private const float MoveDestinationTolerance = 1.5f;
 
     /// <summary>
     ///     Moves toward the target when it is outside the attack range.
@@ -222,7 +223,16 @@ internal class AttackBundle : IBundle
         if (distance <= range + AttackRangeTolerance)
             return true;
 
-        if (!Game.Player.InAction && !Game.Player.Movement.Moving)
+        if (Game.Player.InAction)
+            return false;
+
+        // Replace any in-progress walk-around movement with movement toward the selected target.
+        var alreadyMovingToTarget =
+            Game.Player.Movement.Moving
+            && Game.Player.Movement.HasDestination
+            && Game.Player.Movement.Destination.DistanceTo(target.Position) <= MoveDestinationTolerance;
+
+        if (!alreadyMovingToTarget)
             Game.Player.MoveTo(target.Position, false);
 
         return false;
