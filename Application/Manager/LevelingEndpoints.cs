@@ -120,11 +120,11 @@ internal static class LevelingEndpoints
             if (!SkillTreeService.TryGetMasteryIconFile(profile, masteryId, out var iconFile))
                 return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Mastery icon is unavailable.");
 
-            var bytes = SkillIconService.GetIconPngByPath(profile, iconFile);
+            var bytes = SkillIconService.GetIconWebPByPath(profile, iconFile);
             if (bytes == null || bytes.Length == 0)
                 return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Mastery icon is unavailable.");
 
-            return ManagerApiResponses.Bytes(bytes, "image/png");
+            return ManagerApiResponses.Bytes(bytes, "image/webp");
         });
 
         router.MapGet("/v1/profiles/{profile}/leveling/group-icon/{masteryId}/{row}", context =>
@@ -137,11 +137,11 @@ internal static class LevelingEndpoints
             if (!SkillTreeService.TryGetGroupIconFile(profile, masteryId, row, out var iconFile))
                 return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Skill row icon is unavailable.");
 
-            var bytes = SkillIconService.GetIconPngByPath(profile, iconFile);
+            var bytes = SkillIconService.GetIconWebPByPath(profile, iconFile);
             if (bytes == null || bytes.Length == 0)
                 return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Skill row icon is unavailable.");
 
-            return ManagerApiResponses.Bytes(bytes, "image/png");
+            return ManagerApiResponses.Bytes(bytes, "image/webp");
         });
     }
 

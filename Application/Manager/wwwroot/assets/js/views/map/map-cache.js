@@ -127,10 +127,11 @@ export function resolveMapClientKey(profile = state.selectedProfile) {
 }
 
 export const MAP_TILE_SCALE = 4;
+export const MAP_TILE_FORMAT_VERSION = 2;
 
 export function buildTileKey(clientKey, { dungeon, dungeonName, floorName, sectorX, sectorY, scale = MAP_TILE_SCALE }) {
   const layer = dungeon && dungeonName && floorName ? `d:${dungeonName}:${floorName}` : 'world';
-  return `${clientKey}|${layer}|${sectorX}x${sectorY}|s${scale}`;
+  return `${clientKey}|v${MAP_TILE_FORMAT_VERSION}|${layer}|${sectorX}x${sectorY}|s${scale}`;
 }
 
 export function buildTileUrl(profile, { dungeon, dungeonName, floorName, sectorX, sectorY, scale = MAP_TILE_SCALE }) {
@@ -334,7 +335,7 @@ export class MapAssetCache {
           return null;
         }
         if ((bitmap.width || 0) <= 1 && (bitmap.height || 0) <= 1) {
-          // Manager returns a transparent 1x1 PNG for sectors missing from the PK2 archive.
+          // Manager returns a transparent 1x1 WebP for sectors missing from the PK2 archive.
           try {
             bitmap.close?.();
           } catch {

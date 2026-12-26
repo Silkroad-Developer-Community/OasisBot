@@ -286,50 +286,9 @@ internal static class DdsDecoder
 
     public static byte[] ToPng(byte[] ddsBytes, int downscale = 1)
     {
-        int width = GetWidth(ddsBytes);
-        int height = GetHeight(ddsBytes);
-        if (width <= 0 || height <= 0)
-            return null;
-
-        int[] pixels = Read(ddsBytes, Colour.ARGB, 0);
+        int[] pixels = DecodeScaled(ddsBytes, downscale, out int width, out int height);
         if (pixels == null)
             return null;
-
-        if (downscale > 1)
-        {
-            var scaledWidth = Math.Max(1, width / downscale);
-            var scaledHeight = Math.Max(1, height / downscale);
-            var scaledPixels = new int[scaledWidth * scaledHeight];
-            var count = downscale * downscale;
-            for (int y = 0; y < scaledHeight; y++)
-            {
-                for (int x = 0; x < scaledWidth; x++)
-                {
-                    int r = 0,
-                        g = 0,
-                        b = 0,
-                        a = 0;
-                    for (int dy = 0; dy < downscale; dy++)
-                    {
-                        var sourceY = Math.Min(height - 1, y * downscale + dy);
-                        for (int dx = 0; dx < downscale; dx++)
-                        {
-                            var sourceX = Math.Min(width - 1, x * downscale + dx);
-                            var pixel = pixels[sourceY * width + sourceX];
-                            r += (pixel >> 16) & 0xFF;
-                            g += (pixel >> 8) & 0xFF;
-                            b += pixel & 0xFF;
-                            a += (pixel >> 24) & 0xFF;
-                        }
-                    }
-                    scaledPixels[y * scaledWidth + x] =
-                        ((a / count) << 24) | ((r / count) << 16) | ((g / count) << 8) | (b / count);
-                }
-            }
-            pixels = scaledPixels;
-            width = scaledWidth;
-            height = scaledHeight;
-        }
 
         var raw = new byte[height * (1 + width * 4)];
         int pos = 0;
@@ -366,6 +325,72 @@ internal static class DdsDecoder
         WriteChunk(png, "IEND", Array.Empty<byte>());
         return png.ToArray();
     }
+
+    public static byte[] ToRgba(byte[] ddsBytes, int downscale, out int width, out int height)
+    {
+        int[] pixels = DecodeScaled(ddsBytes, downscale, out width, out height);
+        if (pixels == null)
+            return null;
+
+        var result = new byte[width * height * 4];
+        var offset = 0;
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            var pixel = pixels[i];
+            result[offset++] = (byte)((pixel >> 16) & 0xFF);
+            result[offset++] = (byte)((pixel >> 8) & 0xFF);
+            result[offset++] = (byte)(pixel & 0xFF);
+            result[offset++] = (byte)((pixel >> 24) & 0xFF);
+        }
+        return result;
+    }
+
+    private static int[] DecodeScaled(byte[] ddsBytes, int downscale, out int width, out int height)
+    {
+        width = GetWidth(ddsBytes);
+        height = GetHeight(ddsBytes);
+        if (width <= 0 || height <= 0)
+            return null;
+
+        int[] pixels = Read(ddsBytes, Colour.ARGB, 0);
+        if (pixels == null || downscale <= 1)
+            return pixels;
+
+        var scaledWidth = Math.Max(1, width / downscale);
+        var scaledHeight = Math.Max(1, height / downscale);
+        var scaledPixels = new int[scaledWidth * scaledHeight];
+        var count = downscale * downscale;
+        for (int y = 0; y < scaledHeight; y++)
+        {
+            for (int x = 0; x < scaledWidth; x++)
+            {
+                int r = 0,
+                    g = 0,
+                    b = 0,
+                    a = 0;
+                for (int dy = 0; dy < downscale; dy++)
+                {
+                    var sourceY = Math.Min(height - 1, y * downscale + dy);
+                    for (int dx = 0; dx < downscale; dx++)
+                    {
+                        var sourceX = Math.Min(width - 1, x * downscale + dx);
+                        var pixel = pixels[sourceY * width + sourceX];
+                        r += (pixel >> 16) & 0xFF;
+                        g += (pixel >> 8) & 0xFF;
+                        b += pixel & 0xFF;
+                        a += (pixel >> 24) & 0xFF;
+                    }
+                }
+                scaledPixels[y * scaledWidth + x] =
+                    ((a / count) << 24) | ((r / count) << 16) | ((g / count) << 8) | (b / count);
+            }
+        }
+
+        width = scaledWidth;
+        height = scaledHeight;
+        return scaledPixels;
+    }
+
     public static byte[] ToRgbaScaled(byte[] ddsBytes, int targetWidth, int targetHeight)
     {
         if (targetWidth <= 0 || targetHeight <= 0)

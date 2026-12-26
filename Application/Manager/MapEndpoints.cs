@@ -406,11 +406,11 @@ internal static class MapEndpoints
             var scale = 1;
             if (int.TryParse(ReadQueryString(context.Request.Query, "scale"), out var requestedScale))
                 scale = Math.Clamp(requestedScale, 1, 4);
-            var bytes = MapTileService.GetSectorPng(profile, sectorX, sectorY, dungeonName, floorName, scale);
+            var bytes = MapTileService.GetSectorWebP(profile, sectorX, sectorY, dungeonName, floorName, scale);
             if (bytes == null || bytes.Length == 0)
-                return ManagerApiResponses.Bytes(MapTileService.EmptySectorPng, "image/png");
+                return ManagerApiResponses.Bytes(MapTileService.EmptySectorWebP, "image/webp");
 
-            return ManagerApiResponses.Bytes(bytes, "image/png");
+            return ManagerApiResponses.Bytes(bytes, "image/webp");
         });
 
         router.MapGet("/v1/profiles/{profile}/map/npc-shop/{code}", context =>

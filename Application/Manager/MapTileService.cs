@@ -17,11 +17,11 @@ internal static class MapTileService
     private static readonly ConcurrentDictionary<string, byte> MissingSectors = new(
         StringComparer.OrdinalIgnoreCase
     );
-    public static byte[] EmptySectorPng { get; } = Convert.FromBase64String(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+    public static byte[] EmptySectorWebP { get; } = Convert.FromBase64String(
+        "UklGRkAAAABXRUJQVlA4WAoAAAAQAAAAAAAAAAAAQUxQSAIAAAAAAFZQOCAYAAAAMAEAnQEqAQABAAIANCWkAANwAP77/VAA"
     );
 
-    public static byte[] GetSectorPng(
+    public static byte[] GetSectorWebP(
         string profile,
         byte sectorX,
         byte sectorY,
@@ -45,7 +45,7 @@ internal static class MapTileService
         downscale = Math.Clamp(downscale, 1, 4);
         var cacheKey = downscale > 1 ? $"{archivePath}|s{downscale}" : archivePath;
         var cacheDirectory = Path.Combine(CacheRoot, source.InstallHash, stamp);
-        var cachePath = Path.Combine(cacheDirectory, ComputeHash(cacheKey) + ".png");
+        var cachePath = Path.Combine(cacheDirectory, ComputeHash(cacheKey) + ".webp");
         if (TryReadCache(cachePath, out var cached))
             return cached;
 
@@ -73,8 +73,15 @@ internal static class MapTileService
                     clientSource.MediaPk2 = new PackFileSystem(mediaPk2Path, source.Pk2Key);
                 }
 
-                var png = SkillIconReader.ReadArchiveImagePng(clientSource.MediaPk2, archivePath, downscale);
-                if (png == null || png.Length == 0)
+                var rgba = SkillIconReader.ReadArchiveImageRgbaDownscaled(
+                    clientSource.MediaPk2,
+                    archivePath,
+                    downscale,
+                    out var width,
+                    out var height
+                );
+                var webp = WebPEncoder.Encode(rgba, width, height);
+                if (webp == null || webp.Length == 0)
                 {
                     if (MissingSectors.Count > 4096)
                         MissingSectors.Clear();
@@ -82,8 +89,8 @@ internal static class MapTileService
                     return null;
                 }
 
-                WriteAtomic(cachePath, png);
-                return png;
+                WriteAtomic(cachePath, webp);
+                return webp;
             }
             catch (Exception exception)
             {

@@ -240,11 +240,11 @@ internal static class InventoryEndpoints
             if (!ItemReferenceService.TryGetIconFile(profile, itemId, out var iconFile))
                 return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Item icon is unavailable.");
 
-            var bytes = SkillIconService.GetIconPngByPath(profile, iconFile);
+            var bytes = SkillIconService.GetIconWebPByPath(profile, iconFile);
             if (bytes == null || bytes.Length == 0)
                 return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Item icon is unavailable.");
 
-            return ManagerApiResponses.Bytes(bytes, "image/png");
+            return ManagerApiResponses.Bytes(bytes, "image/webp");
         });
     }
 

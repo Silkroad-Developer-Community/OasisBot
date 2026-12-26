@@ -16,7 +16,7 @@ internal static class SkillIconService
         StringComparer.OrdinalIgnoreCase
     );
 
-    public static byte[] GetIconPng(string profile, uint skillId)
+    public static byte[] GetIconWebP(string profile, uint skillId)
     {
         ManagerReferenceService.EnsureDatabase(profile);
         var source = ManagerProfileStore.GetSkillIconSource(profile);
@@ -24,10 +24,10 @@ internal static class SkillIconService
             return null;
 
         var iconFile = SkillIconReader.GetIconPath(uiIconFile);
-        return GetIconPng(profile, source, iconFile, uiIconFile);
+        return GetIconWebP(profile, source, iconFile, uiIconFile);
     }
 
-    public static byte[] GetCharacterPortraitPng(string profile, string portraitFile)
+    public static byte[] GetCharacterPortraitWebP(string profile, string portraitFile)
     {
         if (
             string.IsNullOrWhiteSpace(portraitFile)
@@ -42,10 +42,10 @@ internal static class SkillIconService
 
         var source = ManagerProfileStore.GetSkillIconSource(profile);
         var archivePath = $"interface\\character\\{portraitFile}.ddj";
-        return GetIconPng(profile, source, archivePath, archivePath);
+        return GetIconWebP(profile, source, archivePath, archivePath);
     }
 
-    public static byte[] GetIconPngByPath(string profile, string iconPath)
+    public static byte[] GetIconWebPByPath(string profile, string iconPath)
     {
         if (string.IsNullOrWhiteSpace(iconPath))
             return null;
@@ -55,7 +55,7 @@ internal static class SkillIconService
         if (normalized == null)
             return null;
 
-        return GetIconPng(profile, source, normalized, normalized);
+        return GetIconWebP(profile, source, normalized, normalized);
     }
 
     private static string NormalizeArchiveIconPath(string iconPath)
@@ -70,7 +70,7 @@ internal static class SkillIconService
         return normalized;
     }
 
-    private static byte[] GetIconPng(
+    private static byte[] GetIconWebP(
         string profile,
         (string InstallHash, string InstallPath, string Pk2Key) source,
         string cacheIconFile,
@@ -83,7 +83,7 @@ internal static class SkillIconService
             return null;
 
         var cacheDirectory = Path.Combine(CacheRoot, source.InstallHash, stamp);
-        var cachePath = Path.Combine(cacheDirectory, ComputeHash(cacheIconFile) + ".png");
+        var cachePath = Path.Combine(cacheDirectory, ComputeHash(cacheIconFile) + ".webp");
         if (TryReadCache(cachePath, out var cached))
             return cached;
 
@@ -107,17 +107,21 @@ internal static class SkillIconService
                     clientSource.MediaPk2 = new PackFileSystem(mediaPk2Path, source.Pk2Key);
                 }
 
-                var png =
-                    readIconTarget.StartsWith("icon\\", StringComparison.OrdinalIgnoreCase)
-                        ? SkillIconReader.ReadArchiveIconPng(clientSource.MediaPk2, readIconTarget)
-                    : readIconTarget.StartsWith("interface\\", StringComparison.OrdinalIgnoreCase)
-                        ? SkillIconReader.ReadArchiveImagePng(clientSource.MediaPk2, readIconTarget)
-                    : SkillIconReader.ReadIconPng(clientSource.MediaPk2, readIconTarget);
-                if (png == null || png.Length == 0)
+                int width;
+                int height;
+                byte[] rgba;
+                if (readIconTarget.StartsWith("icon\\", StringComparison.OrdinalIgnoreCase))
+                    rgba = SkillIconReader.ReadArchiveIconRgba(clientSource.MediaPk2, readIconTarget, out width, out height);
+                else if (readIconTarget.StartsWith("interface\\", StringComparison.OrdinalIgnoreCase))
+                    rgba = SkillIconReader.ReadArchiveImageRgbaDownscaled(clientSource.MediaPk2, readIconTarget, 1, out width, out height);
+                else
+                    rgba = SkillIconReader.ReadIconRgba(clientSource.MediaPk2, readIconTarget, out width, out height);
+                var webp = WebPEncoder.Encode(rgba, width, height);
+                if (webp == null || webp.Length == 0)
                     return null;
 
-                WriteAtomic(cachePath, png);
-                return png;
+                WriteAtomic(cachePath, webp);
+                return webp;
             }
             catch (Exception exception)
             {

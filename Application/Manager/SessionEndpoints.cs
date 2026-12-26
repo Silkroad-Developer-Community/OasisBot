@@ -160,11 +160,11 @@ internal static class SessionEndpoints
         {
             var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
             var portrait = context.RouteValue("portrait");
-            var bytes = SkillIconService.GetCharacterPortraitPng(profile, portrait);
+            var bytes = SkillIconService.GetCharacterPortraitWebP(profile, portrait);
             if (bytes == null || bytes.Length == 0)
                 return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Character portrait is unavailable.");
 
-            return ManagerApiResponses.Bytes(bytes, "image/png");
+            return ManagerApiResponses.Bytes(bytes, "image/webp");
         });
 
         router.MapPost("/v1/sessions/{id}/actions/{action}", async context =>

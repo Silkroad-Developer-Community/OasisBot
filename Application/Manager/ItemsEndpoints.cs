@@ -81,11 +81,11 @@ internal static class ItemsEndpoints
         router.MapGet("/v1/profiles/{profile}/items/rare-edge", context =>
         {
             var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
-            var bytes = SkillIconService.GetIconPngByPath(profile, "icon\\item\\etc\\icon_edge_rare.ddj");
+            var bytes = SkillIconService.GetIconWebPByPath(profile, "icon\\item\\etc\\icon_edge_rare.ddj");
             if (bytes == null || bytes.Length == 0)
                 return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Rare edge texture is unavailable.");
 
-            return ManagerApiResponses.Bytes(bytes, "image/png");
+            return ManagerApiResponses.Bytes(bytes, "image/webp");
         });
     }
 

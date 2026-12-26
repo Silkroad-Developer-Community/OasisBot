@@ -125,11 +125,11 @@ internal static class SkillsEndpoints
             if (!uint.TryParse(context.RouteValue("skillId"), out var skillId) || skillId == 0)
                 return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Skill icon was not found.");
 
-            var bytes = SkillIconService.GetIconPng(profile, skillId);
+            var bytes = SkillIconService.GetIconWebP(profile, skillId);
             if (bytes == null || bytes.Length == 0)
                 return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Skill icon is unavailable.");
 
-            return ManagerApiResponses.Bytes(bytes, "image/png");
+            return ManagerApiResponses.Bytes(bytes, "image/webp");
         });
     }
 

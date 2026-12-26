@@ -13,7 +13,7 @@ namespace RSBot.CLI;
 internal static class ManagerCli
 {
     private const int MaxScriptBytes = 1024 * 1024;
-    private const string ManagerAddress = "http://127.0.0.1:32100/";
+    private const string ManagerAddress = "http://127.0.0.1:1337/";
     private static readonly HttpClient Client = new()
     {
         BaseAddress = new Uri(ManagerAddress),
