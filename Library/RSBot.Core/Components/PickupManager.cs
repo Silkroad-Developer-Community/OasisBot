@@ -11,6 +11,15 @@ namespace RSBot.Core.Components;
 
 public class PickupManager
 {
+    private const uint AbilityPetPickupOn = 0x80;
+    private const uint AbilityPetPickupAll = 0x40;
+    private const uint AbilityPetBotControlledMask = AbilityPetPickupOn | AbilityPetPickupAll;
+    private const uint AbilityPetLegacyFilterMask = 0x07;
+    private const int AbilityPetSettingsRetryMs = 2000;
+
+    private static readonly object _abilityPetSettingsLock = new();
+    private static long _nextAbilityPetSettingsAttemptAt;
+
     /// <summary>
     ///     Gets or sets a value indicating whether this <see cref="PickupManager" /> is running.
     /// </summary>
@@ -155,6 +164,60 @@ public class PickupManager
         }
     }
 
+    public static void UpdateAbilityPetSettings()
+    {
+        if (!Game.Ready || Game.Player == null)
+            return;
+
+        var pet = Game.Player.AbilityPet;
+        if (pet == null)
+            return;
+
+        var current = (uint)pet.Settings;
+        // Vietnam 188 only has the low three target filters; other clients may have the
+        // extended pickup UI (auto-transfer, exclusions and extra filter bits).
+        var desired =
+            Game.ClientType != GameClientType.Vietnam
+                ? current & AbilityPetBotControlledMask
+                : current & ~AbilityPetLegacyFilterMask;
+        if (JustPickMyItems)
+            desired &= ~AbilityPetPickupAll;
+        else
+            desired |= AbilityPetPickupAll;
+
+        var inventoryFull = pet.Inventory == null || pet.Inventory.Full;
+        if (UseAbilityPet && !inventoryFull)
+            desired |= AbilityPetPickupOn;
+        else
+            desired &= ~AbilityPetPickupOn;
+
+        if (current == desired)
+        {
+            lock (_abilityPetSettingsLock)
+                _nextAbilityPetSettingsAttemptAt = 0;
+            return;
+        }
+
+        var now = Environment.TickCount64;
+        lock (_abilityPetSettingsLock)
+        {
+            if (now < _nextAbilityPetSettingsAttemptAt)
+                return;
+
+            _nextAbilityPetSettingsAttemptAt = now + AbilityPetSettingsRetryMs;
+        }
+
+        if (pet.SetSettings(desired, out var error))
+        {
+            pet.Settings = unchecked((int)desired);
+            Log.Debug($"[Pet] Updated ability pet grab settings to 0x{desired:X2}.");
+        }
+        else
+        {
+            Log.Debug($"[Pet] Failed to update ability pet grab settings: {error}");
+        }
+    }
+
     public static async void RunAbilityPet(Position centerPosition, int radius = 50)
     {
         if (RunningAbilityPetPickup)
@@ -164,6 +227,21 @@ public class PickupManager
 
         try
         {
+            UpdateAbilityPetSettings();
+
+            var pet = Game.Player?.AbilityPet;
+            if (pet == null || pet.Inventory == null || pet.Inventory.Full)
+            {
+                RunningAbilityPetPickup = false;
+                return;
+            }
+
+            if (((uint)pet.Settings & AbilityPetPickupOn) == 0)
+            {
+                RunningAbilityPetPickup = false;
+                return;
+            }
+
             if (
                 !SpawnManager.TryGetEntities<SpawnedItem>(
                     i => Condition(i, centerPosition, radius, true),
@@ -176,7 +254,7 @@ public class PickupManager
             }
 
             foreach (
-                var item in entities.OrderBy(item => item.Movement.Source.DistanceTo(Game.Player.AbilityPet.Position))
+                var item in entities.OrderBy(item => item.Movement.Source.DistanceTo(pet.Position))
             )
             {
                 if (!RunningAbilityPetPickup)
@@ -185,7 +263,7 @@ public class PickupManager
                 if (item.Record.IsSpecialtyGoodBox && Game.Player.Job2SpecialtyBag.Full)
                     continue;
 
-                await Game.Player.AbilityPet.PickupAsync(item.UniqueId);
+                await pet.PickupAsync(item.UniqueId);
                 await Task.Yield();
             }
         }
@@ -209,7 +287,7 @@ public class PickupManager
     {
         var playerJid = Game.Player.JID;
 
-        if (JustPickMyItems && e.OwnerJID != playerJid)
+        if (JustPickMyItems && !IsPlayerOrPartyMemberJid(e.OwnerJID))
             return false;
 
         // Check if Item is within the training area + tolerance
@@ -252,6 +330,16 @@ public class PickupManager
         return applyPickOnlyChar
             ? PickupFilter.Any(p => p.CodeName == e.Record.CodeName && p.PickOnlyChar == pickOnlyChar)
             : PickupFilter.Any(p => p.CodeName == e.Record.CodeName);
+    }
+
+    private static bool IsPlayerOrPartyMemberJid(uint jid)
+    {
+        if (jid == 0)
+            return false;
+        if (jid == Game.Player.JID)
+            return true;
+        return Game.Party.IsInParty && Game.Party.Members != null
+            && Game.Party.Members.Any(member => member.MemberId == jid);
     }
 
     public static void AddFilter(string codeName, bool pickOnlyChar = false)
@@ -302,5 +390,7 @@ public class PickupManager
     {
         RunningPlayerPickup = false;
         RunningAbilityPetPickup = false;
+        lock (_abilityPetSettingsLock)
+            _nextAbilityPetSettingsAttemptAt = 0;
     }
 }

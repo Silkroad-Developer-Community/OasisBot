@@ -33,6 +33,11 @@ public class Ability : Cos
         return true;
     }
 
+    public bool SetSettings(uint settings, out string error)
+    {
+        return SendPetOption(2, settings, out error);
+    }
+
     /// <summary>
     ///     Moves the item to player.
     /// </summary>

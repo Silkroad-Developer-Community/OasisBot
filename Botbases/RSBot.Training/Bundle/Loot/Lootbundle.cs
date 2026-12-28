@@ -20,6 +20,8 @@ internal class LootBundle : IBundle
     /// </summary>
     public void Invoke()
     {
+        PickupManager.UpdateAbilityPetSettings();
+
         if (Bundles.Loot.Config.DontPickupWhileBotting)
             return;
 

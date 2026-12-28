@@ -55,9 +55,14 @@ namespace RSBot.Training
 
         private void OnPickPetTimerElapsed(object sender, ElapsedEventArgs e)
         {
-            if (Kernel.Bot.Running || !Game.Ready)
+            if (!Game.Ready || Game.Player == null)
                 return;
-            if (Bundles.Loop.Config == null || Game.Player == null)
+
+            PickupManager.UpdateAbilityPetSettings();
+
+            if (Kernel.Bot.Running)
+                return;
+            if (Bundles.Loop.Config == null)
                 return;
             if (
                 Bundles.Loot.Config.UseAbilityPet
