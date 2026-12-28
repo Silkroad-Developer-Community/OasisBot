@@ -342,6 +342,25 @@
                   </div>
                 </div>
                 <p class="leveling-hint">Allocation is cumulative: current STR/INT plus remaining stat points are compared against the target split, so previous allocations are caught up.</p>
+                <div class="leveling-calc-dropdown">
+                  <button id="leveling-calc-toggle" class="leveling-calc-toggle" type="button" aria-expanded="false" aria-controls="leveling-calc-body">
+                    <span>Calculations</span>
+                    <span class="leveling-calc-caret" aria-hidden="true">▸</span>
+                  </button>
+                  <div id="leveling-calc-body" class="leveling-calc-body" hidden>
+                    <p id="leveling-calculations-status" class="muted"></p>
+                    <div class="leveling-calc-grid">
+                      <div class="leveling-calc-item"><span class="muted">Character / Level</span><strong id="leveling-calc-level">-</strong></div>
+                      <div class="leveling-calc-item"><span class="muted">Unspent stat points</span><strong id="leveling-calc-stat-points">-</strong></div>
+                      <div class="leveling-calc-item"><span class="muted">Strength</span><strong id="leveling-calc-strength">-</strong></div>
+                      <div class="leveling-calc-item"><span class="muted">Intelligence</span><strong id="leveling-calc-intelligence">-</strong></div>
+                      <div class="leveling-calc-item"><span class="muted">Current balance (PHY / MAG)</span><strong id="leveling-calc-balance">-</strong></div>
+                      <div class="leveling-calc-item"><span class="muted">Target stats (current pool)</span><strong id="leveling-calc-target">-</strong></div>
+                      <div class="leveling-calc-item"><span class="muted">Projected max stats</span><strong id="leveling-calc-projected">-</strong></div>
+                      <div class="leveling-calc-item"><span class="muted">Max level balance (PHY / MAG)</span><strong id="leveling-calc-max-balance">-</strong></div>
+                    </div>
+                  </div>
+                </div>
               </fieldset>
               <fieldset class="leveling-section">
                 <legend>Mastery learning</legend>
@@ -372,20 +391,6 @@
                 </div>
                 <p id="leveling-tree-status" class="muted"></p>
                 <div id="leveling-tree-grid" class="leveling-tree-grid"></div>
-              </fieldset>
-              <fieldset class="leveling-section leveling-section-wide">
-                <legend>Calculations</legend>
-                <p id="leveling-calculations-status" class="muted"></p>
-                <div class="leveling-calc-grid">
-                  <div class="leveling-calc-item"><span class="muted">Character / Level</span><strong id="leveling-calc-level">-</strong></div>
-                  <div class="leveling-calc-item"><span class="muted">Unspent stat points</span><strong id="leveling-calc-stat-points">-</strong></div>
-                  <div class="leveling-calc-item"><span class="muted">Strength</span><strong id="leveling-calc-strength">-</strong></div>
-                  <div class="leveling-calc-item"><span class="muted">Intelligence</span><strong id="leveling-calc-intelligence">-</strong></div>
-                  <div class="leveling-calc-item"><span class="muted">Current balance (PHY / MAG)</span><strong id="leveling-calc-balance">-</strong></div>
-                  <div class="leveling-calc-item"><span class="muted">Target stats (current pool)</span><strong id="leveling-calc-target">-</strong></div>
-                  <div class="leveling-calc-item"><span class="muted">Projected max stats</span><strong id="leveling-calc-projected">-</strong></div>
-                  <div class="leveling-calc-item"><span class="muted">Max level balance (PHY / MAG)</span><strong id="leveling-calc-max-balance">-</strong></div>
-                </div>
               </fieldset>
             </div>
           </section>

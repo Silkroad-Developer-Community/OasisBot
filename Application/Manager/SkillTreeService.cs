@@ -80,11 +80,13 @@ internal static class SkillTreeService
         return true;
     }
 
-    public static bool TryGetGroupIconFile(string profile, uint masteryId, int row, out string iconFile)
+    public static bool TryGetGroupIconFile(string profile, uint masteryId, int page, int row, out string iconFile)
     {
         iconFile = null;
         var tree = GetSkillTree(profile);
-        var mastery = tree.Masteries.FirstOrDefault(item => item.Id == masteryId);
+        var mastery =
+            tree.Masteries.FirstOrDefault(item => item.Id == masteryId && item.Page == page)
+            ?? tree.Masteries.FirstOrDefault(item => item.Id == masteryId);
         var treeRow = mastery?.Rows.FirstOrDefault(item => item.RowIndex == row);
         if (treeRow == null || string.IsNullOrWhiteSpace(treeRow.IconFile))
             return false;
@@ -114,15 +116,66 @@ internal static class SkillTreeService
         var groupRows = mediaMetadata.Groups;
 
         var masteries = new List<SkillTreeMastery>();
-        foreach (var masteryGroup in skills.GroupBy(skill => skill.ReqCommon_Mastery1).OrderBy(group => group.Key))
+        foreach (
+            var masterySkillGroup in skills
+                .GroupBy(skill => (uint)skill.ReqCommon_Mastery1)
+                .OrderBy(group => group.Key)
+        )
         {
-            var masteryId = (uint)masteryGroup.Key;
-            var masterySkills = masteryGroup.ToArray();
-            var requiredRace = ResolveMasteryRequiredRace(masterySkills);
-            var skillRows = new Dictionary<int, List<SkillTreeCell>>();
+            var masteryId = masterySkillGroup.Key;
+            var pageBuckets = new List<SkillPageBucket>();
             foreach (
-                var rowGroup in masteryGroup.GroupBy(skill => (int)skill.UI_SkillColumn).OrderBy(group => group.Key)
+                var pageGroup in masterySkillGroup.GroupBy(skill =>
+                    (TabId: skill.UI_SkillTab, Page: NormalizeSkillPage(skill.UI_SkillPage))
+                )
             )
+            {
+                pageBuckets.Add(
+                    new SkillPageBucket
+                    {
+                        TabId = pageGroup.Key.TabId,
+                        Page = pageGroup.Key.Page,
+                        Skills = pageGroup.ToList(),
+                    }
+                );
+            }
+
+            if (pageBuckets.Count > 1)
+            {
+                pageBuckets.Sort((left, right) => right.Skills.Count.CompareTo(left.Skills.Count));
+                var primaryBucket = pageBuckets[0];
+                var primaryCells = GetSkillGridCells(primaryBucket.Skills);
+                for (var index = pageBuckets.Count - 1; index >= 1; index--)
+                {
+                    var bucket = pageBuckets[index];
+                    var bucketCells = GetSkillGridCells(bucket.Skills);
+                    if (bucketCells.Overlaps(primaryCells))
+                        continue;
+
+                    primaryBucket.Skills.AddRange(bucket.Skills);
+                    primaryCells.UnionWith(bucketCells);
+                    pageBuckets.RemoveAt(index);
+                }
+
+                pageBuckets.Sort((left, right) =>
+                {
+                    var compare = left.TabId.CompareTo(right.TabId);
+                    return compare != 0 ? compare : left.Page.CompareTo(right.Page);
+                });
+            }
+
+            var multiplePages = pageBuckets.Count > 1;
+            foreach (var pageBucket in pageBuckets)
+            {
+                var masteryPage = pageBucket.Page;
+                var masterySkills = pageBucket.Skills.ToArray();
+                var requiredRace = ResolveMasteryRequiredRace(masterySkills);
+                var skillRows = new Dictionary<int, List<SkillTreeCell>>();
+                foreach (
+                    var rowGroup in masterySkills
+                        .GroupBy(skill => (int)skill.UI_SkillColumn)
+                        .OrderBy(group => group.Key)
+                )
             {
                 var cells = new List<SkillTreeCell>();
                 foreach (var cellGroup in rowGroup.GroupBy(skill => (int)skill.UI_SkillRow).OrderBy(group => group.Key))
@@ -211,21 +264,24 @@ internal static class SkillTreeService
                     ? tabText.Data
                     : string.Empty;
 
-            masteries.Add(
-                new SkillTreeMastery
-                {
-                    Id = masteryId,
-                    Name = masteryName,
-                    NameCode = nameCode,
-                    RequiredRace = requiredRace,
-                    TabId = masteryMeta?.TabId ?? masteryGroup.Min(skill => (int)skill.UI_SkillTab),
-                    TabName = tabName,
-                    GroupNum = masteryMeta?.GroupNum ?? rows.Count,
-                    IconFile = NormalizeIconPath(masteryMeta?.Icon),
-                    FocusIconFile = NormalizeIconPath(masteryMeta?.FocusIcon),
-                    Rows = rows.ToArray(),
-                }
-            );
+                masteries.Add(
+                    new SkillTreeMastery
+                    {
+                        Id = masteryId,
+                        Name = masteryName,
+                        NameCode = nameCode,
+                        Page = masteryPage,
+                        PageName = ResolvePageName(texts, masterySkills, masteryPage, multiplePages),
+                        RequiredRace = requiredRace,
+                        TabId = masteryMeta?.TabId ?? pageBucket.TabId,
+                        TabName = tabName,
+                        GroupNum = masteryMeta?.GroupNum ?? rows.Count,
+                        IconFile = NormalizeIconPath(masteryMeta?.Icon),
+                        FocusIconFile = NormalizeIconPath(masteryMeta?.FocusIcon),
+                        Rows = rows.ToArray(),
+                    }
+                );
+            }
         }
 
         return new SkillTreeResponse { Available = true, Masteries = masteries.ToArray() };
@@ -276,6 +332,46 @@ internal static class SkillTreeService
         }
 
         return result;
+    }
+
+    private static int NormalizeSkillPage(int page) => page < 0 || page == byte.MaxValue ? 0 : page;
+
+    private static HashSet<(int Column, int Row)> GetSkillGridCells(IEnumerable<CachedSkill> skills)
+    {
+        return new HashSet<(int Column, int Row)>(
+            skills.Select(skill => (skill.UI_SkillColumn, skill.UI_SkillRow))
+        );
+    }
+
+    private static string ResolvePageName(
+        Dictionary<string, CachedText> texts,
+        CachedSkill[] skills,
+        int page,
+        bool multiplePages
+    )
+    {
+        if (!multiplePages)
+            return string.Empty;
+
+        var codes = skills.Select(skill => skill.Basic_Code ?? string.Empty);
+        if (codes.Any(code => code.IndexOf("COLD", StringComparison.OrdinalIgnoreCase) >= 0))
+            return ResolveCachedText(texts, "UIIT_STT_MASTERY_HAN", "Cold");
+        if (codes.Any(code => code.IndexOf("LIGHTNING", StringComparison.OrdinalIgnoreCase) >= 0))
+            return ResolveCachedText(texts, "UIIT_STT_MASTERY_PUNG", "Lightning");
+        if (codes.Any(code => code.IndexOf("FIRE", StringComparison.OrdinalIgnoreCase) >= 0))
+            return ResolveCachedText(texts, "UIIT_STT_MASTERY_HWA", "Fire");
+        return $"Page {page + 1}";
+    }
+
+    private static string ResolveCachedText(
+        Dictionary<string, CachedText> texts,
+        string key,
+        string fallback
+    )
+    {
+        return texts.TryGetValue(key, out var text) && !string.IsNullOrWhiteSpace(text.Data)
+            ? text.Data.Trim()
+            : fallback;
     }
 
     private static string ResolveMasteryRequiredRace(IEnumerable<CachedSkill> skills)
@@ -541,6 +637,13 @@ internal static class SkillTreeService
         public string NameCode { get; set; }
     }
 
+    private sealed class SkillPageBucket
+    {
+        public int TabId { get; set; }
+        public int Page { get; set; }
+        public List<CachedSkill> Skills { get; set; }
+    }
+
     private sealed class MasteryMetadata
     {
         public uint Id { get; set; }
@@ -586,6 +689,7 @@ internal static class SkillTreeService
         public byte ReqLearn_Race { get; set; }
         public int Action_ActionDuration { get; set; }
         public int UI_SkillTab { get; set; }
+        public int UI_SkillPage { get; set; }
         public int UI_SkillColumn { get; set; }
         public int UI_SkillRow { get; set; }
         public string UI_SkillName { get; set; }

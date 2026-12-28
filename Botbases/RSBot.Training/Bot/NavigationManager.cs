@@ -16,6 +16,7 @@ public static class NavigationManager
     private const string LinkageUrl =
         "https://github.com/Silkroad-Developer-Community/Silkroad-NavLink/releases/latest/download/navigation_linkage.json.gz";
     private static readonly string LinkagePath = Path.Combine(Kernel.BasePath, "Data", "navigation_linkage.json");
+    private const float TeleportAutoConnectMaxDistance = 100f;
     private static readonly object _linkageLock = new();
     private static NavigationLinkage _linkage;
     private static List<NodePathStep> _activePath;
@@ -241,23 +242,7 @@ public static class NavigationManager
         Log.Notify($"Pathfinding from {startSid} to {endSid}...");
 
         // 2. Build Adjacency in Semantic Space
-        var adjSid = new Dictionary<string, List<SemanticEdge>>();
-        foreach (var edge in linkage.Edges.Values)
-        {
-            if (!idToSid.TryGetValue(edge.From, out var uSid) || !idToSid.TryGetValue(edge.To, out var vSid))
-                continue;
-
-            if (!adjSid.ContainsKey(uSid))
-                adjSid[uSid] = new List<SemanticEdge>();
-            adjSid[uSid].Add(new SemanticEdge { ToSid = vSid, EdgeData = edge });
-
-            if (edge.Type == "walk")
-            {
-                if (!adjSid.ContainsKey(vSid))
-                    adjSid[vSid] = new List<SemanticEdge>();
-                adjSid[vSid].Add(new SemanticEdge { ToSid = uSid, EdgeData = edge });
-            }
-        }
+        var adjSid = BuildAdjacency(linkage, idToSid, sidToNids, allowTeleport: true);
 
         var path = FindPath(startSid, endSid, adjSid, sidToNids, linkage);
 
@@ -323,10 +308,27 @@ public static class NavigationManager
         if (!idToSid.TryGetValue(startNodeId, out var startSid) || !idToSid.TryGetValue(endNodeId, out var endSid))
             return false;
 
+        var adjSid = BuildAdjacency(linkage, idToSid, sidToNids, allowTeleport);
+
+        path = FindPath(startSid, endSid, adjSid, sidToNids, linkage);
+        return path != null;
+    }
+
+    private static Dictionary<string, List<SemanticEdge>> BuildAdjacency(
+        NavigationLinkage linkage,
+        Dictionary<string, string> idToSid,
+        Dictionary<string, List<string>> sidToNids,
+        bool allowTeleport
+    )
+    {
         var adjSid = new Dictionary<string, List<SemanticEdge>>();
+        var walkConnectedSids = new HashSet<string>();
+        var teleportEndpointSids = new HashSet<string>();
+
         foreach (var edge in linkage.Edges.Values)
         {
-            if (!allowTeleport && string.Equals(edge.Type, "teleport", StringComparison.OrdinalIgnoreCase))
+            var isTeleport = string.Equals(edge.Type, "teleport", StringComparison.OrdinalIgnoreCase);
+            if (isTeleport && !allowTeleport)
                 continue;
             if (!idToSid.TryGetValue(edge.From, out var uSid) || !idToSid.TryGetValue(edge.To, out var vSid))
                 continue;
@@ -335,16 +337,109 @@ public static class NavigationManager
                 adjSid[uSid] = new List<SemanticEdge>();
             adjSid[uSid].Add(new SemanticEdge { ToSid = vSid, EdgeData = edge });
 
-            if (edge.Type == "walk")
+            if (string.Equals(edge.Type, "walk", StringComparison.OrdinalIgnoreCase))
             {
+                walkConnectedSids.Add(uSid);
+                walkConnectedSids.Add(vSid);
+
                 if (!adjSid.ContainsKey(vSid))
                     adjSid[vSid] = new List<SemanticEdge>();
                 adjSid[vSid].Add(new SemanticEdge { ToSid = uSid, EdgeData = edge });
             }
+            else if (isTeleport)
+            {
+                teleportEndpointSids.Add(uSid);
+                teleportEndpointSids.Add(vSid);
+            }
         }
 
-        path = FindPath(startSid, endSid, adjSid, sidToNids, linkage);
-        return path != null;
+        if (allowTeleport)
+            AutoConnectTeleportEndpoints(linkage, sidToNids, adjSid, walkConnectedSids, teleportEndpointSids);
+
+        return adjSid;
+    }
+
+    private static void AutoConnectTeleportEndpoints(
+        NavigationLinkage linkage,
+        Dictionary<string, List<string>> sidToNids,
+        Dictionary<string, List<SemanticEdge>> adjSid,
+        HashSet<string> walkConnectedSids,
+        HashSet<string> teleportEndpointSids
+    )
+    {
+        var candidatesByRegion = new Dictionary<ushort, List<string>>();
+        foreach (var sid in walkConnectedSids)
+        {
+            var node = linkage.Nodes[sidToNids[sid][0]];
+            if (!candidatesByRegion.TryGetValue(node.Region, out var candidates))
+            {
+                candidates = new List<string>();
+                candidatesByRegion[node.Region] = candidates;
+            }
+            candidates.Add(sid);
+        }
+
+        var connectedCount = 0;
+        var unresolvedCount = 0;
+        foreach (var endpointSid in teleportEndpointSids)
+        {
+            if (walkConnectedSids.Contains(endpointSid))
+                continue;
+
+            var endpointNode = linkage.Nodes[sidToNids[endpointSid][0]];
+            if (!candidatesByRegion.TryGetValue(endpointNode.Region, out var candidates) || candidates.Count == 0)
+            {
+                unresolvedCount++;
+                continue;
+            }
+
+            var endpointPos = new Position(endpointNode.X, endpointNode.Y, endpointNode.Region);
+            string bestSid = null;
+            var bestDistance = float.MaxValue;
+
+            foreach (var candidateSid in candidates)
+            {
+                var candidateNode = linkage.Nodes[sidToNids[candidateSid][0]];
+                var candidatePos = new Position(candidateNode.X, candidateNode.Y, candidateNode.Region);
+                var distance = (float)endpointPos.DistanceTo(candidatePos);
+                if (distance >= bestDistance)
+                    continue;
+
+                bestDistance = distance;
+                bestSid = candidateSid;
+            }
+
+            if (bestSid == null || bestDistance > TeleportAutoConnectMaxDistance)
+            {
+                unresolvedCount++;
+                continue;
+            }
+
+            var connector = new LinkageEdge
+            {
+                From = sidToNids[endpointSid][0],
+                To = sidToNids[bestSid][0],
+                Type = "walk",
+            };
+
+            if (!adjSid.ContainsKey(endpointSid))
+                adjSid[endpointSid] = new List<SemanticEdge>();
+            adjSid[endpointSid].Add(new SemanticEdge { ToSid = bestSid, EdgeData = connector });
+
+            if (!adjSid.ContainsKey(bestSid))
+                adjSid[bestSid] = new List<SemanticEdge>();
+            adjSid[bestSid].Add(new SemanticEdge { ToSid = endpointSid, EdgeData = connector });
+
+            connectedCount++;
+            Log.Debug(
+                $"[Navigation] Auto-connected teleport node {endpointSid} to {bestSid} ({bestDistance:0.0}m)."
+            );
+        }
+
+        if (connectedCount > 0 || unresolvedCount > 0)
+            Log.Debug(
+                $"[Navigation] Teleport auto-connect: {connectedCount} linked, {unresolvedCount} left unlinked."
+            );
     }
 
     private static string GetNearestNodeId(Position pos, NavigationLinkage linkage)

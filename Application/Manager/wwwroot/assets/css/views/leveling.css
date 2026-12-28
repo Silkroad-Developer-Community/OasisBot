@@ -25,8 +25,18 @@
 .leveling-mastery-option input { width: auto; }
 .leveling-mastery-option .muted { margin-left: auto; font-size: 11px; }
 .leveling-hint { margin: 10px 0 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
-.leveling-calc-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 16px; margin-top: 10px; }
+.leveling-calc-dropdown { margin-top: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.leveling-calc-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 0; border-radius: 0; background: transparent; color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; user-select: none; }
+.leveling-calc-toggle:hover { background: var(--surface-3); }
+.leveling-calc-caret { color: var(--muted); transition: transform 120ms ease; }
+.leveling-calc-dropdown.open .leveling-calc-caret { transform: rotate(90deg); }
+.leveling-calc-body { padding: 10px; border-top: 1px solid var(--border); }
+.leveling-calc-body[hidden] { display: none; }
+.leveling-calc-body > p { margin: 0 0 8px; }
+.leveling-calc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; }
 .leveling-calc-item { display: grid; gap: 2px; min-width: 0; }
+.leveling-calc-body .leveling-calc-grid { margin-top: 0; }
+.leveling-calc-body > p:last-child { margin-bottom: 0; }
 .leveling-calc-item span { font-size: 11px; }
 .leveling-calc-item strong { font-size: 13px; overflow-wrap: anywhere; }
 @media (max-width: 1100px) {
@@ -42,7 +52,7 @@
 .leveling-tree-toolbar label { min-width: 220px; flex: 1; }
 .leveling-tree-toolbar button { flex: 0 0 auto; }
 .leveling-tree-toolbar .icon-select { width: 100%; }
-.leveling-tree-grid { display: grid; gap: 6px; margin-top: 8px; max-height: 620px; overflow: auto; padding-right: 2px; }
+.leveling-tree-grid { display: grid; gap: 6px; margin-top: 8px; overflow: visible; }
 .leveling-tree-row { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 68px; padding: 4px 0; border-bottom: 1px solid var(--border); }
 .leveling-tree-row:last-child { border-bottom: 0; }
 .leveling-tree-row-head { display: flex; align-items: center; justify-content: flex-start; gap: 0; min-width: 0; margin: 0; padding: 0; cursor: context-menu; }

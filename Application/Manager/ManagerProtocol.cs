@@ -432,6 +432,8 @@ internal sealed class SkillTreeMastery
     public uint Id { get; set; }
     public string Name { get; set; }
     public string NameCode { get; set; }
+    public int Page { get; set; }
+    public string PageName { get; set; }
     public string RequiredRace { get; set; }
     public int TabId { get; set; }
     public string TabName { get; set; }

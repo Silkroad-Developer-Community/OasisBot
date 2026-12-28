@@ -9,6 +9,9 @@ import { attachSkillTooltip } from '../ui/skill-tooltip.js';
 
 const levelingSection = document.getElementById('leveling-section');
 const calculationsStatus = document.getElementById('leveling-calculations-status');
+const calcDropdown = document.querySelector('.leveling-calc-dropdown');
+const calcDropdownToggle = document.getElementById('leveling-calc-toggle');
+const calcDropdownBody = document.getElementById('leveling-calc-body');
 const masteryList = document.getElementById('leveling-mastery-list');
 const calcLevel = document.getElementById('leveling-calc-level');
 const calcStatPoints = document.getElementById('leveling-calc-stat-points');
@@ -41,12 +44,16 @@ let stateError = '';
 let configProfile = '';
 let knownMasteries = [];
 let sessionRunning = false;
-let selectedTreeMasteryId = 0;
+let selectedTreeMasteryId = '';
+
+function getMasteryKey(mastery) {
+  return `${Number(mastery?.id) || 0}:${Number(mastery?.page) || 0}`;
+}
 let saveQueue = Promise.resolve();
 
 const treeMasterySelect = createIconSelect(treeMasterySelectHost, {
   onChange: (value) => {
-    selectedTreeMasteryId = Number(value) || 0;
+    selectedTreeMasteryId = String(value || '');
     renderSkillTree();
   }
 });
@@ -727,27 +734,28 @@ function renderSkillTree() {
     treeMeta.textContent = '';
     treeGrid.replaceChildren();
     treeRaiseButton.disabled = true;
-    selectedTreeMasteryId = 0;
+    selectedTreeMasteryId = '';
     return;
   }
 
   const profile = state.selectedProfile;
   const items = visibleMasteries.map((mastery) => {
-    const tabName = mastery.tabName ? ` · ${mastery.tabName}` : '';
+    const suffix = mastery.pageName || mastery.tabName;
+    const pageName = suffix ? ` · ${suffix}` : '';
     return {
-      value: String(mastery.id),
-      label: `${mastery.name}${tabName}`,
+      value: getMasteryKey(mastery),
+      label: `${mastery.name}${pageName}`,
       iconUrl: mastery.iconFile ? `/v1/profiles/${encodeURIComponent(profile)}/leveling/mastery-icon/${mastery.id}` : '',
       iconText: createInitials(mastery.name)
     };
   });
 
-  if (!visibleMasteries.some((mastery) => Number(mastery.id) === Number(selectedTreeMasteryId))) {
-    selectedTreeMasteryId = Number(visibleMasteries[0].id);
+  if (!visibleMasteries.some((mastery) => getMasteryKey(mastery) === String(selectedTreeMasteryId))) {
+    selectedTreeMasteryId = getMasteryKey(visibleMasteries[0]);
   }
   treeMasterySelect.setOptions(items, String(selectedTreeMasteryId));
 
-  const mastery = visibleMasteries.find((item) => Number(item.id) === Number(selectedTreeMasteryId));
+  const mastery = visibleMasteries.find((item) => getMasteryKey(item) === String(selectedTreeMasteryId));
   if (!mastery) return;
 
   const currentMastery = (levelingSkillsData?.masteries || []).find((item) => Number(item.id) === Number(mastery.id));
@@ -771,7 +779,7 @@ function renderSkillTree() {
       rowIcon.className = 'leveling-tree-row-icon';
       rowIcon.alt = '';
       rowIcon.loading = 'lazy';
-      rowIcon.src = `/v1/profiles/${encodeURIComponent(state.selectedProfile)}/leveling/group-icon/${mastery.id}/${row.rowIndex}`;
+      rowIcon.src = `/v1/profiles/${encodeURIComponent(state.selectedProfile)}/leveling/group-icon/${mastery.id}/${Number(mastery.page) || 0}/${row.rowIndex}`;
       rowIcon.addEventListener('error', () => rowIcon.remove());
       rowHead.append(rowIcon);
     }
@@ -951,6 +959,14 @@ export async function refreshLeveling() {
 }
 
 export function initLeveling() {
+  if (calcDropdownToggle && calcDropdownBody && calcDropdown) {
+    calcDropdownToggle.addEventListener('click', () => {
+      const open = calcDropdown.classList.toggle('open');
+      calcDropdownBody.hidden = !open;
+      calcDropdownToggle.setAttribute('aria-expanded', String(open));
+    });
+  }
+
   for (const input of optionInputs) {
     input.addEventListener('change', () => {
       if (!levelingConfig) return;
@@ -998,7 +1014,7 @@ export function initLeveling() {
   }
 
   const openMasteryButtonMenu = (event) => {
-    const mastery = getVisibleTreeMasteries().find((item) => Number(item.id) === Number(selectedTreeMasteryId));
+    const mastery = getVisibleTreeMasteries().find((item) => getMasteryKey(item) === String(selectedTreeMasteryId));
     if (!mastery) return;
     openMasteryMenu(event, mastery);
   };
