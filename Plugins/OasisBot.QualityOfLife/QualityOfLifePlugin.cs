@@ -1,4 +1,4 @@
-using RSBot.Core.Event;
+﻿using RSBot.Core.Event;
 using RSBot.Core.Plugins;
 
 namespace OasisBot.QualityOfLife;
@@ -17,5 +17,8 @@ public class QualityOfLifePlugin : IPlugin
         EventManager.SubscribeEvent("OnTick", QualityOfLifeManager.OnTick);
     }
 
-    public void OnLoadCharacter() { }
+    public void OnLoadCharacter()
+    {
+        SkillRecoveryAbuse.Reset();
+    }
 }

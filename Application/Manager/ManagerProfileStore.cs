@@ -1011,6 +1011,8 @@ internal static partial class ManagerProfileStore
             client.Executable ??= "sro_client.exe";
             client.ClientType ??= "Vietnam";
             client.Language ??= ReferenceLanguageDetector.AutoLanguage;
+            if (client.ConsoleKeyCode == 0)
+                client.ConsoleKeyCode = 123;
             client.Profiles ??= new List<string>();
         }
         return catalog;
@@ -1711,6 +1713,8 @@ internal static partial class ManagerProfileStore
         public string Executable { get; set; } = "sro_client.exe";
         public string ClientType { get; set; } = "Vietnam";
         public string Language { get; set; } = ReferenceLanguageDetector.AutoLanguage;
+        public bool ConsoleKeyEmulation { get; set; }
+        public uint ConsoleKeyCode { get; set; } = 123;
         public List<string> Profiles { get; set; } = new();
     }
 

@@ -1050,6 +1050,14 @@
               <input id="quality-of-life-hide-frost-window" type="checkbox" />
               <span>Hide FrostSecurity update window</span>
             </label>
+            <label class="check-row quality-of-life-toggle">
+              <input id="quality-of-life-abuse-skill-recovery" type="checkbox" />
+              <span>Abuse skill recovery window</span>
+            </label>
+            <label class="quality-of-life-number">
+              <span>WASD move distance (m)</span>
+              <input id="quality-of-life-wasd-distance" type="number" min="0.5" max="100" step="0.5" />
+            </label>
           </section>
         </section>
         </div>
@@ -1287,7 +1295,7 @@
           </button>
         </div>
         <div class="item-info-modal-body client-modal-body">
-          <p class="muted">Settings are written to <code>setting/SROptionSet.dat</code> and applied the next time the game client starts.</p>
+          <p class="muted">Settings are written to <code>setting/SROptionSet.dat</code> and applied the next time the game client starts. Console key emulation is saved with the client profile.</p>
           <p id="client-options-status" class="muted" role="status" aria-live="polite"></p>
           <div id="client-options-content" class="client-options-content"></div>
           <div class="form-actions">

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Text.Json.Nodes;
 using RSBot.Core;
@@ -22,6 +22,12 @@ internal static partial class ManagerProfileStore
                 WeaponSwitching = qol == null || ReadBooleanProperty(qol, "WeaponSwitching", true),
                 HideFrostSecurityUpdateWindow =
                     qol == null || ReadBooleanProperty(qol, "HideFrostSecurityUpdateWindow", true),
+                AbuseSkillRecoveryTimeframe =
+                    qol != null && ReadBooleanProperty(qol, "AbuseSkillRecoveryTimeframe"),
+                WasdMoveDistance =
+                    qol == null
+                        ? 5f
+                        : Math.Clamp(ReadFloatProperty(qol, "WasdMoveDistance", 5f), 0.5f, 100f),
                 IsRuSro = GetProfileClientType(existingProfile) == GameClientType.RuSro,
             };
         }
@@ -48,6 +54,15 @@ internal static partial class ManagerProfileStore
                 "HideFrostSecurityUpdateWindow",
                 JsonValue.Create(request.HideFrostSecurityUpdateWindow)
             );
+            SetProperty(
+                qol,
+                "AbuseSkillRecoveryTimeframe",
+                JsonValue.Create(request.AbuseSkillRecoveryTimeframe)
+            );
+            var wasdMoveDistance = float.IsFinite(request.WasdMoveDistance)
+                ? Math.Clamp(request.WasdMoveDistance, 0.5f, 100f)
+                : 5f;
+            SetProperty(qol, "WasdMoveDistance", JsonValue.Create(wasdMoveDistance));
             WriteAtomic(profilePath, root.ToJsonString(JsonOptions));
             return GetQualityOfLifeConfig(existingProfile);
         }

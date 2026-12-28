@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -35,6 +35,8 @@ public class ProfileManager
             client.InstallPath ??= string.Empty;
             client.Executable ??= "sro_client.exe";
             client.Language ??= "auto";
+            if (client.ConsoleKeyCode == 0)
+                client.ConsoleKeyCode = 123;
             client.Profiles ??= new List<string>();
         }
     }
@@ -222,6 +224,8 @@ public class ProfileManager
         public string Executable { get; set; } = "sro_client.exe";
         public GameClientType ClientType { get; set; } = GameClientType.Vietnam;
         public string Language { get; set; } = "auto";
+        public bool ConsoleKeyEmulation { get; set; }
+        public uint ConsoleKeyCode { get; set; } = 123;
         public List<string> Profiles { get; set; } = new();
     }
 }

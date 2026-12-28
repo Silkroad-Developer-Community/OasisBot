@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading.Tasks;
 using RSBot.Core;
@@ -9,8 +9,8 @@ using RSBot.Core.Objects;
 namespace OasisBot.QualityOfLife;
 
 /// <summary>
-///     Intercepts client-originated skill casts and equips the required weapon before forwarding
-///     the cast, so weapon switching also works during manual gameplay / PvP.
+///     Intercepts client-originated skill casts, equips the required weapon before forwarding
+///     the cast, and tracks the cast window for skill recovery movement abuse.
 /// </summary>
 public class SkillCastRequestHook : IPacketHook
 {
@@ -22,7 +22,7 @@ public class SkillCastRequestHook : IPacketHook
 
     public Packet ReplacePacket(Packet packet)
     {
-        if (!GlobalConfig.Profile.QualityOfLife.WeaponSwitching || Game.Player == null)
+        if (Game.Player == null)
             return packet;
 
         try
@@ -41,8 +41,15 @@ public class SkillCastRequestHook : IPacketHook
 
             var skillInfo = Game.Player.Skills.GetSkillInfoById(skillId);
             var record = skillInfo?.Record ?? Game.ReferenceManager.GetRefSkill(skillId);
-            if (record == null || SkillManager.IsSkillWeaponReady(record))
+            if (record == null)
                 return packet;
+
+            var weaponSwitching = GlobalConfig.Profile.QualityOfLife.WeaponSwitching;
+            if (!weaponSwitching || SkillManager.IsSkillWeaponReady(record))
+            {
+                SkillRecoveryAbuse.OnSkillCastRequested(skillId, record);
+                return packet;
+            }
 
             Task.Run(() =>
             {
@@ -54,6 +61,7 @@ public class SkillCastRequestHook : IPacketHook
                     if (!SkillManager.CheckSkillRequired(record))
                         return;
 
+                    SkillRecoveryAbuse.OnSkillCastRequested(skillId, record);
                     var forward = new Packet(copy);
                     PacketManager.SendPacket(forward, PacketDestination.Server);
                     Log.Debug(

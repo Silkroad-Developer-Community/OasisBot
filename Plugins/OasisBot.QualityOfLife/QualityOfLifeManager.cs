@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Threading;
 using RSBot.Core;
 using RSBot.Core.Components;
@@ -13,6 +13,8 @@ public class QualityOfLifeManager
 
     public static void Initialize()
     {
+        ConsoleKeyEmulation.Initialize();
+
         if (Game.ClientType != GameClientType.RuSro)
             return;
 
@@ -42,6 +44,8 @@ public class QualityOfLifeManager
 
     public static void OnTick()
     {
+        SkillRecoveryAbuse.OnTick();
+
         if (!Kernel.Bot.Running || !Game.Ready || Game.Player == null)
             return;
 

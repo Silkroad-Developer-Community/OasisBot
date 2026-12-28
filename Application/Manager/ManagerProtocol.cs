@@ -182,6 +182,8 @@ internal sealed class QualityOfLifeConfigResponse
 {
     public bool WeaponSwitching { get; set; } = true;
     public bool HideFrostSecurityUpdateWindow { get; set; } = true;
+    public bool AbuseSkillRecoveryTimeframe { get; set; }
+    public float WasdMoveDistance { get; set; } = 5f;
     public bool IsRuSro { get; set; }
 }
 
@@ -215,6 +217,8 @@ internal sealed class ClientOptionsResponse
     public string Path { get; set; }
     public uint Version { get; set; }
     public SROptionResponse[] Options { get; set; } = Array.Empty<SROptionResponse>();
+    public bool ConsoleKeyEmulation { get; set; }
+    public uint ConsoleKeyCode { get; set; } = 123;
 }
 
 internal sealed class SROptionResponse
@@ -230,6 +234,8 @@ internal sealed class SROptionResponse
 internal sealed class SROptionSetUpdateRequest
 {
     public SROptionUpdate[] Options { get; set; } = Array.Empty<SROptionUpdate>();
+    public bool? ConsoleKeyEmulation { get; set; }
+    public uint? ConsoleKeyCode { get; set; }
 }
 
 internal sealed class SROptionUpdate

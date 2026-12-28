@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -41,6 +41,26 @@ public class ClientManager
     ///     Gets whether the client window is currently visible.
     /// </summary>
     public static bool IsVisible { get; private set; } = true;
+
+    /// <summary>
+    ///     Gets whether the game client currently owns the foreground window.
+    /// </summary>
+    public static bool IsForegroundWindow
+    {
+        get
+        {
+            var process = _process;
+            if (process == null || process.HasExited)
+                return false;
+
+            var foreground = GetForegroundWindow();
+            if (foreground == IntPtr.Zero)
+                return false;
+
+            GetWindowThreadProcessId(foreground, out var processId);
+            return processId == process.Id;
+        }
+    }
 
     /// <summary>
     ///     Start the game client

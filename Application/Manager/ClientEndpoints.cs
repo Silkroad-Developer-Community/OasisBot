@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Net;
 
@@ -44,10 +44,11 @@ internal static class ClientEndpoints
         {
             string name = context.RouteValue("name");
             string installPath = ManagerProfileStore.GetClientInstallPath(name);
-            return ManagerApiResponses.Json(
-                HttpStatusCode.OK,
-                SROptionSetService.ReadOptions(name, installPath)
-            );
+            var response = SROptionSetService.ReadOptions(name, installPath);
+            var console = ManagerProfileStore.GetClientConsoleKeyOptions(name);
+            response.ConsoleKeyEmulation = console.Enabled;
+            response.ConsoleKeyCode = console.KeyCode;
+            return ManagerApiResponses.Json(HttpStatusCode.OK, response);
         });
 
         router.MapPut("/v1/clients/{name}/options", context =>
@@ -59,6 +60,16 @@ internal static class ClientEndpoints
 
             string installPath = ManagerProfileStore.GetClientInstallPath(name);
             var updated = SROptionSetService.SaveOptions(name, installPath, request);
+            if (request.ConsoleKeyEmulation.HasValue || request.ConsoleKeyCode.HasValue)
+            {
+                var console = ManagerProfileStore.SaveClientConsoleKeyOptions(
+                    name,
+                    request.ConsoleKeyEmulation,
+                    request.ConsoleKeyCode
+                );
+                updated.ConsoleKeyEmulation = console.Enabled;
+                updated.ConsoleKeyCode = console.KeyCode;
+            }
             ManagerLog.Info($"Updated SROptionSet.dat for client '{name}'.");
             return ManagerApiResponses.Json(HttpStatusCode.OK, updated);
         });

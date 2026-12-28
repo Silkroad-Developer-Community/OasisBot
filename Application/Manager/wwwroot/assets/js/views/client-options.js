@@ -99,7 +99,11 @@ function finishKeyCapture() {
 
 function clearDuplicateKeyBinding(value, exceptButton) {
   if (!value || value === '0') return;
-  for (const button of content.querySelectorAll('.client-keycode-button')) {
+  const consoleButton = exceptButton?.classList.contains('client-console-key-button');
+  const selector = consoleButton
+    ? '.client-console-key-button'
+    : '.client-keycode-button:not(.client-console-key-button)';
+  for (const button of content.querySelectorAll(selector)) {
     if (button === exceptButton || button.dataset.value !== String(value)) continue;
     button.dataset.value = '0';
     button.textContent = formatKeyName(0);
@@ -128,6 +132,17 @@ function closeModal() {
 
 function setStatus(message) {
   if (status) status.textContent = message || '';
+}
+
+function createKeyButton(value) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'client-keycode-button';
+  button.dataset.value = String(value ?? '0');
+  button.textContent = formatKeyName(value ?? '0');
+  button.title = 'Click, then press a key to bind it';
+  button.addEventListener('click', () => beginKeyCapture(button));
+  return button;
 }
 
 function createRow(option) {
@@ -179,14 +194,7 @@ function createRow(option) {
     second.title = 'Custom quality';
     inputWrap.append(first, second);
   } else if (option.type === 'uint (KeyCode)') {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'client-keycode-button';
-    button.dataset.value = String(option.value ?? '0');
-    button.textContent = formatKeyName(option.value ?? '0');
-    button.title = 'Click, then press a key to bind it';
-    button.addEventListener('click', () => beginKeyCapture(button));
-    inputWrap.append(button);
+    inputWrap.append(createKeyButton(option.value ?? '0'));
   } else {
     const input = document.createElement('input');
     input.type = 'number';
@@ -199,6 +207,84 @@ function createRow(option) {
 
   row.append(name, scope, type, inputWrap);
   return row;
+}
+
+function createCustomRow(nameText, scopeText, typeText, inputElement) {
+  const row = document.createElement('div');
+  row.className = 'client-options-row';
+  row.dataset.customOption = 'true';
+
+  const name = document.createElement('div');
+  name.className = 'client-options-name';
+  name.textContent = nameText;
+
+  const scope = document.createElement('div');
+  scope.className = 'client-options-scope';
+  scope.textContent = scopeText;
+
+  const type = document.createElement('div');
+  type.className = 'client-options-type';
+  type.textContent = typeText;
+
+  const inputWrap = document.createElement('div');
+  inputWrap.className = 'client-options-input';
+  inputWrap.append(inputElement);
+
+  row.append(name, scope, type, inputWrap);
+  return row;
+}
+
+function createGroup(titleText, rows) {
+  const group = document.createElement('section');
+  group.className = 'client-options-group';
+
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.className = 'client-options-toggle';
+  toggle.setAttribute('aria-expanded', 'false');
+
+  const titleSpan = document.createElement('span');
+  titleSpan.textContent = titleText;
+  const caret = document.createElement('span');
+  caret.className = 'client-options-caret';
+  caret.setAttribute('aria-hidden', 'true');
+  caret.textContent = '▸';
+  toggle.append(titleSpan, caret);
+
+  const body = document.createElement('div');
+  body.className = 'client-options-group-body';
+  body.hidden = true;
+
+  const list = document.createElement('div');
+  list.className = 'client-options-list';
+  for (const row of rows) list.append(row);
+  body.append(list);
+
+  toggle.addEventListener('click', () => {
+    const open = group.classList.toggle('open');
+    body.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+  });
+
+  group.append(toggle, body);
+  return group;
+}
+
+function createConsoleGroup(response) {
+  const enabledCheckbox = document.createElement('input');
+  enabledCheckbox.type = 'checkbox';
+  enabledCheckbox.dataset.consoleOption = 'enabled';
+  enabledCheckbox.checked = Boolean(response?.consoleKeyEmulation);
+
+  const keyCode = Number(response?.consoleKeyCode);
+  const keyButton = createKeyButton(Number.isFinite(keyCode) && keyCode > 0 ? keyCode : 123);
+  keyButton.classList.add('client-console-key-button');
+  keyButton.dataset.consoleKeyButton = 'true';
+
+  return createGroup('Console key', [
+    createCustomRow('Emulate ~ on another key', 'Toggle GM console', 'bool', enabledCheckbox),
+    createCustomRow('Console key', 'Emulated key', 'uint (KeyCode)', keyButton)
+  ]);
 }
 
 function renderOptions(response) {
@@ -216,16 +302,10 @@ function renderOptions(response) {
     ...[...grouped.keys()].filter((tab) => !groupOrder.includes(tab)).sort()
   ];
 
+  content.append(createConsoleGroup(response));
   for (const tab of tabs) {
-    const group = document.createElement('section');
-    group.className = 'client-options-group';
-    const heading = document.createElement('h4');
-    heading.textContent = tab;
-    const list = document.createElement('div');
-    list.className = 'client-options-list';
-    for (const option of grouped.get(tab)) list.append(createRow(option));
-    group.append(heading, list);
-    content.append(group);
+    const rows = grouped.get(tab).map((option) => createRow(option));
+    content.append(createGroup(tab, rows));
   }
   if (!tabs.length) {
     const empty = document.createElement('p');
@@ -238,6 +318,7 @@ function renderOptions(response) {
 function collectUpdates() {
   const updates = [];
   for (const row of content.querySelectorAll('.client-options-row')) {
+    if (row.dataset.customOption === 'true') continue;
     const id = Number(row.dataset.optionId);
     const type = row.dataset.optionType;
     if (!Number.isFinite(id)) continue;
@@ -259,6 +340,16 @@ function collectUpdates() {
     }
   }
   return updates;
+}
+
+function collectConsoleOptions() {
+  const checkbox = content.querySelector('[data-console-option="enabled"]');
+  const button = content.querySelector('[data-console-key-button]');
+  const keyCode = Number(button?.dataset.value ?? 123);
+  return {
+    consoleKeyEmulation: Boolean(checkbox?.checked),
+    consoleKeyCode: Number.isFinite(keyCode) && keyCode > 0 ? keyCode : 123
+  };
 }
 
 export async function openClientOptions(clientName) {
@@ -286,9 +377,14 @@ async function saveOptions() {
   if (saveButton) saveButton.disabled = true;
   setStatus('Saving...');
   try {
+    const consoleOptions = collectConsoleOptions();
     const response = await api(`/v1/clients/${encodeURIComponent(activeClient)}/options`, {
       method: 'PUT',
-      body: JSON.stringify({ options: collectUpdates() })
+      body: JSON.stringify({
+        options: collectUpdates(),
+        consoleKeyEmulation: consoleOptions.consoleKeyEmulation,
+        consoleKeyCode: consoleOptions.consoleKeyCode
+      })
     });
     renderOptions(response);
     setStatus('Saved. Restart the game client to apply the changes.');
