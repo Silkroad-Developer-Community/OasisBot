@@ -293,7 +293,12 @@ internal static class SROptionSetService
 
         int consumed = 4 + records.Sum(record => 4 + record.Value.Length);
         byte[] trailing = consumed < bytes.Length ? bytes[consumed..] : Array.Empty<byte>();
-        return new ParsedOptionFile { Version = version, Records = records, Trailing = trailing };
+        return new ParsedOptionFile
+        {
+            Version = version,
+            Records = records,
+            Trailing = trailing,
+        };
     }
 
     private static bool TryParseRecords(byte[] bytes, int offset, List<OptionRecord> records)
@@ -404,7 +409,10 @@ internal static class SROptionSetService
                 return new[] { byteValue };
 
             case OptionValueType.TwoBytes:
-                string[] parts = value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+                string[] parts = value.Split(
+                    ',',
+                    StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries
+                );
                 if (
                     parts.Length != 2
                     || !byte.TryParse(parts[0], out byte first)

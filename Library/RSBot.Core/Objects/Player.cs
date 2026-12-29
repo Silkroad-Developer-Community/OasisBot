@@ -770,9 +770,7 @@ public class Player : SpawnedBionic
             {
                 duration = Math.Max(
                     0,
-                    isChinese
-                        ? protection.ChinesePercentPotionCooldownMs
-                        : protection.EuropeanPercentPotionCooldownMs
+                    isChinese ? protection.ChinesePercentPotionCooldownMs : protection.EuropeanPercentPotionCooldownMs
                 );
             }
             else

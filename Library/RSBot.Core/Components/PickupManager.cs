@@ -244,9 +244,7 @@ public class PickupManager
                 return;
             }
 
-            foreach (
-                var item in entities.OrderBy(item => item.Movement.Source.DistanceTo(pet.Position))
-            )
+            foreach (var item in entities.OrderBy(item => item.Movement.Source.DistanceTo(pet.Position)))
             {
                 if (!RunningAbilityPetPickup)
                     return;
@@ -376,7 +374,8 @@ public class PickupManager
             return false;
         if (jid == Game.Player.JID)
             return true;
-        return Game.Party.IsInParty && Game.Party.Members != null
+        return Game.Party.IsInParty
+            && Game.Party.Members != null
             && Game.Party.Members.Any(member => member.MemberId == jid);
     }
 

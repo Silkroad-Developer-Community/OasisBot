@@ -101,17 +101,13 @@ public static class ReferenceLanguageDetector
 
     public static string ResolveLanguageName(GameClientType clientType, string configuredLanguage)
     {
-        return TryGetLanguage(configuredLanguage, out var definition)
-            ? definition.Name
-            : GetLanguageName(clientType);
+        return TryGetLanguage(configuredLanguage, out var definition) ? definition.Name : GetLanguageName(clientType);
     }
 
     public static string GetCacheTableName(string languageName)
     {
         string suffix = new string(
-            (languageName ?? string.Empty)
-                .Where(character => char.IsLetterOrDigit(character))
-                .ToArray()
+            (languageName ?? string.Empty).Where(character => char.IsLetterOrDigit(character)).ToArray()
         ).ToLowerInvariant();
         if (suffix.Length == 0)
             suffix = "detected";

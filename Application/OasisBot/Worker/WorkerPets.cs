@@ -53,12 +53,7 @@ internal static class WorkerPets
         Add(player.Transport, "transport", "Transport mount", false);
         Add(player.JobTransport, "job-transport", "Job transport mount", false);
         if (player.Vehicle != null)
-            Add(
-                player.Vehicle,
-                "mount",
-                "Mounted pet",
-                player.Vehicle is Growth || player.Vehicle is Fellow
-            );
+            Add(player.Vehicle, "mount", "Mounted pet", player.Vehicle is Growth || player.Vehicle is Fellow);
 
         object selectedTarget = null;
         var target = Game.SelectedEntity;

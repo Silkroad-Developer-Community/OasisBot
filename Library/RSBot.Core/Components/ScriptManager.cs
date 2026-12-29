@@ -202,12 +202,7 @@ public class ScriptManager
         {
             lock (SyncRoot)
             {
-                if (
-                    generation != _generation
-                    || !Running
-                    || Paused
-                    || (!Kernel.Bot.Running && !ignoreBotRunning)
-                )
+                if (generation != _generation || !Running || Paused || (!Kernel.Bot.Running && !ignoreBotRunning))
                 {
                     error = true;
 

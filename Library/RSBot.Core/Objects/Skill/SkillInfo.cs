@@ -147,8 +147,7 @@ public class SkillInfo
     /// </summary>
     public bool HasConfirmedServerCooldown => GetConfirmedServerCooldownRemaining(Id, Kernel.TickCount) > 0;
 
-    public bool IsOnCooldown(bool respectCooldowns) =>
-        respectCooldowns ? HasCooldown : HasConfirmedServerCooldown;
+    public bool IsOnCooldown(bool respectCooldowns) => respectCooldowns ? HasCooldown : HasConfirmedServerCooldown;
 
     private static int GetGroupCooldownRemaining(byte group, int now)
     {
@@ -228,8 +227,7 @@ public class SkillInfo
         if (record == null)
             return 0;
 
-        var skillInfo =
-            Game.Player?.Skills?.GetSkillInfoById(skillId)
+        var skillInfo = Game.Player?.Skills?.GetSkillInfoById(skillId)
             ?? SkillManager.Buffs?.Find(skill => skill.Id == skillId);
         if (skillInfo != null && record.Action_ReuseDelay > 0)
         {
@@ -308,8 +306,7 @@ public class SkillInfo
             }
         }
 
-        var skillInfo =
-            Game.Player?.Skills?.GetSkillInfoById(skillId)
+        var skillInfo = Game.Player?.Skills?.GetSkillInfoById(skillId)
             ?? SkillManager.Buffs?.Find(skill => skill.Id == skillId);
         if (skillInfo != null)
         {

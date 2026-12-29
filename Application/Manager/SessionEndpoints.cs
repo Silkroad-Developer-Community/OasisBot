@@ -27,10 +27,7 @@ internal static class SessionEndpoints
 
         router.MapGet("/v1/python/functions", context =>
         {
-            return ManagerApiResponses.Json(
-                HttpStatusCode.OK,
-                new { Functions = ReadPythonFunctions() }
-            );
+            return ManagerApiResponses.Json(HttpStatusCode.OK, new { Functions = ReadPythonFunctions() });
         });
 
         router.MapGet("/v1/sessions", async context =>
@@ -212,13 +209,7 @@ internal static class SessionEndpoints
 
     private static object[] ReadPythonFunctions()
     {
-        var stubPath = Path.Combine(
-            AppContext.BaseDirectory,
-            "Data",
-            "Python",
-            "Plugins",
-            "OasisBot.pyi"
-        );
+        var stubPath = Path.Combine(AppContext.BaseDirectory, "Data", "Python", "Plugins", "OasisBot.pyi");
         if (!File.Exists(stubPath))
             return Array.Empty<object>();
 

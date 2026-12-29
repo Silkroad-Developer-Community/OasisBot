@@ -11,9 +11,8 @@ internal static partial class ManagerProfileStore
         lock (SyncRoot)
         {
             var client = ReadCatalog()
-                .Clients.Find(existing =>
-                    string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase)
-                ) ?? throw new KeyNotFoundException($"Client '{name}' was not found.");
+                .Clients.Find(existing => string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase))
+                ?? throw new KeyNotFoundException($"Client '{name}' was not found.");
             return (client.ConsoleKeyEmulation, client.ConsoleKeyCode == 0 ? 123u : client.ConsoleKeyCode);
         }
     }

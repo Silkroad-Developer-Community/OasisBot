@@ -111,9 +111,20 @@ internal static class SkillIconService
                 int height;
                 byte[] rgba;
                 if (readIconTarget.StartsWith("icon\\", StringComparison.OrdinalIgnoreCase))
-                    rgba = SkillIconReader.ReadArchiveIconRgba(clientSource.MediaPk2, readIconTarget, out width, out height);
+                    rgba = SkillIconReader.ReadArchiveIconRgba(
+                        clientSource.MediaPk2,
+                        readIconTarget,
+                        out width,
+                        out height
+                    );
                 else if (readIconTarget.StartsWith("interface\\", StringComparison.OrdinalIgnoreCase))
-                    rgba = SkillIconReader.ReadArchiveImageRgbaDownscaled(clientSource.MediaPk2, readIconTarget, 1, out width, out height);
+                    rgba = SkillIconReader.ReadArchiveImageRgbaDownscaled(
+                        clientSource.MediaPk2,
+                        readIconTarget,
+                        1,
+                        out width,
+                        out height
+                    );
                 else
                     rgba = SkillIconReader.ReadIconRgba(clientSource.MediaPk2, readIconTarget, out width, out height);
                 var webp = WebPEncoder.Encode(rgba, width, height);

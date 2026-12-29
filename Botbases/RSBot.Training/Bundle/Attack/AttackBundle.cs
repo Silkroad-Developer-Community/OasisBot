@@ -290,7 +290,8 @@ internal class AttackBundle : IBundle
 
         if (
             _lastHitTicks.TryGetValue(Game.SelectedEntity.UniqueId, out var lastHitTick)
-            && Kernel.TickCount - lastHitTick < TeleportHitGraceMs)
+            && Kernel.TickCount - lastHitTick < TeleportHitGraceMs
+        )
             return false;
 
         var playerPosition = Game.Player.Position;

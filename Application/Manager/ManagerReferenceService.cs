@@ -21,7 +21,9 @@ internal static class ManagerReferenceService
     private const int ManagerSchemaVersion = 3;
     private const int BusyTimeoutSeconds = 30;
     private static readonly object SyncRoot = new();
-    private static readonly ConcurrentDictionary<string, byte> VerifiedDatabases = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, byte> VerifiedDatabases = new(
+        StringComparer.OrdinalIgnoreCase
+    );
     private static readonly string CacheRoot = Path.Combine(AppContext.BaseDirectory, "Data", "References");
 
     public static string EnsureDatabase(string profile)
@@ -193,13 +195,7 @@ internal static class ManagerReferenceService
     )
     {
         var savedStamp = File.Exists(managerStampPath) ? File.ReadAllText(managerStampPath).Trim() : string.Empty;
-        if (
-            !string.Equals(
-                savedStamp,
-                GetManagerStamp(expectedStamp, cacheTableName),
-                StringComparison.Ordinal
-            )
-        )
+        if (!string.Equals(savedStamp, GetManagerStamp(expectedStamp, cacheTableName), StringComparison.Ordinal))
             return false;
 
         return HasTable(databasePath, "map_points")
@@ -241,15 +237,7 @@ internal static class ManagerReferenceService
             var texts = LoadTextsFromDatabase(connection, cacheTableName);
 
             using var transaction = connection.BeginTransaction();
-            WriteMapPoints(
-                connection,
-                transaction,
-                fileSystem,
-                dataFileSystem,
-                mapFileSystem,
-                characters,
-                texts
-            );
+            WriteMapPoints(connection, transaction, fileSystem, dataFileSystem, mapFileSystem, characters, texts);
 
             var itemGroupings = new Dictionary<string, ItemGroupingRecord>(600);
             LoadItemGrouping(fileSystem, itemGroupings);

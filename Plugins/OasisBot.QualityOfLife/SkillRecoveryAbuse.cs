@@ -48,17 +48,14 @@ internal static class SkillRecoveryAbuse
         }
     }
 
-    private static bool UseTargetReference =>
-        GlobalConfig.Profile?.QualityOfLife?.WasdTargetReference == true;
+    private static bool UseTargetReference => GlobalConfig.Profile?.QualityOfLife?.WasdTargetReference == true;
 
     public static void OnSkillCastRequested(uint skillId, RefSkill record)
     {
         if (!Enabled || skillId == 0 || record == null)
             return;
 
-        var castTime =
-            Math.Max(0, record.Action_PreparingTime)
-            + Math.Max(0, record.Action_CastingTime);
+        var castTime = Math.Max(0, record.Action_PreparingTime) + Math.Max(0, record.Action_CastingTime);
         var recoveryTime = Math.Max(0, record.Action_ActionDuration);
 
         lock (Sync)
@@ -109,9 +106,7 @@ internal static class SkillRecoveryAbuse
             {
                 _queuedMove?.Dispose();
                 _queuedMove = new Packet(packet);
-                Log.Debug(
-                    $"Skill recovery abuse: queued move for {_castEndTick - now}ms until recovery."
-                );
+                Log.Debug($"Skill recovery abuse: queued move for {_castEndTick - now}ms until recovery.");
                 return true;
             }
 
@@ -256,8 +251,7 @@ internal static class SkillRecoveryAbuse
         return true;
     }
 
-    private static bool IsKeyDown(int virtualKey) =>
-        (NativeExtensions.GetAsyncKeyState(virtualKey) & 0x8000) != 0;
+    private static bool IsKeyDown(int virtualKey) => (NativeExtensions.GetAsyncKeyState(virtualKey) & 0x8000) != 0;
 
     private static void SendSyntheticMove(float directionX, float directionY)
     {
@@ -267,7 +261,10 @@ internal static class SkillRecoveryAbuse
 
         var current = player.Position;
 
-        if (UseTargetReference && TryGetTargetRelativeDirection(directionX, directionY, out var targetX, out var targetY))
+        if (
+            UseTargetReference
+            && TryGetTargetRelativeDirection(directionX, directionY, out var targetX, out var targetY)
+        )
         {
             directionX = targetX;
             directionY = targetY;
@@ -275,10 +272,7 @@ internal static class SkillRecoveryAbuse
 
         var destinationX = current.X + directionX * SyntheticMoveDistance;
         var destinationY = current.Y + directionY * SyntheticMoveDistance;
-        var destination = new Position(destinationX, destinationY, current.Region)
-        {
-            ZOffset = current.ZOffset,
-        };
+        var destination = new Position(destinationX, destinationY, current.Region) { ZOffset = current.ZOffset };
 
         var packet = new Packet(0x7021);
         packet.WriteByte(1);

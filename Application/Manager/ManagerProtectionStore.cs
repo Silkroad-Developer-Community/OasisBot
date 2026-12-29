@@ -54,7 +54,11 @@ internal static partial class ManagerProfileStore
                 "ChinesePercentPotionCooldownMs",
                 Math.Max(0, request.ChinesePercentPotionCooldownMs)
             );
-            SetProtectionProperty(protection, "EuropeanPotionCooldownMs", Math.Max(0, request.EuropeanPotionCooldownMs));
+            SetProtectionProperty(
+                protection,
+                "EuropeanPotionCooldownMs",
+                Math.Max(0, request.EuropeanPotionCooldownMs)
+            );
             SetProtectionProperty(
                 protection,
                 "EuropeanPercentPotionCooldownMs",
@@ -67,7 +71,11 @@ internal static partial class ManagerProfileStore
             SetProtectionProperty(protection, "UseUniversalPills", request.UseUniversalPills);
             SetProtectionProperty(protection, "UseAbnormalStatePotion", request.UseAbnormalStatePotion);
             SetProtectionProperty(protection, "UniversalPillCooldownMs", Math.Max(0, request.UniversalPillCooldownMs));
-            SetProtectionProperty(protection, "PurificationPillCooldownMs", Math.Max(0, request.PurificationPillCooldownMs));
+            SetProtectionProperty(
+                protection,
+                "PurificationPillCooldownMs",
+                Math.Max(0, request.PurificationPillCooldownMs)
+            );
             SetProtectionProperty(protection, "UseSkillHp", request.UseSkillHp);
             SetProtectionProperty(protection, "MinSkillHpPercent", request.MinSkillHpPercent);
             SetProtectionProperty(protection, "HpSkillId", request.HpSkillId);
@@ -128,10 +136,7 @@ internal static partial class ManagerProfileStore
             UseUniversalPills = ReadBooleanProperty(protection, "UseUniversalPills", true),
             UseAbnormalStatePotion = ReadBooleanProperty(protection, "UseAbnormalStatePotion", true),
             UniversalPillCooldownMs = Math.Max(0, ReadIntProperty(protection, "UniversalPillCooldownMs", 1100)),
-            PurificationPillCooldownMs = Math.Max(
-                0,
-                ReadIntProperty(protection, "PurificationPillCooldownMs", 20100)
-            ),
+            PurificationPillCooldownMs = Math.Max(0, ReadIntProperty(protection, "PurificationPillCooldownMs", 20100)),
             UseSkillHp = ReadBooleanProperty(protection, "UseSkillHp"),
             MinSkillHpPercent = ReadIntProperty(protection, "MinSkillHpPercent", 50),
             HpSkillId = (uint)ReadIntProperty(protection, "HpSkillId", 0),

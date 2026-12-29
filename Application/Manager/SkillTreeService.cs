@@ -84,8 +84,7 @@ internal static class SkillTreeService
     {
         iconFile = null;
         var tree = GetSkillTree(profile);
-        var mastery =
-            tree.Masteries.FirstOrDefault(item => item.Id == masteryId && item.Page == page)
+        var mastery = tree.Masteries.FirstOrDefault(item => item.Id == masteryId && item.Page == page)
             ?? tree.Masteries.FirstOrDefault(item => item.Id == masteryId);
         var treeRow = mastery?.Rows.FirstOrDefault(item => item.RowIndex == row);
         if (treeRow == null || string.IsNullOrWhiteSpace(treeRow.IconFile))
@@ -117,9 +116,7 @@ internal static class SkillTreeService
 
         var masteries = new List<SkillTreeMastery>();
         foreach (
-            var masterySkillGroup in skills
-                .GroupBy(skill => (uint)skill.ReqCommon_Mastery1)
-                .OrderBy(group => group.Key)
+            var masterySkillGroup in skills.GroupBy(skill => (uint)skill.ReqCommon_Mastery1).OrderBy(group => group.Key)
         )
         {
             var masteryId = masterySkillGroup.Key;
@@ -157,11 +154,13 @@ internal static class SkillTreeService
                     pageBuckets.RemoveAt(index);
                 }
 
-                pageBuckets.Sort((left, right) =>
-                {
-                    var compare = left.TabId.CompareTo(right.TabId);
-                    return compare != 0 ? compare : left.Page.CompareTo(right.Page);
-                });
+                pageBuckets.Sort(
+                    (left, right) =>
+                    {
+                        var compare = left.TabId.CompareTo(right.TabId);
+                        return compare != 0 ? compare : left.Page.CompareTo(right.Page);
+                    }
+                );
             }
 
             var multiplePages = pageBuckets.Count > 1;
@@ -176,93 +175,96 @@ internal static class SkillTreeService
                         .GroupBy(skill => (int)skill.UI_SkillColumn)
                         .OrderBy(group => group.Key)
                 )
-            {
-                var cells = new List<SkillTreeCell>();
-                foreach (var cellGroup in rowGroup.GroupBy(skill => (int)skill.UI_SkillRow).OrderBy(group => group.Key))
                 {
-                    var line = cellGroup
-                        .GroupBy(skill => skill.GroupID)
-                        .OrderByDescending(group => group.Count())
-                        .ThenBy(group => group.Key)
-                        .First();
-                    var levels = line.GroupBy(skill => skill.Basic_Level)
-                        .Select(group => group.OrderByDescending(skill => skill.ID).First())
-                        .OrderBy(skill => skill.Basic_Level)
-                        .ToArray();
-                    if (levels.Length == 0)
-                        continue;
+                    var cells = new List<SkillTreeCell>();
+                    foreach (
+                        var cellGroup in rowGroup.GroupBy(skill => (int)skill.UI_SkillRow).OrderBy(group => group.Key)
+                    )
+                    {
+                        var line = cellGroup
+                            .GroupBy(skill => skill.GroupID)
+                            .OrderByDescending(group => group.Count())
+                            .ThenBy(group => group.Key)
+                            .First();
+                        var levels = line.GroupBy(skill => skill.Basic_Level)
+                            .Select(group => group.OrderByDescending(skill => skill.ID).First())
+                            .OrderBy(skill => skill.Basic_Level)
+                            .ToArray();
+                        if (levels.Length == 0)
+                            continue;
 
-                    var first = levels[0];
-                    var displayName =
-                        texts.TryGetValue(first.UI_SkillName, out var skillText) ? skillText.Data
-                        : !string.IsNullOrWhiteSpace(first.Basic_Group) ? first.Basic_Group
-                        : $"Skill {first.ID}";
+                        var first = levels[0];
+                        var displayName =
+                            texts.TryGetValue(first.UI_SkillName, out var skillText) ? skillText.Data
+                            : !string.IsNullOrWhiteSpace(first.Basic_Group) ? first.Basic_Group
+                            : $"Skill {first.ID}";
 
-                    cells.Add(
-                        new SkillTreeCell
+                        cells.Add(
+                            new SkillTreeCell
+                            {
+                                Column = (int)first.UI_SkillRow,
+                                GroupId = (uint)first.GroupID,
+                                BasicGroup = first.Basic_Group ?? string.Empty,
+                                Name = displayName,
+                                IconSkillId = first.ID,
+                                Levels = levels.Select(ToLevel).ToArray(),
+                            }
+                        );
+                    }
+
+                    if (cells.Count > 0)
+                        skillRows[rowGroup.Key] = cells;
+                }
+
+                if (skillRows.Count == 0)
+                    continue;
+
+                var rowIndices = new SortedSet<int>(skillRows.Keys);
+                foreach (var group in groupRows.Values.Where(item => item.MasteryId == (int)masteryId))
+                    rowIndices.Add(group.Row);
+
+                var rows = new List<SkillTreeRow>();
+                foreach (var rowIndex in rowIndices)
+                {
+                    groupRows.TryGetValue(GetGroupKey(masteryId, rowIndex), out var groupMeta);
+                    var iconRowName = FormatRowLabel(groupMeta?.Icon);
+                    var rowName =
+                        !string.IsNullOrEmpty(groupMeta?.DescriptionID)
+                        && texts.TryGetValue(groupMeta.DescriptionID, out var groupText)
+                        && !string.IsNullOrWhiteSpace(groupText.Data)
+                        && groupText.Data != "0"
+                            ? groupText.Data
+                        : !string.IsNullOrWhiteSpace(iconRowName) ? iconRowName
+                        : $"Row {rowIndex}";
+
+                    rows.Add(
+                        new SkillTreeRow
                         {
-                            Column = (int)first.UI_SkillRow,
-                            GroupId = (uint)first.GroupID,
-                            BasicGroup = first.Basic_Group ?? string.Empty,
-                            Name = displayName,
-                            IconSkillId = first.ID,
-                            Levels = levels.Select(ToLevel).ToArray(),
+                            RowIndex = rowIndex,
+                            Name = rowName,
+                            IconFile = NormalizeIconPath(groupMeta?.Icon),
+                            Cells = skillRows.TryGetValue(rowIndex, out var cells)
+                                ? cells.OrderBy(cell => cell.Column).ToArray()
+                                : Array.Empty<SkillTreeCell>(),
                         }
                     );
                 }
 
-                if (cells.Count > 0)
-                    skillRows[rowGroup.Key] = cells;
-            }
+                if (rows.Count == 0)
+                    continue;
 
-            if (skillRows.Count == 0)
-                continue;
-
-            var rowIndices = new SortedSet<int>(skillRows.Keys);
-            foreach (var group in groupRows.Values.Where(item => item.MasteryId == (int)masteryId))
-                rowIndices.Add(group.Row);
-
-            var rows = new List<SkillTreeRow>();
-            foreach (var rowIndex in rowIndices)
-            {
-                groupRows.TryGetValue(GetGroupKey(masteryId, rowIndex), out var groupMeta);
-                var iconRowName = FormatRowLabel(groupMeta?.Icon);
-                var rowName =
-                    !string.IsNullOrEmpty(groupMeta?.DescriptionID)
-                    && texts.TryGetValue(groupMeta.DescriptionID, out var groupText)
-                    && !string.IsNullOrWhiteSpace(groupText.Data)
-                    && groupText.Data != "0"
-                        ? groupText.Data
-                    : !string.IsNullOrWhiteSpace(iconRowName) ? iconRowName
-                    : $"Row {rowIndex}";
-
-                rows.Add(
-                    new SkillTreeRow
-                    {
-                        RowIndex = rowIndex,
-                        Name = rowName,
-                        IconFile = NormalizeIconPath(groupMeta?.Icon),
-                        Cells = skillRows.TryGetValue(rowIndex, out var cells)
-                            ? cells.OrderBy(cell => cell.Column).ToArray()
-                            : Array.Empty<SkillTreeCell>(),
-                    }
-                );
-            }
-
-            if (rows.Count == 0)
-                continue;
-
-            masteryRows.TryGetValue(masteryId, out var masteryMeta);
-            var nameCode = masteryMeta?.NameCode ?? string.Empty;
-            var masteryName =
-                !string.IsNullOrEmpty(nameCode) && texts.TryGetValue(nameCode, out var masteryText) ? masteryText.Data
-                : !string.IsNullOrEmpty(nameCode) ? nameCode
-                : $"Mastery {masteryId}";
-            var tabName =
-                !string.IsNullOrEmpty(masteryMeta?.TabNameCode)
-                && texts.TryGetValue(masteryMeta.TabNameCode, out var tabText)
-                    ? tabText.Data
-                    : string.Empty;
+                masteryRows.TryGetValue(masteryId, out var masteryMeta);
+                var nameCode = masteryMeta?.NameCode ?? string.Empty;
+                var masteryName =
+                    !string.IsNullOrEmpty(nameCode) && texts.TryGetValue(nameCode, out var masteryText)
+                        ? masteryText.Data
+                    : !string.IsNullOrEmpty(nameCode) ? nameCode
+                    : $"Mastery {masteryId}";
+                var tabName =
+                    !string.IsNullOrEmpty(masteryMeta?.TabNameCode)
+                    && texts.TryGetValue(masteryMeta.TabNameCode, out var tabText)
+                        ? tabText.Data
+                        : string.Empty;
 
                 masteries.Add(
                     new SkillTreeMastery
@@ -338,9 +340,7 @@ internal static class SkillTreeService
 
     private static HashSet<(int Column, int Row)> GetSkillGridCells(IEnumerable<CachedSkill> skills)
     {
-        return new HashSet<(int Column, int Row)>(
-            skills.Select(skill => (skill.UI_SkillColumn, skill.UI_SkillRow))
-        );
+        return new HashSet<(int Column, int Row)>(skills.Select(skill => (skill.UI_SkillColumn, skill.UI_SkillRow)));
     }
 
     private static string ResolvePageName(
@@ -363,11 +363,7 @@ internal static class SkillTreeService
         return $"Page {page + 1}";
     }
 
-    private static string ResolveCachedText(
-        Dictionary<string, CachedText> texts,
-        string key,
-        string fallback
-    )
+    private static string ResolveCachedText(Dictionary<string, CachedText> texts, string key, string fallback)
     {
         return texts.TryGetValue(key, out var text) && !string.IsNullOrWhiteSpace(text.Data)
             ? text.Data.Trim()

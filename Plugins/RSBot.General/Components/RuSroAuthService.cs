@@ -166,8 +166,7 @@ internal static class RuSroAuthService
             catch (Exception ex)
             {
                 Log.Debug(
-                    "[RuSroAuthService]: Pending email code could not be resumed, starting a new sign-in. "
-                        + ex.Message
+                    "[RuSroAuthService]: Pending email code could not be resumed, starting a new sign-in. " + ex.Message
                 );
                 ResetAuthorizationState();
                 return await AuthorizeWithEmailCodeAsync(email);
@@ -196,10 +195,7 @@ internal static class RuSroAuthService
         while (true)
         {
             AuthPromptResponse prompt = await PromptForEmailCodeAsync(email);
-            if (
-                prompt == null
-                || string.Equals(prompt.Action, "cancel", StringComparison.OrdinalIgnoreCase)
-            )
+            if (prompt == null || string.Equals(prompt.Action, "cancel", StringComparison.OrdinalIgnoreCase))
             {
                 ResetAuthorizationState();
                 return null;

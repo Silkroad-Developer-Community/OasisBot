@@ -102,8 +102,7 @@ internal class AvoidanceBundle : IBundle
     /// <param name="monster">The monster.</param>
     /// <returns></returns>
     public bool AvoidMonster(SpawnedMonster monster) =>
-        monster != null
-        && Matches(monster.Rarity, monster.Record?.CodeName, AvoidanceList, AvoidanceCodeList);
+        monster != null && Matches(monster.Rarity, monster.Record?.CodeName, AvoidanceList, AvoidanceCodeList);
 
     /// <summary>
     ///     Prefers the monster.
@@ -111,8 +110,7 @@ internal class AvoidanceBundle : IBundle
     /// <param name="monster">The monster.</param>
     /// <returns></returns>
     public bool PreferMonster(SpawnedMonster monster) =>
-        monster != null
-        && Matches(monster.Rarity, monster.Record?.CodeName, PreferanceList, PreferanceCodeList);
+        monster != null && Matches(monster.Rarity, monster.Record?.CodeName, PreferanceList, PreferanceCodeList);
 
     /// <summary>
     ///     Use Berserk on monster.
@@ -120,6 +118,5 @@ internal class AvoidanceBundle : IBundle
     /// <param name="monster">The monster.</param>
     /// <returns></returns>
     public bool UseBerserkOnMonster(SpawnedMonster monster) =>
-        monster != null
-        && Matches(monster.Rarity, monster.Record?.CodeName, BerserkerList, BerserkerCodeList);
+        monster != null && Matches(monster.Rarity, monster.Record?.CodeName, BerserkerList, BerserkerCodeList);
 }

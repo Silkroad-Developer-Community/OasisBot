@@ -84,10 +84,7 @@ public static class AuthPromptStore
                 cancellationToken.ThrowIfCancellationRequested();
 
                 AuthPromptResponse response = ReadResponse(profileDirectory);
-                if (
-                    response != null
-                    && string.Equals(response.Id, request.Id, StringComparison.Ordinal)
-                )
+                if (response != null && string.Equals(response.Id, request.Id, StringComparison.Ordinal))
                 {
                     DeleteIfExists(Path.Combine(profileDirectory, ResponseFileName));
                     return response;

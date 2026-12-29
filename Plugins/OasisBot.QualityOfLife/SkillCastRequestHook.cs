@@ -64,9 +64,7 @@ public class SkillCastRequestHook : IPacketHook
                     SkillRecoveryAbuse.OnSkillCastRequested(skillId, record);
                     var forward = new Packet(copy);
                     PacketManager.SendPacket(forward, PacketDestination.Server);
-                    Log.Debug(
-                        $"Equipped required weapon and forwarded skill cast [{record.Basic_Code}]."
-                    );
+                    Log.Debug($"Equipped required weapon and forwarded skill cast [{record.Basic_Code}].");
                 }
             });
 

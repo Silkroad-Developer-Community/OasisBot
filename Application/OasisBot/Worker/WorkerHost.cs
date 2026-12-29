@@ -395,7 +395,12 @@ internal static class WorkerHost
         if (commandText.StartsWith("quest-npc-complete-all ", StringComparison.OrdinalIgnoreCase))
         {
             var npcCode = commandText.Substring("quest-npc-complete-all ".Length).Trim();
-            return QuestInteraction.TryCompleteAllFromNpc(npcCode, out var completedCount, out var completed, out var completeError)
+            return QuestInteraction.TryCompleteAllFromNpc(
+                npcCode,
+                out var completedCount,
+                out var completed,
+                out var completeError
+            )
                 ? new WorkerResponse
                 {
                     Id = request.Id,
@@ -628,9 +633,8 @@ internal static class WorkerHost
             case "session-state":
                 var currentPlayer = Game.Player;
                 var currentPosition = currentPlayer?.Position;
-                var currentLevelData = currentPlayer != null
-                    ? Game.ReferenceManager?.GetRefLevel(currentPlayer.Level)
-                    : null;
+                var currentLevelData =
+                    currentPlayer != null ? Game.ReferenceManager?.GetRefLevel(currentPlayer.Level) : null;
                 return new WorkerResponse
                 {
                     Id = request.Id,

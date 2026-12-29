@@ -26,11 +26,7 @@ internal static class MonsterReferenceService
         if (dataset == null)
             return new MonsterListResponse { Available = false, Error = error };
 
-        return new MonsterListResponse
-        {
-            Available = true,
-            Monsters = dataset.Monsters,
-        };
+        return new MonsterListResponse { Available = true, Monsters = dataset.Monsters };
     }
 
     private static CachedMonsterDataset GetDataset(string profile, out string error)

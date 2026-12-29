@@ -198,9 +198,7 @@ public static class SkillManager
 
                 var range = GetSkillRange(s);
                 var canReach = range >= distance - 0.5;
-                var difference = canReach
-                    ? Math.Max(0, range - distance)
-                    : 1000 + Math.Max(0, distance - range);
+                var difference = canReach ? Math.Max(0, range - distance) : 1000 + Math.Max(0, distance - range);
                 if (minDifference > difference)
                 {
                     minDifference = difference;
@@ -306,9 +304,10 @@ public static class SkillManager
             return actionRange;
 
         var currentWeapon = Game.Player?.Inventory?.GetItemAt(6);
-        var weapon = skill.Record.ReqCast_Weapon1 == WeaponType.Any
-            ? currentWeapon
-            : FindBestWeaponForSkill(skill.Record) ?? currentWeapon;
+        var weapon =
+            skill.Record.ReqCast_Weapon1 == WeaponType.Any
+                ? currentWeapon
+                : FindBestWeaponForSkill(skill.Record) ?? currentWeapon;
 
         var range = weapon?.Record?.Range / 10f ?? 0f;
         return range > 0 ? range : fallback;
@@ -338,10 +337,7 @@ public static class SkillManager
                 hasRequirement = true;
                 var typeId3 = (byte)skill.Params[++i];
                 var typeId4 = (byte)skill.Params[++i];
-                if (
-                    currentWeapon.Record.TypeID3 == typeId3
-                    && currentWeapon.Record.TypeID4 == typeId4
-                )
+                if (currentWeapon.Record.TypeID3 == typeId3 && currentWeapon.Record.TypeID4 == typeId4)
                     return true;
             }
 
@@ -352,10 +348,7 @@ public static class SkillManager
             return false;
 
         return currentWeapon.Record.TypeID4 == (byte)skill.ReqCast_Weapon1
-            || (
-                (byte)skill.ReqCast_Weapon2 != 0xFF
-                && currentWeapon.Record.TypeID4 == (byte)skill.ReqCast_Weapon2
-            );
+            || ((byte)skill.ReqCast_Weapon2 != 0xFF && currentWeapon.Record.TypeID4 == (byte)skill.ReqCast_Weapon2);
     }
 
     /// <summary>

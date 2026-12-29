@@ -22,14 +22,10 @@ internal static partial class ManagerProfileStore
                 WeaponSwitching = qol == null || ReadBooleanProperty(qol, "WeaponSwitching", true),
                 HideFrostSecurityUpdateWindow =
                     qol == null || ReadBooleanProperty(qol, "HideFrostSecurityUpdateWindow", true),
-                AbuseSkillRecoveryTimeframe =
-                    qol != null && ReadBooleanProperty(qol, "AbuseSkillRecoveryTimeframe"),
-                WasdTargetReference =
-                    qol != null && ReadBooleanProperty(qol, "WasdTargetReference"),
+                AbuseSkillRecoveryTimeframe = qol != null && ReadBooleanProperty(qol, "AbuseSkillRecoveryTimeframe"),
+                WasdTargetReference = qol != null && ReadBooleanProperty(qol, "WasdTargetReference"),
                 WasdMoveDistance =
-                    qol == null
-                        ? 5f
-                        : Math.Clamp(ReadFloatProperty(qol, "WasdMoveDistance", 5f), 0.5f, 100f),
+                    qol == null ? 5f : Math.Clamp(ReadFloatProperty(qol, "WasdMoveDistance", 5f), 0.5f, 100f),
                 IsRuSro = GetProfileClientType(existingProfile) == GameClientType.RuSro,
             };
         }
@@ -51,21 +47,9 @@ internal static partial class ManagerProfileStore
             var root = File.Exists(profilePath) ? ReadProfileSettings(profilePath) : new JsonObject();
             var qol = GetOrCreateObject(root, "QualityOfLife", profilePath);
             SetProperty(qol, "WeaponSwitching", JsonValue.Create(request.WeaponSwitching));
-            SetProperty(
-                qol,
-                "HideFrostSecurityUpdateWindow",
-                JsonValue.Create(request.HideFrostSecurityUpdateWindow)
-            );
-            SetProperty(
-                qol,
-                "AbuseSkillRecoveryTimeframe",
-                JsonValue.Create(request.AbuseSkillRecoveryTimeframe)
-            );
-            SetProperty(
-                qol,
-                "WasdTargetReference",
-                JsonValue.Create(request.WasdTargetReference)
-            );
+            SetProperty(qol, "HideFrostSecurityUpdateWindow", JsonValue.Create(request.HideFrostSecurityUpdateWindow));
+            SetProperty(qol, "AbuseSkillRecoveryTimeframe", JsonValue.Create(request.AbuseSkillRecoveryTimeframe));
+            SetProperty(qol, "WasdTargetReference", JsonValue.Create(request.WasdTargetReference));
             var wasdMoveDistance = float.IsFinite(request.WasdMoveDistance)
                 ? Math.Clamp(request.WasdMoveDistance, 0.5f, 100f)
                 : 5f;

@@ -81,12 +81,7 @@ public static class SkillIconReader
         }
     }
 
-    public static byte[] ReadArchiveIconRgba(
-        IFileSystem mediaPk2,
-        string archivePath,
-        out int width,
-        out int height
-    )
+    public static byte[] ReadArchiveIconRgba(IFileSystem mediaPk2, string archivePath, out int width, out int height)
     {
         width = 0;
         height = 0;
@@ -136,6 +131,7 @@ public static class SkillIconReader
             return null;
         }
     }
+
     public static byte[] ReadArchiveImageRgbaDownscaled(
         IFileSystem mediaPk2,
         string archivePath,
@@ -198,5 +194,4 @@ public static class SkillIconReader
             return null;
         }
     }
-
 }

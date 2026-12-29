@@ -388,7 +388,10 @@ internal static class MapEndpoints
 
             var bytes = MapTileService.GetOverviewRgba(profile, groupX, groupY);
             if (bytes == null || bytes.Length == 0)
-                return ManagerApiResponses.Bytes(new byte[MapTileService.OverviewByteLength], "application/octet-stream");
+                return ManagerApiResponses.Bytes(
+                    new byte[MapTileService.OverviewByteLength],
+                    "application/octet-stream"
+                );
             return ManagerApiResponses.Bytes(bytes, "application/octet-stream");
         });
 
@@ -505,14 +508,18 @@ internal static class MapEndpoints
         {
             var request = context.ReadJson<MapNpcSupplyClaimRequest>();
             if (request == null || string.IsNullOrWhiteSpace(request.Code) || request.RewardId == 0)
-                return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "Valid NPC code and reward item ID are required.");
+                return ManagerApiResponses.Error(
+                    HttpStatusCode.BadRequest,
+                    "Valid NPC code and reward item ID are required."
+                );
 
             var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
             var session = FindSession(context, profile);
             if (session == null)
                 throw new InvalidOperationException("Start a worker to interact with NPCs.");
 
-            var command = $"map-npc-supplies-claim {request.Code.Trim()} {request.RewardId.ToString(CultureInfo.InvariantCulture)}";
+            var command =
+                $"map-npc-supplies-claim {request.Code.Trim()} {request.RewardId.ToString(CultureInfo.InvariantCulture)}";
             var workerResponse = await context.Services.SendAsync(session.Id, command).ConfigureAwait(false);
             return ManagerApiResponses.Worker(workerResponse);
         });

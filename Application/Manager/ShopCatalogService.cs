@@ -13,7 +13,9 @@ internal static class ShopCatalogService
     private const string ServerDep = "server_dep\\silkroad\\textdata";
     private static readonly object SyncRoot = new();
     private static readonly ConcurrentDictionary<string, CachedCatalog> Cache = new(StringComparer.OrdinalIgnoreCase);
-    private static readonly ConcurrentDictionary<string, CachedCatalogResponse> ResponseCache = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, CachedCatalogResponse> ResponseCache = new(
+        StringComparer.OrdinalIgnoreCase
+    );
 
     public static ShopCatalogResponse GetCatalog(string profile)
     {

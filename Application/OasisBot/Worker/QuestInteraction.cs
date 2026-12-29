@@ -351,7 +351,10 @@ internal static class QuestInteraction
                         npcError = moveError;
                 }
 
-                if (npcError == null && !TryAcceptAllFromNpc(target.Code, out accepted, out acceptedQuests, out var npcTalkError))
+                if (
+                    npcError == null
+                    && !TryAcceptAllFromNpc(target.Code, out accepted, out acceptedQuests, out var npcTalkError)
+                )
                     npcError = npcTalkError;
                 else if (npcError == null)
                     anyTalked = true;
@@ -565,11 +568,7 @@ internal static class QuestInteraction
             {
                 var dx = (target.X - current.X) / distance;
                 var dy = (target.Y - current.Y) / distance;
-                destination = new Position(
-                    (float)(current.X + dx * 140),
-                    (float)(current.Y + dy * 140),
-                    target.Region
-                )
+                destination = new Position((float)(current.X + dx * 140), (float)(current.Y + dy * 140), target.Region)
                 {
                     ZOffset = target.ZOffset,
                 };
@@ -636,7 +635,8 @@ internal static class QuestInteraction
         }
 
         var targetsByCode = new Dictionary<string, RegionNpcTarget>(StringComparer.OrdinalIgnoreCase);
-        var activeQuests = player.QuestLog?.ActiveQuests?.Values ?? Enumerable.Empty<RSBot.Core.Objects.Quests.ActiveQuest>();
+        var activeQuests = player.QuestLog?.ActiveQuests?.Values
+            ?? Enumerable.Empty<RSBot.Core.Objects.Quests.ActiveQuest>();
         foreach (var activeQuest in activeQuests)
         {
             if (
@@ -794,7 +794,14 @@ internal static class QuestInteraction
                         error = rewardError;
                         break;
                     }
-                    completed.Add(new { option.Key, option.Text, rewardTalk.QuestId });
+                    completed.Add(
+                        new
+                        {
+                            option.Key,
+                            option.Text,
+                            rewardTalk.QuestId,
+                        }
+                    );
                     attempted.Remove(option.Key);
                     handled = true;
                     break;
@@ -941,7 +948,10 @@ internal static class QuestInteraction
         var quest = GetActiveQuest(questId)?.Quest ?? Game.ReferenceManager?.GetRefQuest(questId);
         if (quest?.Reward == null || quest.Reward.ItemRewardType != 1)
             return 0;
-        foreach (var rewardItem in quest.RewardItems ?? Enumerable.Empty<RSBot.Core.Client.ReferenceObjects.RefQuestRewardItem>())
+        foreach (
+            var rewardItem in quest.RewardItems
+                ?? Enumerable.Empty<RSBot.Core.Client.ReferenceObjects.RefQuestRewardItem>()
+        )
         {
             var itemId = rewardItem?.Item?.ID ?? 0;
             if (itemId != 0)

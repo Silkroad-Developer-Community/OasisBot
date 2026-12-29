@@ -230,4 +230,3 @@ public class RefSkill : IReference<uint>
 
     #endregion IReference
 }
-

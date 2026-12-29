@@ -1248,10 +1248,12 @@ internal static partial class ManagerProfileStore
         return (existingProfile, GetProfileDirectory(client, existingProfile));
     }
 
-    private static (string Profile, string ProfileDirectory, string Character, string ConfigPath) ResolveProfileConfigPath(
-        string profile,
-        bool requireCharacter
-    )
+    private static (
+        string Profile,
+        string ProfileDirectory,
+        string Character,
+        string ConfigPath
+    ) ResolveProfileConfigPath(string profile, bool requireCharacter)
     {
         var catalog = ReadCatalog();
         var (client, existingProfile) = FindProfile(catalog, profile);

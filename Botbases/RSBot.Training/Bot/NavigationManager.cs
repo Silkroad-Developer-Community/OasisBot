@@ -431,15 +431,11 @@ public static class NavigationManager
             adjSid[bestSid].Add(new SemanticEdge { ToSid = endpointSid, EdgeData = connector });
 
             connectedCount++;
-            Log.Debug(
-                $"[Navigation] Auto-connected teleport node {endpointSid} to {bestSid} ({bestDistance:0.0}m)."
-            );
+            Log.Debug($"[Navigation] Auto-connected teleport node {endpointSid} to {bestSid} ({bestDistance:0.0}m).");
         }
 
         if (connectedCount > 0 || unresolvedCount > 0)
-            Log.Debug(
-                $"[Navigation] Teleport auto-connect: {connectedCount} linked, {unresolvedCount} left unlinked."
-            );
+            Log.Debug($"[Navigation] Teleport auto-connect: {connectedCount} linked, {unresolvedCount} left unlinked.");
     }
 
     private static string GetNearestNodeId(Position pos, NavigationLinkage linkage)

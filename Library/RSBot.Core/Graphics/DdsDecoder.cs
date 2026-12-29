@@ -409,12 +409,7 @@ internal static class DdsDecoder
         var level = 0;
         var levelWidth = sourceWidth;
         var levelHeight = sourceHeight;
-        while (
-            mipCount > 1
-            && level + 1 < mipCount
-            && levelWidth / 2 >= targetWidth
-            && levelHeight / 2 >= targetHeight
-        )
+        while (mipCount > 1 && level + 1 < mipCount && levelWidth / 2 >= targetWidth && levelHeight / 2 >= targetHeight)
         {
             level++;
             levelWidth = Math.Max(1, levelWidth / 2);

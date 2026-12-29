@@ -14,12 +14,11 @@ internal static class MapTileService
     private static readonly ConcurrentDictionary<string, ClientMapSource> Sources = new(
         StringComparer.OrdinalIgnoreCase
     );
-    private static readonly ConcurrentDictionary<string, byte> MissingSectors = new(
-        StringComparer.OrdinalIgnoreCase
-    );
-    public static byte[] EmptySectorWebP { get; } = Convert.FromBase64String(
-        "UklGRkAAAABXRUJQVlA4WAoAAAAQAAAAAAAAAAAAQUxQSAIAAAAAAFZQOCAYAAAAMAEAnQEqAQABAAIANCWkAANwAP77/VAA"
-    );
+    private static readonly ConcurrentDictionary<string, byte> MissingSectors = new(StringComparer.OrdinalIgnoreCase);
+    public static byte[] EmptySectorWebP { get; } =
+        Convert.FromBase64String(
+            "UklGRkAAAABXRUJQVlA4WAoAAAAQAAAAAAAAAAAAQUxQSAIAAAAAAFZQOCAYAAAAMAEAnQEqAQABAAIANCWkAANwAP77/VAA"
+        );
 
     public static byte[] GetSectorWebP(
         string profile,
@@ -156,7 +155,10 @@ internal static class MapTileService
                     {
                         var sourceOffset = row * OverviewPixelsPerSector * 4;
                         var destinationOffset =
-                            ((pixelRow * OverviewPixelsPerSector + row) * OverviewSize + pixelCol * OverviewPixelsPerSector) * 4;
+                            (
+                                (pixelRow * OverviewPixelsPerSector + row) * OverviewSize
+                                + pixelCol * OverviewPixelsPerSector
+                            ) * 4;
                         Buffer.BlockCopy(
                             sectorRgba,
                             sourceOffset,
@@ -173,7 +175,9 @@ internal static class MapTileService
         }
         catch (Exception exception)
         {
-            ManagerLog.Error($"Could not build map overview tile {groupX}x{groupY} for '{profile}': {exception.Message}");
+            ManagerLog.Error(
+                $"Could not build map overview tile {groupX}x{groupY} for '{profile}': {exception.Message}"
+            );
             return result;
         }
     }

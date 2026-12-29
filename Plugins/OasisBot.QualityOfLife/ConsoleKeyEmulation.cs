@@ -35,11 +35,7 @@ internal static class ConsoleKeyEmulation
             return;
 
         _started = true;
-        var thread = new Thread(HookThread)
-        {
-            IsBackground = true,
-            Name = "OasisBot.ConsoleKeyEmulation",
-        };
+        var thread = new Thread(HookThread) { IsBackground = true, Name = "OasisBot.ConsoleKeyEmulation" };
         thread.Start();
     }
 
@@ -133,12 +129,7 @@ internal static class ConsoleKeyEmulation
     }
 
     [DllImport("user32.dll", SetLastError = true)]
-    private static extern IntPtr SetWindowsHookEx(
-        int idHook,
-        LowLevelKeyboardProc lpfn,
-        IntPtr hMod,
-        uint dwThreadId
-    );
+    private static extern IntPtr SetWindowsHookEx(int idHook, LowLevelKeyboardProc lpfn, IntPtr hMod, uint dwThreadId);
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool UnhookWindowsHookEx(IntPtr hhk);
