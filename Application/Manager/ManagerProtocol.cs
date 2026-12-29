@@ -183,6 +183,7 @@ internal sealed class QualityOfLifeConfigResponse
     public bool WeaponSwitching { get; set; } = true;
     public bool HideFrostSecurityUpdateWindow { get; set; } = true;
     public bool AbuseSkillRecoveryTimeframe { get; set; }
+    public bool WasdTargetReference { get; set; }
     public float WasdMoveDistance { get; set; } = 5f;
     public bool IsRuSro { get; set; }
 }

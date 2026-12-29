@@ -11,21 +11,27 @@ This branch introduces many breaking features, breaks the previous usage flow, p
 - Improved item and skill data handling, including info parsers moved into the manager, item context/search improvements, and map POI extraction from media files
 - Copyright date cleanup across projects
 
-## What's added/fixed
+## What's added
 
-- Fixed background rendering continuing after initial spawn
-- Pathing fixes
 - Improved CLI/Python support with script arguments for agents to go crazy
-- Added audio hook support, dark titlebar handling
-- Added clientless-to-client support, including attachment/return flow and manual-disconnect autologin suppression
-- New Leveling plugin
+- Audio hook support, dark titlebar handling
+- Clientless-to-client support, including attachment/return flow and manual-disconnect autologin suppression
+- New Leveling and Quality of Life plugin
 - Quest interactions
+- Game option edits
+-
+
+## What's fixed
+
+- Background rendering continuing after initial spawn
 - Cooldown fixes
+- Pathing fixes
+- COS pickups
 
 ## What's missing
 
 - Testing
-  - Only tested on vSRO, though nothing is and hardcoded may need slight adjustments across different versions
+  - Only tested on vSRO/RuSro, though nothing is and hardcoded but may need slight adjustments across different versions
   - Didn't check party buffing flows, item filtration, plugin system
   - Have to set some of the settings of grab pet client side
 - No Alchemy, Trade, Lure, Quest, Server info, Proxy views, Alarms, Pending logins yet

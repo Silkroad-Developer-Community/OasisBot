@@ -48,6 +48,9 @@ internal static class SkillRecoveryAbuse
         }
     }
 
+    private static bool UseTargetReference =>
+        GlobalConfig.Profile?.QualityOfLife?.WasdTargetReference == true;
+
     public static void OnSkillCastRequested(uint skillId, RefSkill record)
     {
         if (!Enabled || skillId == 0 || record == null)
@@ -263,6 +266,13 @@ internal static class SkillRecoveryAbuse
             return;
 
         var current = player.Position;
+
+        if (UseTargetReference && TryGetTargetRelativeDirection(directionX, directionY, out var targetX, out var targetY))
+        {
+            directionX = targetX;
+            directionY = targetY;
+        }
+
         var destinationX = current.X + directionX * SyntheticMoveDistance;
         var destinationY = current.Y + directionY * SyntheticMoveDistance;
         var destination = new Position(destinationX, destinationY, current.Region)
@@ -292,6 +302,37 @@ internal static class SkillRecoveryAbuse
         Log.Debug(
             $"Skill recovery abuse: sent WASD move ({directionX:F2}, {directionY:F2}) -> ({destinationX:F1}, {destinationY:F1})."
         );
+    }
+
+    private static bool TryGetTargetRelativeDirection(
+        float directionX,
+        float directionY,
+        out float relativeX,
+        out float relativeY
+    )
+    {
+        relativeX = directionX;
+        relativeY = directionY;
+
+        var target = Game.SelectedEntity;
+        var player = Game.Player;
+        if (target == null || player == null)
+            return false;
+
+        var toTargetX = target.Position.X - player.Position.X;
+        var toTargetY = target.Position.Y - player.Position.Y;
+        var length = MathF.Sqrt(toTargetX * toTargetX + toTargetY * toTargetY);
+        if (length <= 0.0001f)
+            return false;
+
+        var forwardX = toTargetX / length;
+        var forwardY = toTargetY / length;
+        var rightX = forwardY;
+        var rightY = -forwardX;
+
+        relativeX = forwardX * directionY + rightX * directionX;
+        relativeY = forwardY * directionY + rightY * directionX;
+        return true;
     }
 
     private static void SendActionEndToClient()

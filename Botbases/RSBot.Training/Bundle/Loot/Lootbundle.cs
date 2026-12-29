@@ -22,12 +22,13 @@ internal class LootBundle : IBundle
     {
         PickupManager.UpdateAbilityPetSettings();
 
-        if (Bundles.Loot.Config.DontPickupWhileBotting)
-            return;
-
-        //If we use the ability pet, we can attack during the work of the Pickup manager
+        // Ability pet pickup is independent from manual character pickup: it should still
+        // collect filtered items while the bot is running even when "Pickup while botting" is off.
         if (Config.UseAbilityPet && Game.Player.HasActiveAbilityPet && !PickupManager.RunningAbilityPetPickup)
             PickupManager.RunAbilityPet(Container.Bot.Area.Position, Container.Bot.Area.Radius);
+
+        if (Bundles.Loot.Config.DontPickupWhileBotting)
+            return;
 
         if ((Bundles.Loot.Config.DontPickupInBerzerk && Game.Player.Berzerking) || ScriptManager.Running)
             return;

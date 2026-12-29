@@ -24,6 +24,8 @@ internal static partial class ManagerProfileStore
                     qol == null || ReadBooleanProperty(qol, "HideFrostSecurityUpdateWindow", true),
                 AbuseSkillRecoveryTimeframe =
                     qol != null && ReadBooleanProperty(qol, "AbuseSkillRecoveryTimeframe"),
+                WasdTargetReference =
+                    qol != null && ReadBooleanProperty(qol, "WasdTargetReference"),
                 WasdMoveDistance =
                     qol == null
                         ? 5f
@@ -58,6 +60,11 @@ internal static partial class ManagerProfileStore
                 qol,
                 "AbuseSkillRecoveryTimeframe",
                 JsonValue.Create(request.AbuseSkillRecoveryTimeframe)
+            );
+            SetProperty(
+                qol,
+                "WasdTargetReference",
+                JsonValue.Create(request.WasdTargetReference)
             );
             var wasdMoveDistance = float.IsFinite(request.WasdMoveDistance)
                 ? Math.Clamp(request.WasdMoveDistance, 0.5f, 100f)

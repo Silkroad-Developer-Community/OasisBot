@@ -13,7 +13,6 @@ public class PickupManager
 {
     private const uint AbilityPetPickupOn = 0x80;
     private const uint AbilityPetPickupAll = 0x40;
-    private const uint AbilityPetBotControlledMask = AbilityPetPickupOn | AbilityPetPickupAll;
     private const uint AbilityPetLegacyFilterMask = 0x07;
     private const int AbilityPetSettingsRetryMs = 2000;
 
@@ -176,15 +175,13 @@ public class PickupManager
         var current = (uint)pet.Settings;
         // Vietnam 188 only has the low three target filters; other clients may have the
         // extended pickup UI (auto-transfer, exclusions and extra filter bits).
+        // Keep the pet pickup option enabled so manual pickup commands are accepted, but
+        // clear every client filter and grab-all bit. A hook drops the client's own auto
+        // pickup requests so only Condition()-approved items are picked.
         var desired =
             Game.ClientType != GameClientType.Vietnam
-                ? current & AbilityPetBotControlledMask
-                : current & ~AbilityPetLegacyFilterMask;
-        if (JustPickMyItems)
-            desired &= ~AbilityPetPickupAll;
-        else
-            desired |= AbilityPetPickupAll;
-
+                ? 0u
+                : current & ~(AbilityPetLegacyFilterMask | AbilityPetPickupAll);
         var inventoryFull = pet.Inventory == null || pet.Inventory.Full;
         if (UseAbilityPet && !inventoryFull)
             desired |= AbilityPetPickupOn;
@@ -231,12 +228,6 @@ public class PickupManager
 
             var pet = Game.Player?.AbilityPet;
             if (pet == null || pet.Inventory == null || pet.Inventory.Full)
-            {
-                RunningAbilityPetPickup = false;
-                return;
-            }
-
-            if (((uint)pet.Settings & AbilityPetPickupOn) == 0)
             {
                 RunningAbilityPetPickup = false;
                 return;
@@ -322,7 +313,7 @@ public class PickupManager
             (PickupRareItems && (byte)e.Rarity >= 2)
             || (PickupBlueItems && (byte)e.Rarity >= 1)
             || (PickupAnyEquips && e.Record.IsEquip)
-            || (PickupQuestItems && e.Record.IsQuest)
+            || (PickupQuestItems && IsQuestCollectible(e))
             || PickupEverything
         )
             return true;
@@ -330,6 +321,53 @@ public class PickupManager
         return applyPickOnlyChar
             ? PickupFilter.Any(p => p.CodeName == e.Record.CodeName && p.PickOnlyChar == pickOnlyChar)
             : PickupFilter.Any(p => p.CodeName == e.Record.CodeName);
+    }
+
+    public static bool IsPickupAllowed(uint itemUniqueId)
+    {
+        if (!SpawnManager.TryGetEntity<SpawnedItem>(itemUniqueId, out var item) || item == null)
+            return false;
+
+        return Condition(item, item.Position, 1000, true, false);
+    }
+
+    private static bool IsQuestCollectible(SpawnedItem item)
+    {
+        if (item.Record.IsQuest)
+            return true;
+
+        var activeQuests = Game.Player?.QuestLog?.ActiveQuests;
+        if (activeQuests == null || activeQuests.Count == 0)
+            return false;
+
+        var itemName = item.Record.GetRealName();
+        if (string.IsNullOrWhiteSpace(itemName))
+            return false;
+
+        var pluralName = itemName + "s";
+        foreach (var quest in activeQuests.Values)
+        {
+            if (quest.Objectives == null)
+                continue;
+
+            foreach (var objective in quest.Objectives)
+            {
+                if (!objective.InProgress || string.IsNullOrWhiteSpace(objective.NameStrId))
+                    continue;
+
+                var objectiveName = Game.ReferenceManager.GetTranslation(objective.NameStrId);
+                if (string.IsNullOrWhiteSpace(objectiveName))
+                    continue;
+
+                if (
+                    objectiveName.IndexOf(itemName, StringComparison.OrdinalIgnoreCase) >= 0
+                    || objectiveName.IndexOf(pluralName, StringComparison.OrdinalIgnoreCase) >= 0
+                )
+                    return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool IsPlayerOrPartyMemberJid(uint jid)

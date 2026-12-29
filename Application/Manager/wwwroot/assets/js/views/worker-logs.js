@@ -131,7 +131,7 @@ export async function refreshWorkerLogs() {
 export function initWorkerLogs({ onShutdown }) {
   if (workerLogFollow) {
     try {
-      workerLogFollow.checked = localStorage.getItem(WORKER_LOG_FOLLOW_KEY) === '1';
+      workerLogFollow.checked = localStorage.getItem(WORKER_LOG_FOLLOW_KEY) !== '0';
     } catch {
       // Ignore storage errors.
     }

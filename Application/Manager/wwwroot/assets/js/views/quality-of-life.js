@@ -5,6 +5,7 @@ const weaponCheckbox = document.getElementById('quality-of-life-enabled');
 const frostWindowToggle = document.getElementById('quality-of-life-frost-window-toggle');
 const frostWindowCheckbox = document.getElementById('quality-of-life-hide-frost-window');
 const abuseSkillRecoveryCheckbox = document.getElementById('quality-of-life-abuse-skill-recovery');
+const wasdTargetReferenceCheckbox = document.getElementById('quality-of-life-wasd-target-reference');
 const wasdDistanceInput = document.getElementById('quality-of-life-wasd-distance');
 
 let loadedProfile = '';
@@ -14,6 +15,7 @@ let savedConfig = {
   weaponSwitching: false,
   hideFrostSecurityUpdateWindow: false,
   abuseSkillRecoveryTimeframe: false,
+  wasdTargetReference: false,
   wasdMoveDistance: 5
 };
 
@@ -21,6 +23,7 @@ function setControlsDisabled(disabled) {
   if (weaponCheckbox) weaponCheckbox.disabled = disabled;
   if (frostWindowCheckbox) frostWindowCheckbox.disabled = disabled;
   if (abuseSkillRecoveryCheckbox) abuseSkillRecoveryCheckbox.disabled = disabled;
+  if (wasdTargetReferenceCheckbox) wasdTargetReferenceCheckbox.disabled = disabled;
   if (wasdDistanceInput) wasdDistanceInput.disabled = disabled;
 }
 
@@ -35,6 +38,7 @@ function applyConfig(config) {
     weaponSwitching: Boolean(config?.weaponSwitching),
     hideFrostSecurityUpdateWindow: Boolean(config?.hideFrostSecurityUpdateWindow),
     abuseSkillRecoveryTimeframe: Boolean(config?.abuseSkillRecoveryTimeframe),
+    wasdTargetReference: Boolean(config?.wasdTargetReference),
     wasdMoveDistance:
       Number.isFinite(Number(config?.wasdMoveDistance)) && Number(config?.wasdMoveDistance) > 0
         ? Number(config.wasdMoveDistance)
@@ -43,6 +47,7 @@ function applyConfig(config) {
   if (weaponCheckbox) weaponCheckbox.checked = savedConfig.weaponSwitching;
   if (frostWindowCheckbox) frostWindowCheckbox.checked = savedConfig.hideFrostSecurityUpdateWindow;
   if (abuseSkillRecoveryCheckbox) abuseSkillRecoveryCheckbox.checked = savedConfig.abuseSkillRecoveryTimeframe;
+  if (wasdTargetReferenceCheckbox) wasdTargetReferenceCheckbox.checked = savedConfig.wasdTargetReference;
   if (wasdDistanceInput) wasdDistanceInput.value = String(savedConfig.wasdMoveDistance);
 }
 
@@ -51,6 +56,7 @@ function collectConfig() {
     weaponSwitching: Boolean(weaponCheckbox?.checked),
     hideFrostSecurityUpdateWindow: Boolean(frostWindowCheckbox?.checked),
     abuseSkillRecoveryTimeframe: Boolean(abuseSkillRecoveryCheckbox?.checked),
+    wasdTargetReference: Boolean(wasdTargetReferenceCheckbox?.checked),
     wasdMoveDistance: readWasdDistance()
   };
 }
@@ -106,6 +112,7 @@ export function initQualityOfLife() {
     weaponCheckbox,
     frostWindowCheckbox,
     abuseSkillRecoveryCheckbox,
+    wasdTargetReferenceCheckbox,
     wasdDistanceInput
   ]) {
     control?.addEventListener('change', () => void saveConfig());

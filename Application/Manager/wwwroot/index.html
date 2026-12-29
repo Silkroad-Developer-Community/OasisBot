@@ -1054,6 +1054,10 @@
               <input id="quality-of-life-abuse-skill-recovery" type="checkbox" />
               <span>Abuse skill recovery window</span>
             </label>
+            <label class="check-row quality-of-life-toggle">
+              <input id="quality-of-life-wasd-target-reference" type="checkbox" />
+              <span>Use current target as WASD reference</span>
+            </label>
             <label class="quality-of-life-number">
               <span>WASD move distance (m)</span>
               <input id="quality-of-life-wasd-distance" type="number" min="0.5" max="100" step="0.5" />
@@ -1094,7 +1098,7 @@
                 <div class="worker-log-toolbar">
                   <span id="worker-log-badge" class="worker-log-badge">No worker</span>
                   <span id="worker-log-meta">0 lines</span>
-                  <label class="check-row worker-log-follow"><input id="worker-log-follow" type="checkbox" /> Always scroll down</label>
+                  <label class="check-row worker-log-follow"><input id="worker-log-follow" type="checkbox" checked /> Always scroll down</label>
                 </div>
                 <pre id="worker-log-output">No worker log loaded.</pre>
               </section>
