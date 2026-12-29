@@ -23,6 +23,13 @@ function resolveView(view) {
   return { view, target };
 }
 
+function ensureActiveViewVisible() {
+  if (viewNav.scrollWidth <= viewNav.clientWidth) return;
+  const active = viewNav.querySelector('button[data-view].active');
+  if (!active) return;
+  active.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+}
+
 function applyViewState() {
   const active = state.activeView;
   const secondary = state.secondaryView && state.secondaryView !== active ? state.secondaryView : '';
@@ -54,6 +61,7 @@ function applyViewState() {
     else button.removeAttribute('aria-pressed');
   }
 
+  ensureActiveViewVisible();
   refreshViewLoading();
   refreshViewStatus();
 }
@@ -180,6 +188,17 @@ export function initNavigation({
     }
     switchView(button.dataset.view);
   });
+  viewNav.addEventListener(
+    'wheel',
+    (event) => {
+      if (viewNav.scrollWidth <= viewNav.clientWidth) return;
+      if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) {
+        viewNav.scrollLeft += event.deltaY;
+        event.preventDefault();
+      }
+    },
+    { passive: false }
+  );
   viewNav.addEventListener('mousedown', (event) => {
     if (event.button === 1 && event.target.closest('button[data-view]')) event.preventDefault();
   });

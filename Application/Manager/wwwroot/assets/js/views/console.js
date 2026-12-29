@@ -24,7 +24,7 @@ const pythonFunctionsCount = document.getElementById('python-functions-count');
 const pythonFunctionsSearch = document.getElementById('python-functions-search');
 const pythonFunctionsList = document.getElementById('python-functions-list');
 const PYTHON_STORAGE_KEY = 'oasisbot.manager.pythonConsoleCode';
-const DEFAULT_PYTHON = `import OasisBot\n\ncharacter = oasisbot.get_character()\nprint("Character:", character.get("name", "unknown"))\n`;
+const DEFAULT_PYTHON = `import oasisbot\n\ncharacter = oasisbot.get_character()\nprint("Character:", character.get("name", "unknown"))\n`;
 
 let callbacks = {};
 let pythonRunning = false;

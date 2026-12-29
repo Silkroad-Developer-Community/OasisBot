@@ -95,12 +95,19 @@ aside {
   align-items: center;
   gap: 10px;
   padding: 16px 10px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: none;
   background: var(--surface-2);
   border-right: 1px solid var(--border);
+}
+#view-nav::-webkit-scrollbar {
+  display: none;
 }
 #view-nav button {
   width: 42px;
   height: 42px;
+  flex: 0 0 42px;
   padding: 0;
   border-color: transparent;
   background: transparent;
@@ -383,10 +390,15 @@ body.peek-view-active #view-nav {
     bottom: 16px;
     left: 50%;
     transform: translateX(-50%);
-    width: auto;
+    width: max-content;
+    max-width: calc(100vw - 16px);
     height: auto;
     flex-direction: row;
+    flex-wrap: nowrap;
     padding: 8px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
     border: 1px solid var(--border-strong);
     border-radius: 999px;
     box-shadow: var(--shadow);
