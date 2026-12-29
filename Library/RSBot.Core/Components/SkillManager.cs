@@ -45,6 +45,13 @@ public static class SkillManager
     public static Dictionary<MonsterRarity, List<SkillInfo>> Skills { get; set; }
 
     /// <summary>
+    ///     Gets or sets attack skill rotations for custom monster groups keyed by monster code name.
+    /// </summary>
+    public static Dictionary<string, List<SkillInfo>> MonsterGroupSkills { get; set; } = new(
+        StringComparer.OrdinalIgnoreCase
+    );
+
+    /// <summary>
     ///     Gets or sets the resurrection skill.
     /// </summary>
     /// <value>
@@ -130,19 +137,36 @@ public static class SkillManager
     ///     Gets the next skill.
     /// </summary>
     /// <returns></returns>
+    public static List<SkillInfo> GetAttackSkillsForEntity(SpawnedEntity entity)
+    {
+        if (entity is SpawnedMonster monster)
+        {
+            var code = monster.Record?.CodeName;
+            if (
+                !string.IsNullOrWhiteSpace(code)
+                && MonsterGroupSkills.TryGetValue(code.Trim(), out var groupSkills)
+                && groupSkills.Count > 0
+            )
+                return groupSkills;
+
+            if (Skills != null && Skills.TryGetValue(monster.Rarity, out var raritySkills) && raritySkills.Count > 0)
+                return raritySkills;
+        }
+
+        if (Skills != null && Skills.TryGetValue(MonsterRarity.General, out var generalSkills) && generalSkills.Count > 0)
+            return generalSkills;
+
+        return null;
+    }
+
     public static SkillInfo GetNextSkill()
     {
         var entity = Game.SelectedEntity;
         if (entity == null)
             return null;
 
-        var rarity = MonsterRarity.General;
-
-        if (entity is SpawnedMonster monster)
-            if (Skills.TryGetValue(monster.Rarity, out var raritySkills) && raritySkills.Count > 0)
-                rarity = monster.Rarity;
-
-        if (!Skills.TryGetValue(rarity, out var availableSkills) || availableSkills.Count == 0)
+        var availableSkills = GetAttackSkillsForEntity(entity);
+        if (availableSkills == null || availableSkills.Count == 0)
             return null;
 
         var distance = Game.Player.Movement.Source.DistanceTo(entity.Movement.Source);
@@ -169,7 +193,7 @@ public static class SkillManager
                 if (_lastIndex > availableSkills.Count - 1)
                     _lastIndex = 0;
 
-                if (!Skills.ContainsKey(rarity) || availableSkills.Count < _lastIndex)
+                if (availableSkills.Count <= _lastIndex)
                     continue;
 
                 var selectedSkill = availableSkills[_lastIndex];
@@ -220,6 +244,20 @@ public static class SkillManager
         if (Skills == null || !Skills.TryGetValue(rarity, out var availableSkills) || availableSkills.Count == 0)
             return null;
 
+        return PeekNextSkillFromList(availableSkills);
+    }
+
+    public static SkillInfo PeekNextSkill(SpawnedEntity entity)
+    {
+        var availableSkills = GetAttackSkillsForEntity(entity);
+        if (availableSkills == null || availableSkills.Count == 0)
+            return null;
+
+        return PeekNextSkillFromList(availableSkills);
+    }
+
+    private static SkillInfo PeekNextSkillFromList(List<SkillInfo> availableSkills)
+    {
         var respectCooldowns = PlayerConfig.Profile?.Training?.RespectCooldowns == true;
         var index = _lastIndex;
         for (var step = 0; step < availableSkills.Count; step++)

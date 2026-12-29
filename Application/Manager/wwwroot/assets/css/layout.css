@@ -514,3 +514,38 @@ body.peek-view-active #view-nav {
     transform: rotate(360deg);
   }
 }
+
+/* Touch and small-screen layout safety */
+#view-panes { max-width: 100%; }
+.view-peek, .view-peek-body, .view-peek-body > .view { min-width: 0; max-width: 100%; }
+#actions { min-width: 0; }
+#actions > * { min-width: 0; max-width: 100%; }
+.actions-buttons { min-width: 0; }
+
+@media (max-width: 900px) {
+  main { padding-left: 12px; padding-right: 12px; }
+  #view-nav { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+  #actions {
+    width: auto;
+    max-width: calc(100vw - 16px);
+    max-height: calc(100dvh - 120px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+  .actions-buttons { flex-wrap: nowrap; max-width: calc(100vw - 32px); overflow-x: auto; }
+  #actions > .actions-buttons > button { width: 44px; height: 44px; }
+  #profile-sidebar, #side-panel { padding: 14px; }
+  #profile-sidebar.collapsed, #side-panel.collapsed { width: 48px; min-width: 48px; height: 48px; padding: 4px; }
+  body.map-view-active #actions {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 140px);
+  }
+}
+
+@media (max-width: 480px) {
+  main { padding-left: 10px; padding-right: 10px; }
+  #view-nav { width: calc(100vw - 16px); max-width: calc(100vw - 16px); justify-content: flex-start; }
+  #view-nav button { flex: 0 0 44px; width: 44px; height: 44px; }
+  .setup-form, #autologin-section { padding: 14px; }
+}

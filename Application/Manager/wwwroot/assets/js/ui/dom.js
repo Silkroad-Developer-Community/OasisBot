@@ -90,6 +90,7 @@ function renderViewStatus() {
   if (!actionsStatusElement) return;
   const value = viewStatuses.get(state.activeView) || (state.secondaryView ? viewStatuses.get(state.secondaryView) : '') || '';
   actionsStatusElement.textContent = value;
+  actionsStatusElement.title = value;
   actionsStatusElement.hidden = !value;
 }
 
@@ -106,6 +107,7 @@ export function refreshViewStatus() {
 
 function clearMessageElement() {
   messageElement.textContent = '';
+  messageElement.title = '';
   messageElement.hidden = true;
   if (!actionsButtons?.childElementCount && actionsStatusElement?.hidden !== false) {
     actionsContainer.hidden = true;
@@ -117,6 +119,7 @@ export function setMessage(text) {
   messageTimer = null;
   const value = String(text ?? '').trim();
   messageElement.textContent = value;
+  messageElement.title = value;
   messageElement.hidden = !value;
   if (value) {
     actionsContainer.hidden = false;

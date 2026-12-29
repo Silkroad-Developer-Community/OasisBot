@@ -59,3 +59,38 @@
 .skills-row.draggable:active { cursor: grabbing; }
 .skills-row.dragging { opacity: 0.45; }
 .skills-row.drag-over { border-color: var(--accent-border); box-shadow: 0 0 0 1px var(--accent-border) inset; }
+
+
+/* Custom monster groups for attack skill configurations */
+.skills-card-actions { flex-wrap: wrap; }
+.skills-card-actions input { min-width: 0; }
+.skills-monster-group-editor {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+.skills-monster-group-editor[hidden] { display: none; }
+.skills-monster-group-grid {
+  display: grid;
+  grid-template-columns: minmax(150px, 210px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+}
+.skills-monster-group-field { display: grid; gap: 5px; min-width: 0; }
+.skills-monster-group-codes { display: grid; gap: 6px; min-width: 0; }
+.skills-monster-group-codes-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; }
+.skills-monster-group-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.skills-monster-group-chips:empty { display: none; }
+.skills-monster-group-empty { margin: 0; color: var(--muted); font-size: 11px; }
+.skills-monster-group-editor .monster-picker-menu { z-index: 1300; }
+.skills-monster-group-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.skills-monster-group-actions .danger-action { color: var(--danger); }
+.skills-monster-group-editor .monster-picker-chip-name { max-width: min(220px, 40vw); }
+.skills-monster-group-editor .monster-picker-chip-code { max-width: min(180px, 30vw); }
+@media (max-width: 700px) {
+  .skills-monster-group-grid { grid-template-columns: 1fr; }
+}

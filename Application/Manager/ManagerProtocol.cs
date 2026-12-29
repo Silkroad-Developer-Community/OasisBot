@@ -393,12 +393,21 @@ internal sealed class ProfileStateResponse
     public string Error { get; set; }
 }
 
+internal sealed class AttackSkillGroupResponse
+{
+    public string Id { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public List<string> MonsterCodes { get; set; } = new();
+    public List<uint> SkillIds { get; set; } = new();
+}
+
 internal sealed class SkillsConfigResponse
 {
     public uint ImbueSkillId { get; set; }
     public uint TeleportSkillId { get; set; }
     public uint ResurrectionSkillId { get; set; }
     public Dictionary<int, List<uint>> AttackSkillsByRarity { get; set; } = new();
+    public List<AttackSkillGroupResponse> AttackSkillGroups { get; set; } = new();
     public List<uint> BuffSkills { get; set; } = new();
     public bool UseSkillsInOrder { get; set; }
     public bool UseDefaultAttack { get; set; } = true;

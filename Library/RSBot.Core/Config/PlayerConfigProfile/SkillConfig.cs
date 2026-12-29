@@ -2,6 +2,14 @@
 
 namespace RSBot.Core.PlayerConfigProfile
 {
+    public class SkillAttackGroup
+    {
+        public string Id { get; set; } = string.Empty;
+        public string Name { get; set; } = string.Empty;
+        public List<string> MonsterCodes { get; set; } = new();
+        public List<uint> SkillIds { get; set; } = new();
+    }
+
     public class SkillConfig
     {
         public const ushort DefaultResDelaySeconds = 120;
@@ -25,6 +33,8 @@ namespace RSBot.Core.PlayerConfigProfile
                 [8] = new(),
                 [9] = new(),
             };
+
+        public List<SkillAttackGroup> AttackSkillGroups { get; set; } = new();
 
         public List<uint> BuffSkills { get; set; } = new();
 

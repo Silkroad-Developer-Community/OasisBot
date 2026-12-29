@@ -326,16 +326,7 @@ internal class AttackBundle : IBundle
         var target = Game.SelectedEntity;
         var skill = _pendingSkill;
         if (skill == null && target != null)
-        {
-            var rarity = MonsterRarity.General;
-            if (
-                target is SpawnedMonster monster
-                && SkillManager.Skills.TryGetValue(monster.Rarity, out var raritySkills)
-                && raritySkills.Count > 0
-            )
-                rarity = monster.Rarity;
-            skill = SkillManager.PeekNextSkill(rarity);
-        }
+            skill = SkillManager.PeekNextSkill(target);
 
         return skill != null ? SkillManager.GetSkillRange(skill) : SkillManager.GetWeaponRange();
     }

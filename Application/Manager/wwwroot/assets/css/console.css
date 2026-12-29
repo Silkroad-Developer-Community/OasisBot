@@ -162,3 +162,38 @@
   .python-console-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 120px; }
   .python-functions-sidebar { max-height: 120px; }
 }
+
+/* Touch and narrow-screen console sizing */
+.console-panel {
+  width: min(680px, calc(100vw - 32px));
+  max-width: 100%;
+  max-height: min(420px, calc(100dvh - 140px));
+}
+.console-header { touch-action: manipulation; }
+.console-tabs { overflow-x: auto; scrollbar-width: none; }
+.console-tabs::-webkit-scrollbar { display: none; }
+.console-tabs button[data-console-tab] { flex: 0 0 auto; }
+
+@media (max-width: 900px) {
+  .console-panel {
+    width: calc(100vw - 24px);
+    height: min(48dvh, 360px);
+    max-height: calc(100dvh - 190px);
+  }
+  #actions .console-panel button,
+  #actions .console-panel .python-function-item,
+  #actions .console-panel .client-options-toggle {
+    width: auto;
+    height: auto;
+    min-height: 34px;
+    padding: 6px 9px;
+  }
+  #actions .console-panel .icon-button { width: 34px; height: 34px; min-width: 34px; padding: 0; }
+  #actions .console-panel button[data-console-tab] { min-height: 34px; }
+}
+
+@media (pointer: coarse) {
+  .console-tabs button[data-console-tab] { min-height: 38px; padding: 0 10px; }
+  #actions .console-panel button[data-console-tab] { min-height: 38px; }
+  .console-header { min-height: 42px; }
+}

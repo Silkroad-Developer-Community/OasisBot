@@ -45,6 +45,7 @@ let configProfile = '';
 let knownMasteries = [];
 let sessionRunning = false;
 let selectedTreeMasteryId = '';
+let treeMasteryUserSelected = false;
 
 function getMasteryKey(mastery) {
   return `${Number(mastery?.id) || 0}:${Number(mastery?.page) || 0}`;
@@ -54,6 +55,7 @@ let saveQueue = Promise.resolve();
 const treeMasterySelect = createIconSelect(treeMasterySelectHost, {
   onChange: (value) => {
     selectedTreeMasteryId = String(value || '');
+    treeMasteryUserSelected = true;
     renderSkillTree();
   }
 });
@@ -138,6 +140,18 @@ function getVisibleTreeMasteries() {
   return (levelingTree?.masteries || []).filter(isMasteryVisibleForCurrentRace);
 }
 
+function getDefaultTreeMastery(visibleMasteries) {
+  if (!visibleMasteries.length) return null;
+  const learnedLevels = new Map(
+    (levelingSkillsData?.masteries || []).map((mastery) => [Number(mastery.id), Number(mastery.level) || 0])
+  );
+  const learned = visibleMasteries
+    .map((mastery) => ({ mastery, level: learnedLevels.get(Number(mastery.id)) || 0 }))
+    .filter((entry) => entry.level > 0)
+    .sort((left, right) => right.level - left.level || String(left.mastery.name || '').localeCompare(String(right.mastery.name || '')));
+  return learned[0]?.mastery || visibleMasteries[0];
+}
+
 function renderMasteryOptions() {
   const selectedIds = new Set(levelingConfig?.selectedMasteryIds || []);
   masteryList.replaceChildren();
@@ -178,14 +192,19 @@ function renderMasteryOptions() {
     checkbox.type = 'checkbox';
     checkbox.value = String(id);
     checkbox.checked = selectedIds.has(id);
+    const masteryLabel = mastery.name || `Mastery #${id}`;
     checkbox.addEventListener('change', () => {
       if (!levelingConfig) return;
+      if (checkbox.checked && !window.confirm(`Enable ${masteryLabel} in masteries to train?`)) {
+        checkbox.checked = false;
+        return;
+      }
       levelingConfig.selectedMasteryIds = readSelectedMasteryIds();
       queueSave();
     });
     const name = document.createElement('span');
     name.className = 'leveling-mastery-name';
-    name.textContent = mastery.name || `Mastery #${id}`;
+    name.textContent = masteryLabel;
     label.append(iconWrap, checkbox, name);
     if (mastery.level !== undefined && mastery.level !== null) {
       const level = document.createElement('span');
@@ -750,8 +769,9 @@ function renderSkillTree() {
     };
   });
 
-  if (!visibleMasteries.some((mastery) => getMasteryKey(mastery) === String(selectedTreeMasteryId))) {
-    selectedTreeMasteryId = getMasteryKey(visibleMasteries[0]);
+  if (!treeMasteryUserSelected || !visibleMasteries.some((mastery) => getMasteryKey(mastery) === String(selectedTreeMasteryId))) {
+    const defaultMastery = getDefaultTreeMastery(visibleMasteries);
+    selectedTreeMasteryId = defaultMastery ? getMasteryKey(defaultMastery) : '';
   }
   treeMasterySelect.setOptions(items, String(selectedTreeMasteryId));
 
@@ -767,6 +787,7 @@ function renderSkillTree() {
 
   treeGrid.replaceChildren();
   const maxColumn = Math.max(0, ...mastery.rows.flatMap((row) => (row.cells || []).map((cell) => Number(cell.column) || 0)));
+  treeGrid.style.setProperty('--tree-columns', String(Math.max(1, maxColumn + 1)));
 
   for (const row of mastery.rows) {
     const rowElement = document.createElement('div');

@@ -33,3 +33,6 @@
 
 .quest-available-heading { margin-top: 16px; }
 .quest-available-heading-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+.quest-list { grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); }
+.quest-dialog, .quest-card { min-width: 0; max-width: 100%; }

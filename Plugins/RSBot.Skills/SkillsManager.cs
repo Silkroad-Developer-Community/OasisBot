@@ -1,4 +1,5 @@
-using System;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using RSBot.Core;
 using RSBot.Core.Components;
@@ -81,6 +82,7 @@ namespace RSBot.Skills
         {
             foreach (var collection in SkillManager.Skills.Values)
                 collection.Clear();
+            SkillManager.MonsterGroupSkills.Clear();
 
             for (var i = 0; i < _numMonsterTypes; i++)
             {
@@ -126,6 +128,36 @@ namespace RSBot.Skills
                             SkillManager.Skills[MonsterRarity.General].Add(skillInfo);
                             continue;
                     }
+                }
+            }
+
+            var groups = PlayerConfig.Profile.Skills.AttackSkillGroups;
+            if (groups == null)
+                return;
+
+            foreach (var group in groups)
+            {
+                if (group?.SkillIds == null || group.MonsterCodes == null || group.MonsterCodes.Count == 0)
+                    continue;
+
+                var groupSkills = new List<SkillInfo>();
+                foreach (var skillId in group.SkillIds)
+                {
+                    var skillInfo = Game.Player.Skills.GetSkillInfoById(skillId);
+                    if (skillInfo != null && !groupSkills.Contains(skillInfo))
+                        groupSkills.Add(skillInfo);
+                }
+
+                if (groupSkills.Count == 0)
+                    continue;
+
+                foreach (var code in group.MonsterCodes)
+                {
+                    var normalized = code?.Trim();
+                    if (string.IsNullOrWhiteSpace(normalized))
+                        continue;
+                    if (!SkillManager.MonsterGroupSkills.ContainsKey(normalized))
+                        SkillManager.MonsterGroupSkills[normalized] = groupSkills;
                 }
             }
         }
@@ -191,6 +223,22 @@ namespace RSBot.Skills
                     skills.RemoveAt(index);
                 else
                     skills[index] = newSkill.Id;
+            }
+
+            if (PlayerConfig.Profile.Skills.AttackSkillGroups != null)
+            {
+                foreach (var group in PlayerConfig.Profile.Skills.AttackSkillGroups)
+                {
+                    if (group?.SkillIds == null)
+                        continue;
+                    var groupIndex = group.SkillIds.IndexOf(oldSkill.Id);
+                    if (groupIndex == -1)
+                        continue;
+                    if (oldSkill.Id == newSkill.Id)
+                        group.SkillIds.RemoveAt(groupIndex);
+                    else
+                        group.SkillIds[groupIndex] = newSkill.Id;
+                }
             }
 
             var buffs = PlayerConfig.Profile.Skills.BuffSkills;

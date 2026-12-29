@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Threading;
 using RSBot.Core;
 using RSBot.Core.Components;
@@ -105,30 +105,23 @@ internal class LoopBundle : IBundle
         if (ScriptManager.Running)
             return;
 
-        var filename = Path.Combine(
-            ScriptManager.InitialDirectory,
-            "Towns",
-            Game.Player.Movement.Source.Region + ".rbs"
-        );
-
-        //The player is in town, therefore, we need to run the town script first.
-        if (!File.Exists(filename))
-        {
-            CheckForWalkbackScript();
-            return;
-        }
-
         if (PlayerConfig.Profile.Protection.StopBotOnReturnToTown)
         {
             Kernel.Bot.Stop();
             return;
         }
 
-        Log.Notify($"Loading townscript [{filename}]...");
+        if (!TownRoutePlanner.TryBuildRoute(out var townCommands, out var routeSummary))
+        {
+            CheckForWalkbackScript();
+            return;
+        }
+
+        Log.Notify($"Starting town route: {routeSummary}");
 
         TownscriptRunning = true;
 
-        ScriptManager.Load(filename);
+        ScriptManager.Load(townCommands);
         ScriptManager.RunScript(false);
 
         if (Running && Config.UseReverse)

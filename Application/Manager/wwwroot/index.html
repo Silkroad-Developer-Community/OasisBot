@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>OasisBot Manager</title>
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="stylesheet" href="/assets/css/base.css" />
@@ -258,10 +258,12 @@
                   <div class="skills-card-header">
                     <h4>Configured attack skills</h4>
                     <div class="skills-card-actions">
-                      <select id="skills-monster-type" aria-label="Monster type"></select>
-                      <button id="skills-clear-attack" type="button" class="skills-clear-button" title="Clear configured attack skills for this monster type">Clear</button>
+                      <select id="skills-monster-type" aria-label="Monster group"></select>
+                      <button id="skills-add-monster-group" type="button" class="skills-clear-button" title="Create a custom monster group with its own attack skills">New group</button>
+                      <button id="skills-clear-attack" type="button" class="skills-clear-button" title="Clear configured attack skills for this monster group">Clear</button>
                     </div>
                   </div>
+                  <div id="skills-monster-group-editor" class="skills-monster-group-editor" hidden></div>
                   <div id="skills-attack-selected" class="skills-list"></div>
                 </article>
                 <article class="skills-card">
@@ -1021,7 +1023,7 @@
                   </div>
                   <div class="map-footer">
                     <span id="map-cursor-coords" class="muted">X: — · Y: —</span>
-                    <span class="muted">Left click selects · Middle drag pans · Right click menu · Wheel zooms</span>
+                    <span class="muted">Click/tap selects · Drag or pinch to pan &amp; zoom · Right-click or long-press for menu</span>
                   </div>
                 </article>
                 <aside id="map-npc-panel" class="map-npc-panel" hidden>

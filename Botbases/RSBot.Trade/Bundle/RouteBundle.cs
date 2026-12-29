@@ -92,9 +92,9 @@ internal class RouteBundle
     }
 
     /// <summary>
-    ///     Checks and runs the townscript.
+    ///     Builds and runs the dynamic town route.
     /// </summary>
-    private string CheckForTownScript()
+    private string[] CheckForTownRoute()
     {
         if (!TradeConfig.UseRouteScripts)
             return null;
@@ -102,18 +102,12 @@ internal class RouteBundle
         if (!TradeConfig.RunTownScript)
             return null;
 
-        var filename = Path.Combine(
-            ScriptManager.InitialDirectory,
-            "Towns",
-            Game.Player.Movement.Source.Region + ".rbs"
-        );
-
-        if (!File.Exists(filename))
+        if (!TownRoutePlanner.TryBuildRoute(out var commands, out var summary))
             return null;
 
-        Log.Notify($"Loading townscript [{filename}]...");
+        Log.Notify($"Starting town route: {summary}");
 
-        return filename;
+        return commands;
     }
 
     /// <summary>
@@ -168,18 +162,18 @@ internal class RouteBundle
         if (Game.Player.Movement.HasDestination)
             return;
 
-        //Run town script
+        //Run dynamic town route
         if (_checkForTownScript && !_lastScriptIsTownScript)
         {
-            CurrentRouteFile = CheckForTownScript();
             _checkForTownScript = false;
+            var townCommands = CheckForTownRoute();
 
-            if (CurrentRouteFile != null)
+            if (townCommands != null && townCommands.Length > 0)
             {
                 _lastScriptIsTownScript = true;
                 TownscriptRunning = true;
 
-                ScriptManager.Load(CurrentRouteFile);
+                ScriptManager.Load(townCommands);
                 Task.Run(() => ScriptManager.RunScript(false));
 
                 Thread.Sleep(100);

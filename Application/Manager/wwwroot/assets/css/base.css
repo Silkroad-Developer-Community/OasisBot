@@ -52,3 +52,53 @@ legend { padding: 0 8px; color: var(--text); font-weight: 600; }
 ::selection { background: var(--accent-bg); color: var(--accent-text); }
 
 .lazy-list-sentinel { grid-column: 1 / -1; width: 100%; height: 1px; min-height: 1px; flex: 1 0 100%; pointer-events: none; }
+
+/* Touch and narrow-screen baseline */
+html { max-width: 100%; -webkit-text-size-adjust: 100%; }
+body { max-width: 100%; overflow-x: hidden; }
+button, a[href], summary, label, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button, a[href], summary, select, textarea, input { touch-action: manipulation; }
+.view, .view > section { min-width: 0; max-width: 100%; }
+img, canvas, svg { max-width: 100%; }
+
+@media (max-width: 640px) {
+  .check-input-row { flex-wrap: wrap; }
+  .inline-number-field { flex: 1 1 auto; }
+  .inline-number-field input[type='number'] { width: 84px; }
+}
+
+@media (pointer: coarse) {
+  #view-nav button,
+  #actions button,
+  .actions-buttons button,
+  .sidebar-actions button,
+  .client-header,
+  .client-profiles .profile-item,
+  .context-menu button,
+  .icon-select-trigger,
+  .icon-select-option,
+  .party-subview-tabs button,
+  .map-toolbar button,
+  .map-npc-tab-button,
+  .map-npc-action-button,
+  .party-actions button,
+  .party-card-head button,
+  .party-add-row > button,
+  .party-buffing-add-row button,
+  .inventory-tab,
+  .quest-action-button,
+  .pet-action-button,
+  .training-area-item,
+  .skills-row,
+  .skills-mastery-summary,
+  .monster-picker-option,
+  .party-player-option {
+    min-height: 44px;
+  }
+  .icon-button { min-width: 40px; min-height: 40px; }
+  .check-row { min-height: 32px; gap: 10px; }
+  input[type='checkbox'], input[type='radio'] { width: 20px; height: 20px; }
+  .context-menu { min-width: min(220px, calc(100vw - 16px)); }
+  .context-menu button { padding: 10px 12px; }
+  .icon-select-option { padding: 10px; }
+}

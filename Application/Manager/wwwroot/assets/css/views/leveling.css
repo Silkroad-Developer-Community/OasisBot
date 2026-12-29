@@ -52,21 +52,35 @@
 .leveling-tree-toolbar label { min-width: 220px; flex: 1; }
 .leveling-tree-toolbar button { flex: 0 0 auto; }
 .leveling-tree-toolbar .icon-select { width: 100%; }
-.leveling-tree-grid { display: grid; gap: 6px; margin-top: 8px; overflow: visible; }
-.leveling-tree-row { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 8px; min-height: 68px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+.leveling-tree-grid { display: grid; gap: 6px; margin-top: 8px; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 2px; }
+.leveling-tree-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 68px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--border);
+  width: max(100%, calc(48px + (var(--tree-columns, 1) * 78px) + ((var(--tree-columns, 1) - 1) * 5px)));
+  min-width: 0;
+}
 .leveling-tree-row:last-child { border-bottom: 0; }
 .leveling-tree-row-head { display: flex; align-items: center; justify-content: flex-start; gap: 0; min-width: 0; margin: 0; padding: 0; cursor: context-menu; }
 .leveling-tree-row-icon { width: 40px; height: 40px; object-fit: contain; flex: 0 0 auto; border: 1px solid var(--border); border-radius: 5px; background: var(--surface-2); }
 .leveling-tree-cells { display: grid; gap: 5px; min-width: 0; }
-.leveling-tree-cell { display: grid; justify-items: center; gap: 3px; min-height: 74px; padding: 6px 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); cursor: context-menu; }
+.leveling-tree-cell { display: grid; justify-items: center; gap: 3px; min-width: 0; min-height: 74px; padding: 6px 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); cursor: context-menu; }
 .leveling-tree-cell:hover { background: var(--surface-3); }
-.leveling-tree-cell.learned { border-color: var(--accent-border); background: var(--accent-bg); }
+.leveling-tree-cell.learned { border-color: var(--accent-border); }
 .leveling-tree-cell .skills-icon, .leveling-tree-cell .skills-icon-fallback { width: 32px; height: 32px; }
 .leveling-tree-cell-name { font-size: 10px; line-height: 1.15; text-align: center; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .leveling-tree-cell-level { color: var(--muted); font-size: 10px; white-space: nowrap; }
 .leveling-tree-cell.learned .leveling-tree-cell-level { color: var(--accent-text); }
 
-.leveling-tree-cell.locked { opacity: 0.42; filter: grayscale(1); }
+.leveling-tree-cell.locked:not(.learned) { opacity: 0.42; }
+.leveling-tree-cell:not(.learned) .skills-icon,
+.leveling-tree-cell:not(.learned) .skills-icon-fallback { filter: grayscale(1); opacity: 0.55; }
+.leveling-tree-cell.learned .skills-icon,
+.leveling-tree-cell.learned .skills-icon-fallback { filter: none; opacity: 1; }
 .leveling-tree-cell.upgradeable { border-color: var(--accent-border); box-shadow: inset 0 0 0 1px var(--accent-border); }
 .leveling-tree-cell.blocked { border-color: var(--border); }
 
@@ -93,3 +107,8 @@
 .leveling-mastery-icon { width: 100%; height: 100%; object-fit: contain; display: block; }
 .leveling-mastery-icon-fallback { color: var(--muted); font-size: 9px; font-weight: 700; }
 .leveling-mastery-name { min-width: 0; overflow-wrap: anywhere; }
+
+.leveling-tree-toolbar label { min-width: min(220px, 100%); }
+.leveling-section, .leveling-tree-panel { min-width: 0; max-width: 100%; }
+
+.leveling-tree-grid::-webkit-scrollbar { height: 6px; }

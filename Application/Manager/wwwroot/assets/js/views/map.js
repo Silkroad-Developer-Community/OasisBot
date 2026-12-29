@@ -2460,15 +2460,31 @@ function updateCursorCoordinates(event) {
 }
 
 function initViewportInteractions() {
-  viewport.addEventListener('click', handleMapClick);
-  viewport.addEventListener('contextmenu', showMapContextMenu);
-  viewport.addEventListener('pointerleave', hideTooltip);
-  viewport.addEventListener('auxclick', (event) => {
-    if (event.button === 1) event.preventDefault();
-  });
-  viewport.addEventListener('pointerdown', (event) => {
-    if (event.button !== 1) return;
-    event.preventDefault();
+  const activePointers = new Map();
+  let pinchState = null;
+  let longPressTimer = null;
+  let suppressClickTimer = null;
+
+  const distanceBetween = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const midpoint = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
+
+  const cancelLongPress = () => {
+    if (longPressTimer != null) {
+      clearTimeout(longPressTimer);
+      longPressTimer = null;
+    }
+  };
+
+  const armSuppressClick = () => {
+    suppressClick = true;
+    clearTimeout(suppressClickTimer);
+    suppressClickTimer = setTimeout(() => {
+      suppressClick = false;
+      suppressClickTimer = null;
+    }, 700);
+  };
+
+  const beginPan = (event) => {
     dragging = true;
     dragMoved = false;
     dragStart = {
@@ -2477,19 +2493,118 @@ function initViewportInteractions() {
       centerX: view.centerX,
       centerY: view.centerY
     };
-    viewport.setPointerCapture?.(event.pointerId);
+  };
+
+  const resetDrag = () => {
+    dragging = false;
+    dragMoved = false;
+    dragStart = null;
+    pinchState = null;
+    viewport.style.cursor = '';
+  };
+
+  viewport.addEventListener('click', handleMapClick);
+  viewport.addEventListener('contextmenu', showMapContextMenu);
+  viewport.addEventListener('pointerleave', hideTooltip);
+  viewport.addEventListener('auxclick', (event) => {
+    if (event.button === 1) event.preventDefault();
+  });
+  viewport.addEventListener('pointerdown', (event) => {
+    if (event.pointerType === 'mouse' && event.button !== 0 && event.button !== 1) return;
+
+    // Left/middle mouse, pen and touch all pan the map. A tap without movement
+    // still selects entities or opens the context menu as before.
+    activePointers.set(event.pointerId, {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY
+    });
+
+    if (activePointers.size === 1) {
+      cancelLongPress();
+      beginPan(event);
+      if (event.pointerType === 'touch') {
+        longPressTimer = setTimeout(() => {
+          longPressTimer = null;
+          if (activePointers.size !== 1 || dragMoved || !dragging) return;
+          dragMoved = true;
+          armSuppressClick();
+          viewport.dispatchEvent(
+            new MouseEvent('contextmenu', {
+              bubbles: true,
+              cancelable: true,
+              clientX: event.clientX,
+              clientY: event.clientY,
+              button: 2
+            })
+          );
+        }, 550);
+      }
+    } else if (activePointers.size === 2) {
+      cancelLongPress();
+      const [first, second] = [...activePointers.values()];
+      pinchState = {
+        distance: Math.max(1, distanceBetween(first, second)),
+        mid: midpoint(first, second)
+      };
+      dragging = false;
+      dragStart = null;
+      dragMoved = true;
+      if (centerPlayerCheckbox?.checked) centerPlayerCheckbox.checked = false;
+    }
+
+    if (event.pointerType === 'mouse' && event.button === 1) event.preventDefault();
+    try {
+      viewport.setPointerCapture?.(event.pointerId);
+    } catch {
+      // Ignore synthetic/ended pointer captures.
+    }
   });
   viewport.addEventListener('pointermove', (event) => {
+    const tracked = activePointers.get(event.pointerId);
+    if (tracked) {
+      tracked.x = event.clientX;
+      tracked.y = event.clientY;
+    }
     updateCursorCoordinates(event);
+
+    if (activePointers.size >= 2) {
+      hideTooltip();
+      const [first, second] = [...activePointers.values()];
+      const distance = Math.max(1, distanceBetween(first, second));
+      const mid = midpoint(first, second);
+      if (pinchState) {
+        const rect = viewport.getBoundingClientRect();
+        const { width, height } = getViewSize();
+        if (rect.width > 0 && rect.height > 0) {
+          view.centerX -= ((mid.x - pinchState.mid.x) / rect.width) * width;
+          view.centerY -= ((mid.y - pinchState.mid.y) / rect.height) * height;
+        }
+        const factor = distance / pinchState.distance;
+        if (Math.abs(factor - 1) > 0.001) {
+          zoomAt(mid.x, mid.y, view.zoom * factor);
+        } else {
+          applyViewBox();
+        }
+        pinchState = { distance, mid };
+      }
+      if (centerPlayerCheckbox?.checked) centerPlayerCheckbox.checked = false;
+      return;
+    }
+
     if (!dragging || !dragStart) {
       updateTooltipFromPointer(event);
       return;
     }
     hideTooltip();
     const rect = viewport.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
     const dx = event.clientX - dragStart.clientX;
     const dy = event.clientY - dragStart.clientY;
-    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) dragMoved = true;
+    if (!dragMoved && Math.hypot(dx, dy) > 6) {
+      dragMoved = true;
+      cancelLongPress();
+    }
     if (dragMoved && centerPlayerCheckbox?.checked) centerPlayerCheckbox.checked = false;
     if (!dragMoved) return;
     const { width, height } = getViewSize();
@@ -2498,21 +2613,45 @@ function initViewportInteractions() {
     applyViewBox();
     viewport.style.cursor = 'grabbing';
   });
-  const endDrag = (event) => {
-    if (!dragging) return;
-    dragging = false;
-    if (dragMoved) {
-      suppressClick = true;
-      setTimeout(() => {
-        suppressClick = false;
-      }, 0);
+  const endPointer = (event) => {
+    const tracked = activePointers.get(event.pointerId);
+    if (!tracked) return;
+    activePointers.delete(event.pointerId);
+    if (activePointers.size === 0) {
+      cancelLongPress();
+      if (dragMoved) armSuppressClick();
+      resetDrag();
+    } else if (activePointers.size === 1 && pinchState) {
+      const [remaining] = [...activePointers.values()];
+      armSuppressClick();
+      pinchState = null;
+      dragging = true;
+      dragMoved = false;
+      dragStart = {
+        clientX: remaining.x,
+        clientY: remaining.y,
+        centerX: view.centerX,
+        centerY: view.centerY
+      };
     }
-    dragStart = null;
-    viewport.style.cursor = '';
-    viewport.releasePointerCapture?.(event.pointerId);
+    try {
+      viewport.releasePointerCapture?.(event.pointerId);
+    } catch {
+      // Ignore already-released captures.
+    }
   };
-  viewport.addEventListener('pointerup', endDrag);
-  viewport.addEventListener('pointercancel', endDrag);
+  viewport.addEventListener('pointerup', endPointer);
+  viewport.addEventListener('pointercancel', (event) => {
+    activePointers.delete(event.pointerId);
+    cancelLongPress();
+    if (activePointers.size === 0) resetDrag();
+    else if (activePointers.size === 1 && pinchState) pinchState = null;
+    try {
+      viewport.releasePointerCapture?.(event.pointerId);
+    } catch {
+      // Ignore already-released captures.
+    }
+  });
   viewport.addEventListener(
     'wheel',
     (event) => {

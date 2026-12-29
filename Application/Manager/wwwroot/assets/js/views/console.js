@@ -487,25 +487,6 @@ export function initConsole(nextCallbacks = {}) {
     event.stopPropagation();
     toggleConsole(false);
   });
-  let pendingHeaderCollapse = false;
-  consoleHeader?.addEventListener('pointerdown', (event) => {
-    if (event.button !== 0 || event.target.closest('button')) {
-      pendingHeaderCollapse = false;
-      return;
-    }
-    pendingHeaderCollapse = true;
-  });
-  consoleHeader?.addEventListener('pointerup', (event) => {
-    if (!pendingHeaderCollapse) return;
-    pendingHeaderCollapse = false;
-    if (event.target.closest('button')) return;
-    setTimeout(() => {
-      if (state.consoleOpen) toggleConsole(false);
-    }, 0);
-  });
-  consoleHeader?.addEventListener('pointercancel', () => {
-    pendingHeaderCollapse = false;
-  });
   consoleHeader?.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       if (event.target.closest('button')) return;

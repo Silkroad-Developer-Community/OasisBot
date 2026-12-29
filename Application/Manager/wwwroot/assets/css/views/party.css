@@ -200,3 +200,24 @@
   .party-listing { grid-template-columns: 34px minmax(0, 1fr); }
   .party-listing-side { grid-column: 1 / -1; justify-content: flex-end; }
 }
+
+/* Touch and overflow containment */
+.party-card, .party-column, .party-layout, .party-matching-layout, .party-buffing-layout { min-width: 0; max-width: 100%; }
+.party-player-menu { min-width: min(280px, calc(100vw - 24px)); max-width: calc(100vw - 16px); }
+.party-invite-inline { min-width: min(360px, 100%); }
+.fieldset, .party-card fieldset { min-width: 0; }
+
+@media (max-width: 640px) {
+  .party-card { padding: 12px; }
+  .party-head-actions { margin-left: 0; }
+  .party-master-picker { width: 100%; }
+  .party-invite-inline > div:first-child { min-width: 0; }
+  .party-buffing-add-row select { flex: 1 1 100%; }
+  .party-add-row { flex-wrap: wrap; }
+  .party-add-row > button { flex: 1 1 auto; }
+}
+
+@media (pointer: coarse) {
+  .party-chip button, .party-buff-chip button { width: 24px; height: 24px; }
+  .party-member-side .icon-button, .party-buffing-member-actions .icon-button, .party-group-row .icon-button { min-width: 36px; min-height: 36px; }
+}

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -62,6 +62,32 @@ internal static partial class ManagerProfileStore
                     config.AttackSkillsByRarity[rarity] = new List<uint>();
             }
 
+            var groupsKey = FindProperty(skills, "AttackSkillGroups");
+            if (groupsKey != null && skills[groupsKey] is JsonArray groupsArray)
+            {
+                foreach (var node in groupsArray)
+                {
+                    if (node is not JsonObject groupObject)
+                        continue;
+
+                    var name = ReadStringProperty(groupObject, "Name")?.Trim() ?? string.Empty;
+                    var codes = ReadStringArray(groupObject, "MonsterCodes").ToList();
+                    var skillIds = ReadUIntArray(groupObject, "SkillIds");
+                    if (string.IsNullOrWhiteSpace(name) && codes.Count == 0 && skillIds.Count == 0)
+                        continue;
+
+                    config.AttackSkillGroups.Add(
+                        new AttackSkillGroupResponse
+                        {
+                            Id = ReadStringProperty(groupObject, "Id")?.Trim() ?? string.Empty,
+                            Name = name,
+                            MonsterCodes = codes,
+                            SkillIds = skillIds,
+                        }
+                    );
+                }
+            }
+
             return config;
         }
     }
@@ -92,6 +118,39 @@ internal static partial class ManagerProfileStore
                 attackDictionary[entry.Key.ToString()] = CreateUIntArray(entry.Value);
             }
             SetProperty(skills, "AttackSkillsByRarity", attackDictionary);
+            var groupsArray = new JsonArray();
+            var seenGroupIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var group in request.AttackSkillGroups ?? new List<AttackSkillGroupResponse>())
+            {
+                if (group == null)
+                    continue;
+
+                var name = (group.Name ?? string.Empty).Trim();
+                if (name.Length > 128)
+                    throw new ArgumentException("Attack skill group names must be 128 characters or fewer.");
+                if (string.IsNullOrWhiteSpace(name))
+                    name = "Monster group";
+
+                var id = (group.Id ?? string.Empty).Trim();
+                if (string.IsNullOrWhiteSpace(id) || !seenGroupIds.Add(id))
+                {
+                    id = Guid.NewGuid().ToString("N");
+                    seenGroupIds.Add(id);
+                }
+
+                var groupObject = new JsonObject
+                {
+                    ["Id"] = id,
+                    ["Name"] = name,
+                    ["MonsterCodes"] = CreateMonsterCodeArray(
+                        (group.MonsterCodes ?? new List<string>()).ToArray(),
+                        "Attack skill group monster codes"
+                    ),
+                    ["SkillIds"] = CreateUIntArray(group.SkillIds),
+                };
+                groupsArray.Add(groupObject);
+            }
+            SetProperty(skills, "AttackSkillGroups", groupsArray);
             SetProperty(skills, "BuffSkills", CreateUIntArray(request.BuffSkills));
 
             SetProperty(skills, "UseSkillsInOrder", JsonValue.Create(request.UseSkillsInOrder));

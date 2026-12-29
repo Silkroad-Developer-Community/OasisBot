@@ -1,5 +1,6 @@
 const MAX_DRAG_DISTANCE = 16;
-const SNAP_RADIUS = 12;
+const CLICK_CORRECTION_WINDOW_MS = 700;
+const DRAG_SUPPRESS_WINDOW_MS = 500;
 
 const CLICKABLE_SELECTOR = [
   'button',
@@ -22,6 +23,10 @@ const CLICKABLE_SELECTOR = [
 let pointerGesture = null;
 let pendingClick = null;
 let suppressCorrection = false;
+let suppressNextClick = false;
+let suppressTimer = null;
+let activeTouchPointers = new Set();
+let multiTouchGesture = false;
 
 function isElement(value) {
   return value instanceof Element;
@@ -63,45 +68,14 @@ function findClickable(target) {
   return isUsableClickable(candidate) ? candidate : null;
 }
 
-function distanceToRect(x, y, rect) {
-  const dx = x < rect.left ? rect.left - x : x > rect.right ? x - rect.right : 0;
-  const dy = y < rect.top ? rect.top - y : y > rect.bottom ? y - rect.bottom : 0;
-  return Math.hypot(dx, dy);
-}
-
-function isBackdrop(target) {
-  return isElement(target) && target.matches('.modal-backdrop');
-}
-
-function findNearestClickable(x, y, radius) {
-  let best = null;
-  let bestDistance = radius + 0.001;
-  let bestArea = Number.POSITIVE_INFINITY;
-
-  for (const element of document.querySelectorAll(CLICKABLE_SELECTOR)) {
-    if (!isUsableClickable(element)) continue;
-
-    const rect = element.getBoundingClientRect();
-    const distance = distanceToRect(x, y, rect);
-    if (distance > radius) continue;
-
-    const area = rect.width * rect.height;
-    if (distance < bestDistance - 0.001 || (Math.abs(distance - bestDistance) <= 0.001 && area < bestArea)) {
-      best = element;
-      bestDistance = distance;
-      bestArea = area;
-    }
+function resolveDesiredTarget(pending) {
+  // Only honour the control that was actually pressed. Searching for nearby
+  // controls caused taps on the main area next to the collapsed sidebar to
+  // activate profile buttons instead.
+  if (pending.downClickable && isUsableClickable(pending.downClickable)) {
+    return pending.downClickable;
   }
-
-  return best;
-}
-
-function resolveDesiredTarget(pending, clickEvent) {
-  if (pending.downClickable && isUsableClickable(pending.downClickable)) return pending.downClickable;
-
-  if (isBackdrop(pending.downTarget) || (clickEvent && isBackdrop(clickEvent.target))) return null;
-
-  return findNearestClickable(pending.upX, pending.upY, SNAP_RADIUS);
+  return null;
 }
 
 function activateElement(element, event) {
@@ -149,8 +123,44 @@ function activateElement(element, event) {
   }
 }
 
+function armSuppressNextClick() {
+  suppressNextClick = true;
+  clearTimeout(suppressTimer);
+  suppressTimer = setTimeout(() => {
+    suppressNextClick = false;
+    suppressTimer = null;
+  }, DRAG_SUPPRESS_WINDOW_MS);
+}
+
+function clearPending() {
+  pointerGesture = null;
+  if (pendingClick) {
+    clearTimeout(pendingClick.timer);
+    pendingClick = null;
+  }
+}
+
+function clearPendingClickOnly() {
+  if (pendingClick) {
+    clearTimeout(pendingClick.timer);
+    pendingClick = null;
+  }
+}
+
 function handleClickCapture(event) {
-  if (suppressCorrection || event.button !== 0) return;
+  if (event.button !== 0) return;
+
+  if (suppressNextClick && event.detail !== 0) {
+    suppressNextClick = false;
+    clearTimeout(suppressTimer);
+    suppressTimer = null;
+    clearPendingClickOnly();
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    return;
+  }
+
+  if (suppressCorrection) return;
 
   const pending = pendingClick;
   if (!pending) return;
@@ -160,7 +170,7 @@ function handleClickCapture(event) {
 
   if (pending.excluded) return;
 
-  const desired = resolveDesiredTarget(pending, event);
+  const desired = resolveDesiredTarget(pending);
   if (!desired) return;
 
   if (desired === event.target || desired.contains(event.target)) return;
@@ -171,10 +181,24 @@ function handleClickCapture(event) {
 }
 
 function handlePointerDown(event) {
+  if (event.pointerType === 'touch') {
+    activeTouchPointers.add(event.pointerId);
+    if (activeTouchPointers.size > 1) {
+      multiTouchGesture = true;
+      clearPending();
+      return;
+    }
+  }
+
+  if (multiTouchGesture) return;
   if (event.button !== 0 || !event.isPrimary) return;
 
-  if (pendingClick) clearTimeout(pendingClick.timer);
-  pendingClick = null;
+  // A fresh touch/click cancels any stale drag-click suppression.
+  suppressNextClick = false;
+  clearTimeout(suppressTimer);
+  suppressTimer = null;
+
+  clearPendingClickOnly();
 
   const downTarget = event.target;
   pointerGesture = {
@@ -196,6 +220,15 @@ function handlePointerMove(event) {
 }
 
 function handlePointerUp(event) {
+  if (event.pointerType === 'touch') {
+    activeTouchPointers.delete(event.pointerId);
+    if (multiTouchGesture) {
+      if (activeTouchPointers.size === 0) multiTouchGesture = false;
+      clearPending();
+      return;
+    }
+  }
+
   if (event.button !== 0) return;
 
   const gesture = pointerGesture;
@@ -203,8 +236,16 @@ function handlePointerUp(event) {
   pointerGesture = null;
 
   const distance = Math.max(gesture.maxDistance, Math.hypot(event.clientX - gesture.startX, event.clientY - gesture.startY));
-  if (gesture.excluded || distance > MAX_DRAG_DISTANCE) return;
+  if (distance > MAX_DRAG_DISTANCE) {
+    clearPendingClickOnly();
+    armSuppressNextClick();
+    return;
+  }
+  if (gesture.excluded) return;
 
+  // Never activate on a timer: on touch devices the browser's compatibility
+  // click can arrive after a 0ms timer, which would toggle controls twice.
+  // Keep the gesture pending only so the real click can be re-targeted.
   const pending = {
     ...gesture,
     upX: event.clientX,
@@ -213,25 +254,16 @@ function handlePointerUp(event) {
   };
   pendingClick = pending;
   pending.timer = setTimeout(() => {
-    if (pendingClick !== pending) return;
-    pendingClick = null;
-    if (pending.excluded) return;
-
-    const desired = resolveDesiredTarget(pending, null);
-    if (desired) activateElement(desired, null);
-  }, 0);
+    if (pendingClick === pending) pendingClick = null;
+  }, CLICK_CORRECTION_WINDOW_MS);
 }
 
 function handlePointerCancel(event) {
-  if (pointerGesture?.pointerId === event.pointerId) pointerGesture = null;
-}
-
-function clearPending() {
-  pointerGesture = null;
-  if (pendingClick) {
-    clearTimeout(pendingClick.timer);
-    pendingClick = null;
+  if (event.pointerType === 'touch') {
+    activeTouchPointers.delete(event.pointerId);
+    if (activeTouchPointers.size === 0) multiTouchGesture = false;
   }
+  if (pointerGesture?.pointerId === event.pointerId) pointerGesture = null;
 }
 
 export function initClickTolerance() {

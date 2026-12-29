@@ -478,7 +478,10 @@ function createShopProductCard(item, selectedGroup) {
     info.className = 'items-shop-info';
     info.append(createTextElement('span', 'items-shop-name', item.name || item.packageCodeName));
     const shopCode = item.packageCodeName || item.itemCodeName || '';
-    info.append(createTextElement('span', 'items-shop-code', item.itemType ? `${shopCode} · ${item.itemType}` : shopCode));
+    const shopCodeText = item.itemType ? `${shopCode} · ${item.itemType}` : shopCode;
+    const shopCodeElement = createTextElement('span', 'items-shop-code', shopCodeText);
+    shopCodeElement.title = shopCodeText;
+    info.append(shopCodeElement);
 
     const maxStack = Math.max(1, Math.trunc(Number(item.maxStack) || 1));
     const remainderMax = maxStack > 1 ? maxStack - 1 : 0;

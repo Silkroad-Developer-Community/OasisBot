@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Net;
 using System.Text.Json;
@@ -22,13 +22,16 @@ internal static class SkillsEndpoints
                         config.AttackSkillsByRarity
                         ?? new System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<uint>>()
                     ).Values.SelectMany(items => items ?? new System.Collections.Generic.List<uint>())
+                )
+                .Concat(
+                    (config.AttackSkillGroups ?? new System.Collections.Generic.List<AttackSkillGroupResponse>())
+                        .SelectMany(group => group?.SkillIds ?? new System.Collections.Generic.List<uint>())
                 );
             var response = new SkillsViewResponse
             {
                 Profile = profile,
                 Config = config,
                 SessionRunning = session != null,
-                SkillReferences = SkillInfoService.GetSkillSummaries(profile, configuredIds),
             };
 
             if (session != null)
@@ -48,6 +51,8 @@ internal static class SkillsEndpoints
                     response.SkillsError = exception.Message;
                 }
             }
+
+            response.SkillReferences = SkillInfoService.GetSkillSummaries(profile, configuredIds);
 
             return ManagerApiResponses.Json(HttpStatusCode.OK, response);
         });

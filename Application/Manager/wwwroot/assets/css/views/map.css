@@ -17,6 +17,8 @@ body.map-view-active #actions {
   position: fixed;
   left: 50%;
   bottom: 14px;
+  width: max-content;
+  max-width: calc(100vw - 16px);
   transform: translateX(-50%);
   flex: 0 0 auto;
   margin: 0;
@@ -248,4 +250,51 @@ body.map-view-active #actions {
     bottom: calc(16px + 60px + 12px);
     z-index: 1400;
   }
+}
+
+/* Touch-friendly map interactions and containment */
+.map-viewport {
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: contain;
+}
+.map-region-chip {
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.map-region-chip span { overflow: hidden; text-overflow: ellipsis; }
+.map-legend { max-height: calc(100% - 24px); overflow: auto; overscroll-behavior: contain; }
+.map-legend-items { max-width: min(520px, calc(100vw - 48px)); }
+.map-main-card { grid-template-rows: auto minmax(0, 1fr) auto; }
+.map-npc-panel-content, .map-npc-panel { overscroll-behavior: contain; }
+
+@media (max-width: 760px) {
+  .map-toolbar { max-height: 34dvh; overflow-y: auto; overscroll-behavior: contain; }
+  .map-zoom-controls { margin-left: 0; }
+  .map-layout.has-npc-panel, .map-layout.has-inspector-panel {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(120px, 42dvh);
+  }
+  .map-layout.has-npc-panel .map-npc-panel,
+  .map-layout.has-inspector-panel .map-npc-panel {
+    max-height: 42dvh;
+  }
+  .map-footer { flex-direction: column; align-items: flex-start; }
+}
+
+.map-info-metric-grid { grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr)); }
+.map-info-grid { grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); }
+.map-info-item-grid { grid-template-columns: repeat(auto-fill, minmax(min(245px, 100%), 1fr)); }
+.map-info-stat-grid { grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr)); }
+.map-info-link-list { grid-template-columns: repeat(auto-fit, minmax(min(230px, 100%), 1fr)); }
+.map-inspector-row { grid-template-columns: minmax(min(110px, 40%), 0.8fr) minmax(0, 1.2fr); }
+
+@media (pointer: coarse) {
+  .map-toolbar button, .map-filter-dropdown > summary, .map-legend > summary { min-height: 40px; }
+  .map-zoom-controls .icon-button { width: 40px; height: 40px; }
+  .map-layer-toggles, .map-type-filters { gap: 8px 12px; }
+  .map-layer-toggles .check-row, .map-type-filters .check-row { min-height: 34px; }
+  .map-tooltip { display: none; }
 }

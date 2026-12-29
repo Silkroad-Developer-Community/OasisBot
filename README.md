@@ -19,7 +19,9 @@ This branch introduces many breaking features, breaks the previous usage flow, p
 - New Leveling and Quality of Life plugin
 - Quest interactions
 - Game option edits
--
+- Skill ID fixes
+- Custom mob groups
+- Dynamic town paths
 
 ## What's fixed
 

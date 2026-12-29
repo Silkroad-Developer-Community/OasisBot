@@ -1,15 +1,16 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using RSBot.Core;
 using RSBot.Core.Components;
 using RSBot.Core.Objects;
 
-namespace RSBot.Training.Bot;
+namespace RSBot.Core.Components;
 
 public static class NavigationManager
 {
@@ -21,6 +22,7 @@ public static class NavigationManager
     private static NavigationLinkage _linkage;
     private static List<NodePathStep> _activePath;
     private static Position _targetPosition;
+    private static List<NavigationObstacle> _obstacles;
 
     // Persisted metadata for logging after clearing heavy linkage data
     private static string _linkageVersion;
@@ -224,8 +226,9 @@ public static class NavigationManager
             sidToNids[sid].Add(kvp.Key);
         }
 
-        var startNodeId = GetNearestNodeId(playerPos, linkage);
-        var endNodeId = GetNearestNodeId(targetPos, linkage);
+        var blockedNodeIds = GetBlockedGateNodeIds(linkage);
+        var startNodeId = GetNearestNodeId(playerPos, linkage, blockedNodeIds);
+        var endNodeId = GetNearestNodeId(targetPos, linkage, blockedNodeIds);
 
         if (startNodeId == null || endNodeId == null)
         {
@@ -242,7 +245,7 @@ public static class NavigationManager
         Log.Notify($"Pathfinding from {startSid} to {endSid}...");
 
         // 2. Build Adjacency in Semantic Space
-        var adjSid = BuildAdjacency(linkage, idToSid, sidToNids, allowTeleport: true);
+        var adjSid = BuildAdjacency(linkage, idToSid, sidToNids, allowTeleport: true, blockedNodeIds);
 
         var path = FindPath(startSid, endSid, adjSid, sidToNids, linkage);
 
@@ -301,14 +304,15 @@ public static class NavigationManager
             sidToNids[sid].Add(kvp.Key);
         }
 
-        var startNodeId = GetNearestNodeId(startPos, linkage);
-        var endNodeId = GetNearestNodeId(targetPos, linkage);
+        var blockedNodeIds = GetBlockedGateNodeIds(linkage);
+        var startNodeId = GetNearestNodeId(startPos, linkage, blockedNodeIds);
+        var endNodeId = GetNearestNodeId(targetPos, linkage, blockedNodeIds);
         if (startNodeId == null || endNodeId == null)
             return false;
         if (!idToSid.TryGetValue(startNodeId, out var startSid) || !idToSid.TryGetValue(endNodeId, out var endSid))
             return false;
 
-        var adjSid = BuildAdjacency(linkage, idToSid, sidToNids, allowTeleport);
+        var adjSid = BuildAdjacency(linkage, idToSid, sidToNids, allowTeleport, blockedNodeIds);
 
         path = FindPath(startSid, endSid, adjSid, sidToNids, linkage);
         return path != null;
@@ -318,7 +322,8 @@ public static class NavigationManager
         NavigationLinkage linkage,
         Dictionary<string, string> idToSid,
         Dictionary<string, List<string>> sidToNids,
-        bool allowTeleport
+        bool allowTeleport,
+        HashSet<string> blockedNodeIds
     )
     {
         var adjSid = new Dictionary<string, List<SemanticEdge>>();
@@ -329,6 +334,8 @@ public static class NavigationManager
         {
             var isTeleport = string.Equals(edge.Type, "teleport", StringComparison.OrdinalIgnoreCase);
             if (isTeleport && !allowTeleport)
+                continue;
+            if (blockedNodeIds.Contains(edge.From) || blockedNodeIds.Contains(edge.To))
                 continue;
             if (!idToSid.TryGetValue(edge.From, out var uSid) || !idToSid.TryGetValue(edge.To, out var vSid))
                 continue;
@@ -438,13 +445,19 @@ public static class NavigationManager
             Log.Debug($"[Navigation] Teleport auto-connect: {connectedCount} linked, {unresolvedCount} left unlinked.");
     }
 
-    private static string GetNearestNodeId(Position pos, NavigationLinkage linkage)
+    private static string GetNearestNodeId(
+        Position pos,
+        NavigationLinkage linkage,
+        HashSet<string> blockedNodeIds
+    )
     {
         string nearestId = null;
         double minDistance = double.MaxValue;
 
         foreach (var kvp in linkage.Nodes)
         {
+            if (blockedNodeIds.Contains(kvp.Key))
+                continue;
             var node = kvp.Value;
             var nodePos = new Position(node.X, node.Y, node.Region);
             var dist = pos.DistanceTo(nodePos);
@@ -574,6 +587,171 @@ public static class NavigationManager
         );
 
         return totalPath;
+    }
+
+    private sealed class NavigationObstacle
+    {
+        public float X { get; init; }
+        public float Y { get; init; }
+        public float Radius { get; init; }
+    }
+
+    private static void EnsureObstacles()
+    {
+        if (_obstacles != null)
+            return;
+
+        var list = new List<NavigationObstacle>();
+        var referenceManager = Game.ReferenceManager;
+        var fileSystem = Game.MediaPk2;
+        if (referenceManager == null || fileSystem == null)
+        {
+            _obstacles = list;
+            return;
+        }
+
+        var buildings = new Dictionary<uint, (string Code, float X, float Y)>();
+        if (
+            fileSystem.TryGetFile(
+                "server_dep\\silkroad\\textdata\\TeleportBuilding.txt",
+                out var buildingFile
+            )
+            && buildingFile != null
+        )
+        {
+            using var stream = buildingFile.OpenRead().GetStream();
+            using var reader = new StreamReader(stream, Encoding.UTF8, true);
+            while (!reader.EndOfStream)
+            {
+                var line = reader.ReadLine();
+                if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith("//", StringComparison.Ordinal))
+                    continue;
+                var parts = line.Split('\t');
+                if (
+                    parts.Length < 46
+                    || parts[0] != "1"
+                    || !uint.TryParse(parts[1], out var buildingId)
+                    || !float.TryParse(
+                        parts[43],
+                        System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        out var x
+                    )
+                    || !float.TryParse(
+                        parts[45],
+                        System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        out var y
+                    )
+                )
+                    continue;
+
+                ushort region;
+                if (!ushort.TryParse(parts[41], out region))
+                {
+                    if (!short.TryParse(parts[41], out var signedRegion))
+                        continue;
+                    region = unchecked((ushort)signedRegion);
+                }
+
+                if ((region & 0x8000) != 0)
+                    continue;
+
+                var sectorX = region & 0xFF;
+                var sectorY = (region >> 8) & 0xFF;
+                var worldX = (sectorX - 135) * 192f + x / 10f;
+                var worldY = (sectorY - 92) * 192f + y / 10f;
+                buildings[buildingId] = (parts[2], worldX, worldY);
+            }
+        }
+
+        foreach (var teleport in referenceManager.TeleportData)
+        {
+            if (teleport == null || teleport.AssocRefObjId == 0)
+                continue;
+            if (!buildings.TryGetValue(teleport.AssocRefObjId, out var building))
+                continue;
+            if (building.Code.IndexOf("GATE", StringComparison.OrdinalIgnoreCase) < 0)
+                continue;
+            list.Add(new NavigationObstacle { X = building.X, Y = building.Y, Radius = 11f });
+        }
+
+        _obstacles = list;
+        if (list.Count > 0)
+            Log.Debug($"[Navigation] Loaded {list.Count} gate obstacle(s) for node filtering.");
+    }
+
+    private static HashSet<string> GetBlockedGateNodeIds(NavigationLinkage linkage)
+    {
+        var blocked = new HashSet<string>(StringComparer.Ordinal);
+        EnsureObstacles();
+        if (_obstacles.Count == 0 || linkage?.Nodes == null)
+            return blocked;
+
+        foreach (var entry in linkage.Nodes)
+        {
+            var node = entry.Value;
+            if (node == null)
+                continue;
+            // Dungeon regions use raw local coordinates, keep their nodes untouched.
+            if ((node.Region & 0x8000) != 0)
+                continue;
+
+            foreach (var obstacle in _obstacles)
+            {
+                var dx = node.X - obstacle.X;
+                var dy = node.Y - obstacle.Y;
+                if (dx * dx + dy * dy < obstacle.Radius * obstacle.Radius)
+                {
+                    blocked.Add(entry.Key);
+                    if (blocked.Count <= 32)
+                        Log.Debug(
+                            $"[Navigation] Filtering gate node '{entry.Key}' at {node.X:0.0}, {node.Y:0.0}."
+                        );
+                    break;
+                }
+            }
+        }
+
+        return blocked;
+    }
+
+    /// <summary>
+    /// Builds script commands that follow a navlink route from one position to another.
+    /// </summary>
+    public static bool TryBuildRouteCommands(
+        Position startPos,
+        Position targetPos,
+        out List<string> commands,
+        bool allowTeleport = true
+    )
+    {
+        commands = new List<string>();
+        if (!TryCalculatePath(startPos, targetPos, out var path, allowTeleport) || path == null)
+            return false;
+
+        var lastPos = startPos;
+        foreach (var step in path)
+        {
+            if (step?.Edge == null)
+                continue;
+
+            if (string.Equals(step.Edge.Type, "teleport", StringComparison.OrdinalIgnoreCase))
+            {
+                if (step.Edge.Dest.GetValueOrDefault() > 0 && !string.IsNullOrWhiteSpace(step.Edge.Npc))
+                {
+                    commands.Add($"teleport {step.Edge.Npc} {step.Edge.Dest}");
+                    lastPos = step.Position;
+                }
+                continue;
+            }
+
+            AddMoveCommands(commands, lastPos, step.Position);
+            lastPos = step.Position;
+        }
+
+        AddMoveCommands(commands, lastPos, targetPos);
+        return commands.Count > 0 || startPos.DistanceTo(targetPos) < 1;
     }
 
     /// <summary>

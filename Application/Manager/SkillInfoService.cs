@@ -16,6 +16,148 @@ internal static partial class SkillInfoService
         IncludeFields = true,
     };
 
+    private static readonly object SkillIndexSync = new();
+    private static readonly Dictionary<string, SkillIndex> SkillIndexes = new(StringComparer.OrdinalIgnoreCase);
+
+    private sealed class SkillIndex
+    {
+        public string Stamp { get; set; }
+        public Dictionary<uint, SkillRecord> ById { get; set; } = new();
+        public Dictionary<string, List<SkillRecord>> ByFamily { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static string GetStamp(string databasePath)
+    {
+        var stampPath = databasePath + ".stamp";
+        return File.Exists(stampPath) ? File.ReadAllText(stampPath).Trim() : string.Empty;
+    }
+
+    private static string GetFamilyKey(SkillRecord skill)
+    {
+        if (skill == null)
+            return null;
+
+        if (!string.IsNullOrWhiteSpace(skill.Basic_Group) && skill.Basic_Group != "xxx")
+            return "g:" + skill.Basic_Group;
+
+        if (skill.GroupID > 0)
+            return "id:" + skill.GroupID;
+
+        if (!string.IsNullOrWhiteSpace(skill.UI_SkillName) && skill.UI_SkillName != "xxx")
+            return "n:" + skill.UI_SkillName;
+
+        return null;
+    }
+
+    private static SkillIndex LoadSkillIndex(string databasePath)
+    {
+        var stamp = GetStamp(databasePath);
+        lock (SkillIndexSync)
+        {
+            if (SkillIndexes.TryGetValue(databasePath, out var cached) && cached.Stamp == stamp)
+                return cached;
+        }
+
+        var index = new SkillIndex { Stamp = stamp };
+        using (var connection = new SqliteConnection(
+                   new SqliteConnectionStringBuilder
+                   {
+                       DataSource = databasePath,
+                       Mode = SqliteOpenMode.ReadOnly,
+                       Pooling = true,
+                   }.ToString()
+               ))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT \"Value\" FROM \"ref_skill\";";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                SkillRecord skill;
+                try
+                {
+                    skill = JsonSerializer.Deserialize<SkillRecord>(reader.GetString(0), JsonOptions);
+                }
+                catch
+                {
+                    continue;
+                }
+
+                if (skill == null || skill.ID == 0)
+                    continue;
+
+                index.ById[skill.ID] = skill;
+                var family = GetFamilyKey(skill);
+                if (family == null)
+                    continue;
+
+                if (!index.ByFamily.TryGetValue(family, out var list))
+                    index.ByFamily[family] = list = new List<SkillRecord>();
+                list.Add(skill);
+            }
+        }
+
+        lock (SkillIndexSync)
+            SkillIndexes[databasePath] = index;
+
+        return index;
+    }
+
+    private static SkillRecord FindHighestLevel(SkillIndex index, string family)
+    {
+        if (family == null || !index.ByFamily.TryGetValue(family, out var candidates))
+            return null;
+
+        return candidates
+            .OrderByDescending(skill => skill.Basic_Level)
+            .ThenByDescending(skill => skill.ID)
+            .FirstOrDefault();
+    }
+
+    private static string FindFamilyInOtherReferences(uint skillId, string activeDatabasePath)
+    {
+        var referenceRoot = Path.Combine(AppContext.BaseDirectory, "Data", "References");
+        if (!Directory.Exists(referenceRoot))
+            return null;
+
+        foreach (var path in Directory.EnumerateFiles(referenceRoot, "*.sqlite"))
+        {
+            if (string.Equals(path, activeDatabasePath, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            try
+            {
+                using var connection = new SqliteConnection(
+                    new SqliteConnectionStringBuilder
+                    {
+                        DataSource = path,
+                        Mode = SqliteOpenMode.ReadOnly,
+                        Pooling = true,
+                    }.ToString()
+                );
+                connection.Open();
+                using var command = connection.CreateCommand();
+                command.CommandText = "SELECT \"Value\" FROM \"ref_skill\" WHERE \"Key\" = $key LIMIT 1;";
+                command.Parameters.Add("$key", SqliteType.Text).Value = skillId.ToString(CultureInfo.InvariantCulture);
+                var value = command.ExecuteScalar() as string;
+                if (string.IsNullOrWhiteSpace(value))
+                    continue;
+
+                var skill = JsonSerializer.Deserialize<SkillRecord>(value, JsonOptions);
+                var family = GetFamilyKey(skill);
+                if (family != null)
+                    return family;
+            }
+            catch
+            {
+                // Ignore unavailable or malformed reference caches.
+            }
+        }
+
+        return null;
+    }
+
     public static SkillReferenceSummary[] GetSkillSummaries(string profile, IEnumerable<uint> skillIds)
     {
         var ids = (skillIds ?? Array.Empty<uint>()).Where(id => id > 0).Distinct().ToArray();
@@ -76,21 +218,18 @@ internal static partial class SkillInfoService
                 }
             }
 
+            var index = LoadSkillIndex(databasePath);
             var result = new List<SkillReferenceSummary>();
-            using var command = connection.CreateCommand();
-            command.CommandText = "SELECT \"Value\" FROM \"ref_skill\" WHERE \"Key\" = $key LIMIT 1;";
-            var keyParameter = command.Parameters.Add("$key", SqliteType.Text);
             foreach (var skillId in ids)
             {
-                keyParameter.Value = skillId.ToString(CultureInfo.InvariantCulture);
-                var value = command.ExecuteScalar() as string;
-                if (string.IsNullOrWhiteSpace(value))
-                    continue;
+                if (!index.ById.TryGetValue(skillId, out var skill))
+                {
+                    var family = FindFamilyInOtherReferences(skillId, databasePath);
+                    skill = FindHighestLevel(index, family);
+                }
 
-                var skill = JsonSerializer.Deserialize<SkillRecord>(value, JsonOptions);
-                if (skill == null)
-                    continue;
-                result.Add(BuildSummary(profile, skill, masteries));
+                if (skill != null)
+                    result.Add(BuildSummary(profile, skill, masteries));
             }
 
             return result.ToArray();
@@ -183,6 +322,13 @@ internal static partial class SkillInfoService
             {
                 connection.Open();
                 skill = LoadSkillRecord(connection, skillId);
+                if (skill == null)
+                {
+                    var index = LoadSkillIndex(databasePath);
+                    var family = FindFamilyInOtherReferences(skillId, databasePath);
+                    skill = FindHighestLevel(index, family);
+                }
+
                 if (skill != null)
                     clientTooltip = BuildClientSkillTooltip(profile, skill, id => LoadSkillRecord(connection, id));
             }
