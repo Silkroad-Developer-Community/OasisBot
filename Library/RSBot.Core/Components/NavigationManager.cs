@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using RSBot.Core;
 using RSBot.Core.Components;
@@ -18,8 +20,25 @@ public static class NavigationManager
         "https://github.com/Silkroad-Developer-Community/Silkroad-NavLink/releases/latest/download/navigation_linkage.json.gz";
     private static readonly string LinkagePath = Path.Combine(Kernel.BasePath, "Data", "navigation_linkage.json");
     private const float TeleportAutoConnectMaxDistance = 100f;
+    private const string ManagerBaseAddress = "http://127.0.0.1:1337/";
+    private static readonly HttpClient ManagerClient = new()
+    {
+        BaseAddress = new Uri(ManagerBaseAddress),
+        Timeout = TimeSpan.FromSeconds(10),
+    };
+    private static readonly JsonSerializerOptions ProtocolJsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        PropertyNameCaseInsensitive = true,
+    };
+    private const int PathCacheMaxEntries = 1024;
+    private static readonly TimeSpan PathCacheTtl = TimeSpan.FromMinutes(10);
     private static readonly object _linkageLock = new();
+    private static readonly object _linkageLoadLock = new();
+    private static readonly object _pathCacheLock = new();
+    private static readonly Dictionary<PathCacheKey, PathCacheEntry> _pathCache = new();
+    private static readonly Dictionary<PathCacheKey, InFlightPathCalculation> _inFlightPathCalculations = new();
     private static NavigationLinkage _linkage;
+    private static int _linkageGeneration;
     private static List<NodePathStep> _activePath;
     private static Position _targetPosition;
     private static List<NavigationObstacle> _obstacles;
@@ -43,52 +62,63 @@ public static class NavigationManager
                 return true;
         }
 
-        try
+        lock (_linkageLoadLock)
         {
-            if (!File.Exists(LinkagePath))
-            {
-                Log.Warn($"navigation linkage file not found at {LinkagePath}");
-                return false;
-            }
-
-            Log.Notify("Loading navigation linkage data...");
-            var json = File.ReadAllText(LinkagePath);
-
-            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
-
-            var linkage = JsonSerializer.Deserialize<NavigationLinkage>(json, options);
-
-            if (linkage == null || linkage.Nodes == null || linkage.Edges == null)
-            {
-                Log.Error("Failed to parse navigation linkage data. Ensure both Nodes and Edges are present.");
-                return false;
-            }
-
             lock (_linkageLock)
             {
                 if (_linkage != null)
                     return true;
-
-                _linkage = linkage;
-
-                // Persist metadata
-                _linkageVersion = _linkage.Version;
-                _linkageDate = _linkage.Date;
-                _linkageCopyright = _linkage.Copyright;
-                _linkageLicense = _linkage.License;
-                _linkageMaintainer = _linkage.Maintainer;
-                _linkageContributors = _linkage.Contributors;
             }
 
-            Log.Notify($"Loaded {linkage.Nodes.Count} nodes and {linkage.Edges.Count} edges.");
-            LogLinkageMetadata();
+            try
+            {
+                if (!File.Exists(LinkagePath))
+                {
+                    Log.Warn($"navigation linkage file not found at {LinkagePath}");
+                    return false;
+                }
 
-            return true;
-        }
-        catch (Exception e)
-        {
-            Log.Error($"Error loading navigation data: {e.Message}");
-            return false;
+                Log.Notify("Loading navigation linkage data...");
+                var json = File.ReadAllText(LinkagePath);
+
+                var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+                var linkage = JsonSerializer.Deserialize<NavigationLinkage>(json, options);
+
+                if (linkage == null || linkage.Nodes == null || linkage.Edges == null)
+                {
+                    Log.Error("Failed to parse navigation linkage data. Ensure both Nodes and Edges are present.");
+                    return false;
+                }
+
+                lock (_linkageLock)
+                {
+                    if (_linkage != null)
+                        return true;
+
+                    _linkage = linkage;
+                    _linkageGeneration++;
+                    ClearPathCache();
+
+                    // Persist metadata
+                    _linkageVersion = _linkage.Version;
+                    _linkageDate = _linkage.Date;
+                    _linkageCopyright = _linkage.Copyright;
+                    _linkageLicense = _linkage.License;
+                    _linkageMaintainer = _linkage.Maintainer;
+                    _linkageContributors = _linkage.Contributors;
+                }
+
+                Log.Notify($"Loaded {linkage.Nodes.Count} nodes and {linkage.Edges.Count} edges.");
+                LogLinkageMetadata();
+
+                return true;
+            }
+            catch (Exception e)
+            {
+                Log.Error($"Error loading navigation data: {e.Message}");
+                return false;
+            }
         }
     }
 
@@ -161,6 +191,8 @@ public static class NavigationManager
             lock (_linkageLock)
             {
                 _linkage = null; // Force reload
+                _linkageGeneration++;
+                ClearPathCache();
             }
             return LoadLinkageData();
         }
@@ -184,24 +216,6 @@ public static class NavigationManager
     /// </summary>
     public static bool CalculatePathToTrainingArea()
     {
-        if (!LoadLinkageData())
-        {
-            Log.Notify("Local navigation data missing. Attempting to fetch from remote...");
-            if (!FetchRemoteLinkageData().GetAwaiter().GetResult())
-            {
-                Log.Error("Could not find or download navigation linkage data.");
-                return false;
-            }
-        }
-
-        NavigationLinkage linkage;
-        lock (_linkageLock)
-        {
-            linkage = _linkage;
-            if (linkage == null)
-                return false;
-        }
-
         var currentArea = PlayerConfig.Profile.Training.Areas.Find(p => p.IsActive);
         if (currentArea == null)
         {
@@ -210,46 +224,9 @@ public static class NavigationManager
         }
 
         var targetPos = new Position(currentArea.Region, currentArea.X, currentArea.Y, currentArea.Z);
-
         var playerPos = Game.Player.Movement.Source;
 
-        // 1. Semantic Mapping: Map every raw ID to its simplified "X_Y_R" semantic name.
-        var idToSid = new Dictionary<string, string>();
-        var sidToNids = new Dictionary<string, List<string>>();
-
-        foreach (var kvp in linkage.Nodes)
-        {
-            var sid = GetSemanticName(kvp.Value.X, kvp.Value.Y, kvp.Value.Region);
-            idToSid[kvp.Key] = sid;
-            if (!sidToNids.ContainsKey(sid))
-                sidToNids[sid] = new List<string>();
-            sidToNids[sid].Add(kvp.Key);
-        }
-
-        var blockedNodeIds = GetBlockedGateNodeIds(linkage);
-        var startNodeId = GetNearestNodeId(playerPos, linkage, blockedNodeIds);
-        var endNodeId = GetNearestNodeId(targetPos, linkage, blockedNodeIds);
-
-        if (startNodeId == null || endNodeId == null)
-        {
-            Log.Warn("Could not find suitable entry/exit nodes for pathfinding.");
-            return false;
-        }
-
-        if (!idToSid.TryGetValue(startNodeId, out var startSid) || !idToSid.TryGetValue(endNodeId, out var endSid))
-        {
-            Log.Warn("Start or end node semantic mapping failed.");
-            return false;
-        }
-
-        Log.Notify($"Pathfinding from {startSid} to {endSid}...");
-
-        // 2. Build Adjacency in Semantic Space
-        var adjSid = BuildAdjacency(linkage, idToSid, sidToNids, allowTeleport: true, blockedNodeIds);
-
-        var path = FindPath(startSid, endSid, adjSid, sidToNids, linkage);
-
-        if (path == null)
+        if (!TryCalculatePath(playerPos, targetPos, out var path, allowTeleport: true) || path == null)
         {
             Log.Warn("No path found to training area.");
             return false;
@@ -259,7 +236,6 @@ public static class NavigationManager
         {
             _activePath = path;
             _targetPosition = targetPos;
-            _linkage = null; // Clear linkage data once path is cached to save memory
         }
 
         return true;
@@ -273,6 +249,90 @@ public static class NavigationManager
         Position targetPos,
         out List<NodePathStep> path,
         bool allowTeleport = true
+    )
+    {
+        return TryCalculatePathRemote(startPos, targetPos, allowTeleport, out path);
+    }
+
+    private static bool TryCalculatePathRemote(
+        Position startPos,
+        Position targetPos,
+        bool allowTeleport,
+        out List<NodePathStep> path
+    )
+    {
+        path = null;
+
+        try
+        {
+            var request = new NavigationPathRequest
+            {
+                Profile = ProfileManager.SelectedProfile,
+                Start = new NavigationPosition
+                {
+                    X = startPos.X,
+                    Y = startPos.Y,
+                    Z = startPos.ZOffset,
+                    Region = startPos.Region.Id,
+                },
+                Target = new NavigationPosition
+                {
+                    X = targetPos.X,
+                    Y = targetPos.Y,
+                    Z = targetPos.ZOffset,
+                    Region = targetPos.Region.Id,
+                },
+                AllowTeleport = allowTeleport,
+            };
+
+            using var response = ManagerClient
+                .PostAsJsonAsync("v1/navigation/path", request, ProtocolJsonOptions)
+                .GetAwaiter()
+                .GetResult();
+            if (!response.IsSuccessStatusCode)
+                return false;
+
+            var result = response
+                .Content.ReadFromJsonAsync<NavigationPathResponse>(ProtocolJsonOptions)
+                .GetAwaiter()
+                .GetResult();
+            if (result == null)
+                return false;
+
+            if (!result.Success || result.Steps == null)
+                return false;
+
+            path = result
+                .Steps.Select(step => new NodePathStep
+                {
+                    NodeId = step.NodeId,
+                    Position = new Position(step.X, step.Y, step.Region) { ZOffset = step.Z },
+                    Edge = new LinkageEdge
+                    {
+                        Type = string.IsNullOrWhiteSpace(step.EdgeType) ? "walk" : step.EdgeType,
+                        Npc = step.Npc,
+                        Dest = step.Dest,
+                    },
+                })
+                .ToList();
+            return true;
+        }
+        catch
+        {
+            path = null;
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Calculates a navlink path using the local linkage cache.
+    /// </summary>
+    public static bool TryCalculatePathLocal(
+        Position startPos,
+        Position targetPos,
+        out List<NodePathStep> path,
+        bool allowTeleport = true,
+        IReadOnlyList<NavigationObstacle> obstacles = null
     )
     {
         path = null;
@@ -304,7 +364,7 @@ public static class NavigationManager
             sidToNids[sid].Add(kvp.Key);
         }
 
-        var blockedNodeIds = GetBlockedGateNodeIds(linkage);
+        var blockedNodeIds = GetBlockedGateNodeIds(linkage, obstacles);
         var startNodeId = GetNearestNodeId(startPos, linkage, blockedNodeIds);
         var endNodeId = GetNearestNodeId(targetPos, linkage, blockedNodeIds);
         if (startNodeId == null || endNodeId == null)
@@ -312,10 +372,170 @@ public static class NavigationManager
         if (!idToSid.TryGetValue(startNodeId, out var startSid) || !idToSid.TryGetValue(endNodeId, out var endSid))
             return false;
 
-        var adjSid = BuildAdjacency(linkage, idToSid, sidToNids, allowTeleport, blockedNodeIds);
+        var blockedKey = string.Join(
+            ",",
+            blockedNodeIds.OrderBy(id => id, StringComparer.Ordinal)
+        );
+        var cacheKey = new PathCacheKey(
+            _linkageGeneration,
+            startNodeId,
+            endNodeId,
+            allowTeleport,
+            blockedKey
+        );
 
-        path = FindPath(startSid, endSid, adjSid, sidToNids, linkage);
-        return path != null;
+        InFlightPathCalculation ownedCalculation = null;
+        lock (_pathCacheLock)
+        {
+            if (TryGetCachedPathLocked(cacheKey, out var cachedPath))
+            {
+                path = CopyPath(cachedPath);
+                return true;
+            }
+
+            if (_inFlightPathCalculations.TryGetValue(cacheKey, out var inFlight))
+            {
+                while (!inFlight.Complete)
+                    Monitor.Wait(_pathCacheLock);
+
+                if (inFlight.Success && inFlight.Path != null)
+                {
+                    path = CopyPath(inFlight.Path);
+                    return true;
+                }
+
+                return false;
+            }
+
+            ownedCalculation = new InFlightPathCalculation();
+            _inFlightPathCalculations[cacheKey] = ownedCalculation;
+        }
+
+        List<NodePathStep> computedPath = null;
+        try
+        {
+            var adjSid = BuildAdjacency(linkage, idToSid, sidToNids, allowTeleport, blockedNodeIds);
+            computedPath = FindPath(startSid, endSid, adjSid, sidToNids, linkage);
+        }
+        finally
+        {
+            lock (_pathCacheLock)
+            {
+                ownedCalculation.Complete = true;
+                ownedCalculation.Success = computedPath != null;
+                ownedCalculation.Path = computedPath;
+                if (
+                    _inFlightPathCalculations.TryGetValue(cacheKey, out var current)
+                    && ReferenceEquals(current, ownedCalculation)
+                )
+                    _inFlightPathCalculations.Remove(cacheKey);
+
+                if (computedPath != null)
+                    AddCachedPathLocked(cacheKey, computedPath);
+
+                Monitor.PulseAll(_pathCacheLock);
+            }
+        }
+
+        if (computedPath == null)
+            return false;
+
+        path = CopyPath(computedPath);
+        return true;
+    }
+
+    private static bool TryGetCachedPathLocked(PathCacheKey key, out List<NodePathStep> path)
+    {
+        path = null;
+        if (!_pathCache.TryGetValue(key, out var entry))
+            return false;
+
+        if (entry.ExpiresAt <= Environment.TickCount64)
+        {
+            _pathCache.Remove(key);
+            return false;
+        }
+
+        path = entry.Path;
+        return true;
+    }
+
+    private static void AddCachedPathLocked(PathCacheKey key, List<NodePathStep> path)
+    {
+        var now = Environment.TickCount64;
+        foreach (
+            var expiredKey in _pathCache
+                .Where(entry => entry.Value.ExpiresAt <= now)
+                .Select(entry => entry.Key)
+                .ToArray()
+        )
+            _pathCache.Remove(expiredKey);
+
+        while (_pathCache.Count >= PathCacheMaxEntries)
+        {
+            var oldest = _pathCache.OrderBy(entry => entry.Value.ExpiresAt).FirstOrDefault();
+            if (oldest.Key == null)
+                break;
+
+            _pathCache.Remove(oldest.Key);
+        }
+
+        _pathCache[key] = new PathCacheEntry
+        {
+            Path = path,
+            ExpiresAt = now + (long)PathCacheTtl.TotalMilliseconds,
+        };
+    }
+
+    private static void ClearPathCache()
+    {
+        lock (_pathCacheLock)
+        {
+            _pathCache.Clear();
+        }
+    }
+
+    private static List<NodePathStep> CopyPath(IEnumerable<NodePathStep> source)
+    {
+        return source
+            .Select(step => new NodePathStep
+            {
+                NodeId = step.NodeId,
+                Position = step.Position,
+                Edge =
+                    step.Edge == null
+                        ? null
+                        : new LinkageEdge
+                        {
+                            From = step.Edge.From,
+                            To = step.Edge.To,
+                            Type = step.Edge.Type,
+                            Npc = step.Edge.Npc,
+                            Dest = step.Edge.Dest,
+                        },
+            })
+            .ToList();
+    }
+
+    private readonly record struct PathCacheKey(
+        int LinkageGeneration,
+        string StartNodeId,
+        string EndNodeId,
+        bool AllowTeleport,
+        string BlockedKey
+    );
+
+    private sealed class PathCacheEntry
+    {
+        public List<NodePathStep> Path { get; init; }
+        public long ExpiresAt { get; init; }
+    }
+
+    private sealed class InFlightPathCalculation
+    {
+        public bool Complete { get; set; }
+        public bool Success { get; set; }
+        public List<NodePathStep> Path { get; set; }
     }
 
     private static Dictionary<string, List<SemanticEdge>> BuildAdjacency(
@@ -589,13 +809,6 @@ public static class NavigationManager
         return totalPath;
     }
 
-    private sealed class NavigationObstacle
-    {
-        public float X { get; init; }
-        public float Y { get; init; }
-        public float Radius { get; init; }
-    }
-
     private static void EnsureObstacles()
     {
         if (_obstacles != null)
@@ -681,11 +894,18 @@ public static class NavigationManager
             Log.Debug($"[Navigation] Loaded {list.Count} gate obstacle(s) for node filtering.");
     }
 
-    private static HashSet<string> GetBlockedGateNodeIds(NavigationLinkage linkage)
+    private static HashSet<string> GetBlockedGateNodeIds(
+        NavigationLinkage linkage,
+        IReadOnlyList<NavigationObstacle> obstacles = null
+    )
     {
         var blocked = new HashSet<string>(StringComparer.Ordinal);
-        EnsureObstacles();
-        if (_obstacles.Count == 0 || linkage?.Nodes == null)
+        if (obstacles == null)
+        {
+            EnsureObstacles();
+            obstacles = _obstacles;
+        }
+        if (obstacles.Count == 0 || linkage?.Nodes == null)
             return blocked;
 
         foreach (var entry in linkage.Nodes)
@@ -697,7 +917,7 @@ public static class NavigationManager
             if ((node.Region & 0x8000) != 0)
                 continue;
 
-            foreach (var obstacle in _obstacles)
+            foreach (var obstacle in obstacles)
             {
                 var dx = node.X - obstacle.X;
                 var dy = node.Y - obstacle.Y;

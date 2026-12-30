@@ -1402,7 +1402,7 @@ internal static class ManagerReferenceService
         return false;
     }
 
-    private static IEnumerable<string> ReadRecordLines(
+    internal static IEnumerable<string> ReadRecordLines(
         PackFileSystem fileSystem,
         string fileName,
         bool listFile,

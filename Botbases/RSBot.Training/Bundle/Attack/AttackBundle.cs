@@ -168,9 +168,6 @@ internal class AttackBundle : IBundle
             if (!PlayerConfig.Profile.Skills.UseDefaultAttack)
                 return;
 
-            if (!TryMoveIntoRange(target, SkillManager.GetWeaponRange()))
-                return;
-
             if (SkillManager.CastAutoAttack())
             {
                 _currentAttackTargetId = target.UniqueId;
@@ -189,10 +186,6 @@ internal class AttackBundle : IBundle
             return;
         }
 
-        var skillRange = SkillManager.GetSkillRange(skill);
-        if (!TryMoveIntoRange(target, skillRange))
-            return;
-
         if (Game.Player.InAction && SkillManager.IsLastCastedBasic)
             SkillManager.CancelAction();
 
@@ -208,35 +201,6 @@ internal class AttackBundle : IBundle
     }
 
     private const float AttackRangeTolerance = 0.75f;
-    private const float MoveDestinationTolerance = 1.5f;
-
-    /// <summary>
-    ///     Moves toward the target when it is outside the attack range.
-    /// </summary>
-    /// <returns><c>true</c> if the target is in range and attacking can continue.</returns>
-    private static bool TryMoveIntoRange(SpawnedBionic target, float range)
-    {
-        if (target == null)
-            return false;
-
-        var distance = target.DistanceToPlayer;
-        if (distance <= range + AttackRangeTolerance)
-            return true;
-
-        if (Game.Player.InAction)
-            return false;
-
-        // Replace any in-progress walk-around movement with movement toward the selected target.
-        var alreadyMovingToTarget =
-            Game.Player.Movement.Moving
-            && Game.Player.Movement.HasDestination
-            && Game.Player.Movement.Destination.DistanceTo(target.Position) <= MoveDestinationTolerance;
-
-        if (!alreadyMovingToTarget)
-            Game.Player.MoveTo(target.Position, false);
-
-        return false;
-    }
 
     /// <summary>
     ///     Refreshes this instance.

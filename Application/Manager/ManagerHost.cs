@@ -51,6 +51,7 @@ internal static class ManagerHost
         ChatEndpoints.Map(router);
         PartyEndpoints.Map(router);
         MapEndpoints.Map(router);
+        NavigationEndpoints.Map(router);
         PetEndpoints.Map(router);
         QuestsEndpoints.Map(router);
         StatisticsEndpoints.Map(router);
