@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -156,6 +156,7 @@ public class ReferenceManager
         RegionInfoManager.Load();
         LoadRegionCodes();
         NavMeshManager.Initialize(Game.DataPk2);
+        NavMeshManager.CacheMissHandler = miss => NavMeshCacheClient.Ensure(ProfileManager.SelectedProfile, miss);
     }
 
     private void LoadRegionCodes()

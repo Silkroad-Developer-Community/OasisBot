@@ -52,6 +52,7 @@ import { createMapRenderer } from './map/map-renderer-webgl.js';
 
 const POLL_INTERVAL_MS = 1000;
 const MAP_STATE_STORAGE_KEY = 'oasisbot.manager.mapState';
+const NAVMESH_MIN_ZOOM = 0.3;
 
 function loadSavedMapState() {
   try {
@@ -95,6 +96,7 @@ const ACTIONABLE_NPC_SERVICES = new Set(['shop', 'storage', 'guild-storage', 'su
 const modeButtons = Array.from(document.querySelectorAll('[data-map-mode]'));
 const showLabelsToggle = document.getElementById('map-show-labels');
 const showGridToggle = document.getElementById('map-show-grid');
+const mapLayerSelect = document.getElementById('map-layer-select');
 const showNavmeshToggle = document.getElementById('map-show-navmesh');
 const zoomInButton = document.getElementById('map-zoom-in');
 const zoomOutButton = document.getElementById('map-zoom-out');
@@ -134,6 +136,7 @@ let currentProfile = '';
 let liveState = null;
 let player = null;
 let entities = [];
+let liveEntities = [];
 let partyMembers = [];
 let localPlayers = [];
 let trainingArea = null;
@@ -142,6 +145,11 @@ let scriptRunning = false;
 let isDungeon = false;
 let dungeonName = '';
 let floorName = '';
+let mapDungeonLayers = [];
+let mapDungeonLayersPromise = null;
+let mapDungeonLayersProfile = '';
+let mapLayer = { type: 'world', key: 'world', label: 'World', dungeonName: '', floorName: '', region: 0 };
+let lastLiveLayerKey = '';
 let hasLoadedState = false;
 let entityElements = new Map();
 let selectedEntity = null;
@@ -163,7 +171,8 @@ let suppressClick = false;
 let staticPoints = { npcs: [], returnPoints: [], groundTeleports: [] };
 let staticPointsPromise = null;
 let staticPointsProfile = '';
-let navmeshCells = [];
+let navmeshObjects = [];
+let navmeshEdges = [];
 let navmeshKey = '';
 let navmeshTimer = null;
 let navmeshRequestInFlight = false;
@@ -1095,6 +1104,8 @@ function loadStaticPoints(profile = state.selectedProfile) {
         groundTeleports: Array.isArray(data?.groundTeleports) ? data.groundTeleports : []
       };
       rebuildNpcServices();
+      rebuildDisplayedEntities();
+      refreshRendererState();
       if (player) void fetchMapState();
     })
     .catch((error) => {
@@ -1102,6 +1113,223 @@ function loadStaticPoints(profile = state.selectedProfile) {
       console.warn('Could not load static map points:', error);
     });
   return staticPointsPromise;
+}
+
+function mapDungeonLayerKey(entry) {
+  return `dungeon:${Number(entry?.region) || 0}:${entry?.floorName || ''}`;
+}
+
+function makeWorldMapLayer() {
+  return { type: 'world', key: 'world', label: 'World', dungeonName: '', floorName: '', region: 0 };
+}
+
+function makeDungeonMapLayer(entry) {
+  const region = Number(entry?.region) || 0;
+  const dungeon = entry?.dungeonName || '';
+  const floor = entry?.floorName || '';
+  const floorLabel = entry?.label || floor;
+  return {
+    type: 'dungeon',
+    key: mapDungeonLayerKey({ region, floorName: floor }),
+    label: [dungeon, floorLabel].filter(Boolean).join(' · ') || `Dungeon ${region}`,
+    dungeonName: dungeon,
+    floorName: floor,
+    region,
+    minX: Number.isFinite(Number(entry?.minX)) ? Number(entry.minX) : NaN,
+    minY: Number.isFinite(Number(entry?.minY)) ? Number(entry.minY) : NaN,
+    maxX: Number.isFinite(Number(entry?.maxX)) ? Number(entry.maxX) : NaN,
+    maxY: Number.isFinite(Number(entry?.maxY)) ? Number(entry.maxY) : NaN
+  };
+}
+
+function getEffectiveMapContext() {
+  if (mapLayer.type === 'dungeon') {
+    return {
+      isDungeon: true,
+      dungeonName: mapLayer.dungeonName,
+      floorName: mapLayer.floorName,
+      region: mapLayer.region
+    };
+  }
+  return { isDungeon: false, dungeonName: '', floorName: '', region: DEFAULT_REGION_ID };
+}
+
+function getLiveLayerKey() {
+  if (!player || !isDungeon) return 'world';
+  return `dungeon:${Number(player.region) || 0}:${floorName || ''}`;
+}
+
+function isLiveLayerSelected() {
+  if (mapLayer.type === 'world') return Boolean(player) && !isDungeon;
+  if (!player || !isDungeon) return false;
+  return (
+    Number(mapLayer.region) === Number(player.region) &&
+    mapLayer.dungeonName === dungeonName &&
+    mapLayer.floorName === floorName
+  );
+}
+
+function populateMapLayerSelect() {
+  if (!mapLayerSelect) return;
+  mapLayerSelect.replaceChildren();
+  const worldOption = document.createElement('option');
+  worldOption.value = 'world';
+  worldOption.textContent = 'World';
+  mapLayerSelect.append(worldOption);
+
+  const groups = new Map();
+  for (const entry of mapDungeonLayers) {
+    if (!entry?.dungeonName || !entry?.floorName) continue;
+    const key = entry.dungeonName;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(entry);
+  }
+  for (const [dungeonNameValue, entries] of groups) {
+    const group = document.createElement('optgroup');
+    group.label = dungeonNameValue;
+    for (const entry of entries) {
+      const option = document.createElement('option');
+      option.value = mapDungeonLayerKey(entry);
+      option.textContent = entry.label || entry.floorName;
+      group.append(option);
+    }
+    mapLayerSelect.append(group);
+  }
+  if (mapLayer.type === 'dungeon' && !Array.from(mapLayerSelect.options).some((option) => option.value === mapLayer.key)) {
+    const option = document.createElement('option');
+    option.value = mapLayer.key;
+    option.textContent = mapLayer.label;
+    mapLayerSelect.append(option);
+  }
+  mapLayerSelect.value = mapLayer.type === 'dungeon' ? mapLayer.key : 'world';
+}
+
+function loadDungeonLayers(profile = state.selectedProfile) {
+  if (!profile) return Promise.resolve();
+  if (mapDungeonLayersPromise && mapDungeonLayersProfile === profile) return mapDungeonLayersPromise;
+  mapDungeonLayersProfile = profile;
+  mapDungeonLayersPromise = dataSource.requestDungeonLayers(profile)
+    .then((data) => {
+      if (mapDungeonLayersProfile !== profile) return;
+      mapDungeonLayers = Array.isArray(data?.layers) ? data.layers : [];
+      populateMapLayerSelect();
+    })
+    .catch((error) => {
+      mapDungeonLayersPromise = null;
+      console.warn('Could not load dungeon layers:', error);
+    });
+  return mapDungeonLayersPromise;
+}
+
+function updateMapLayerChip() {
+  if (mapLayer.type === 'dungeon') {
+    updateRegionChip(mapLayer.label, mapLayer.region);
+  } else if (player) {
+    updateRegionChip(player.regionName, player.region);
+  } else {
+    updateRegionChip('World', DEFAULT_REGION_ID);
+  }
+}
+
+function centerOnSelectedLayer() {
+  if (mapLayer.type !== 'dungeon') {
+    if (player && isLiveLayerSelected()) {
+      const point = toMapPoint(player.x, player.y);
+      centerOnPoint(point.x, point.y);
+    } else {
+      centerOnPoint(sectorCenterX(SECTOR_X_ORIGIN), -sectorCenterY(SECTOR_Y_ORIGIN));
+    }
+    return;
+  }
+  const hasBounds = [mapLayer.minX, mapLayer.minY, mapLayer.maxX, mapLayer.maxY].every(Number.isFinite);
+  if (!hasBounds) {
+    centerOnPoint(0, 0);
+    return;
+  }
+  const spanX = Math.max(80, mapLayer.maxX - mapLayer.minX);
+  const spanY = Math.max(80, mapLayer.maxY - mapLayer.minY);
+  const rect = viewport?.getBoundingClientRect?.();
+  const aspect = rect && rect.width > 0 && rect.height > 0 ? rect.width / rect.height : 1.4;
+  view.zoom = clamp(BASE_VIEW_HEIGHT / (Math.max(spanY, spanX / aspect) * 1.15), MIN_ZOOM, 3);
+  view.centerX = (mapLayer.minX + mapLayer.maxX) / 2;
+  view.centerY = -(mapLayer.minY + mapLayer.maxY) / 2;
+  applyViewBox();
+}
+
+function applyMapLayer(layer, { center = false } = {}) {
+  const next = layer?.type === 'dungeon' ? layer : makeWorldMapLayer();
+  const changed = mapLayer.key !== next.key || mapLayer.type !== next.type;
+  mapLayer = next;
+  if (mapLayerSelect) mapLayerSelect.value = mapLayer.type === 'dungeon' ? mapLayer.key : 'world';
+  rebuildDisplayedEntities();
+  updateMapLayerChip();
+  if (changed) {
+    clearNavmesh();
+    if (showNavmeshToggle?.checked) scheduleNavmeshRefresh();
+  }
+  if (center) centerOnSelectedLayer();
+  refreshRendererState();
+  applyViewBox();
+}
+
+function selectMapLayerByKey(key, options = {}) {
+  if (key === 'world') {
+    applyMapLayer(makeWorldMapLayer(), options);
+    return;
+  }
+  const entry = mapDungeonLayers.find((item) => mapDungeonLayerKey(item) === key);
+  if (entry) applyMapLayer(makeDungeonMapLayer(entry), options);
+}
+
+function getDungeonLayerMenuItemsForLink(link) {
+  if (!link) return [];
+  const region = Number(link.region) || 0;
+  const isDungeon = Boolean(link.dungeon) || (region & 0x8000) !== 0;
+  if (!isDungeon) return [];
+  const name = link.name || link.code || `Region ${region}`;
+  const layers = mapDungeonLayers.filter((entry) => Number(entry?.region) === region);
+  if (!layers.length) {
+    return [{ label: `${name} (map unavailable)`, icon: 'map', disabled: true, action: () => {} }];
+  }
+  if (layers.length === 1) {
+    return [
+      {
+        label: name,
+        icon: 'map',
+        action: () => selectMapLayerByKey(mapDungeonLayerKey(layers[0]), { center: true })
+      }
+    ];
+  }
+  return [
+    {
+      label: name,
+      icon: 'map',
+      submenu: layers.map((layer) => ({
+        label: layer.label || layer.floorName || `Floor ${layer.region}`,
+        icon: 'layers',
+        action: () => selectMapLayerByKey(mapDungeonLayerKey(layer), { center: true })
+      }))
+    }
+  ];
+}
+
+function syncMapLayerToLive() {
+  const liveKey = getLiveLayerKey();
+  if (liveKey === lastLiveLayerKey) return;
+  lastLiveLayerKey = liveKey;
+  if (liveKey === 'world') {
+    if (mapLayer.type !== 'world') {
+      applyMapLayer(makeWorldMapLayer(), { center: Boolean(centerPlayerCheckbox?.checked) });
+    }
+    return;
+  }
+  const entry = mapDungeonLayers.find((item) => mapDungeonLayerKey(item) === liveKey);
+  const next = entry
+    ? makeDungeonMapLayer(entry)
+    : makeDungeonMapLayer({ region: player?.region, dungeonName, floorName });
+  if (mapLayer.key !== next.key) {
+    applyMapLayer(next, { center: Boolean(centerPlayerCheckbox?.checked) });
+  }
 }
 
 function createStaticEntity(item, index, category, extra = {}) {
@@ -1190,12 +1418,13 @@ function getNpcServiceDisplayName(service) {
   }
 }
 
-function getStaticEntitiesForPlayer() {
-  if (!player) return [];
-  const isDungeon = Boolean(liveState?.isDungeon);
-  const currentRegion = Number(player.region) || 0;
+function getStaticEntitiesForLayer() {
+  const layer = getEffectiveMapContext();
+  const isDungeonLayer = layer.isDungeon;
+  const currentRegion = Number(layer.region) || 0;
   const result = [];
-  const include = (item) => (isDungeon ? Boolean(item.dungeon) && Number(item.region) === currentRegion : !item.dungeon);
+  const include = (item) =>
+    isDungeonLayer ? Boolean(item.dungeon) && Number(item.region) === currentRegion : !item.dungeon;
   let index = 0;
   for (const npc of staticPoints.npcs) {
     if (!include(npc)) continue;
@@ -1216,12 +1445,11 @@ function getStaticEntitiesForPlayer() {
   return result;
 }
 
-function mergeStaticEntities(liveEntities) {
-  const staticEntities = getStaticEntitiesForPlayer();
-  if (!staticEntities.length) return liveEntities;
-  const merged = [...liveEntities];
+function mergeStaticEntities(liveList = [], staticEntities = getStaticEntitiesForLayer()) {
+  if (!staticEntities.length) return liveList;
+  const merged = [...liveList];
   for (const candidate of staticEntities) {
-    const duplicate = liveEntities.some((live) => {
+    const duplicate = liveList.some((live) => {
       if (!live || Number(live.region) !== Number(candidate.region)) return false;
       if (candidate.category === 'unique-spawn') {
         return live.category === 'monster' && live.servername === candidate.servername && Math.hypot(live.x - candidate.x, live.y - candidate.y) <= 120;
@@ -1233,6 +1461,14 @@ function mergeStaticEntities(liveEntities) {
     if (!duplicate) merged.push(candidate);
   }
   return merged;
+}
+
+function rebuildDisplayedEntities() {
+  const liveList = isLiveLayerSelected() ? liveEntities : [];
+  entities = mergeStaticEntities(liveList);
+  if (selectedEntity && !entities.some((entity) => getEntityKey(entity) === selectedEntity)) {
+    selectedEntity = null;
+  }
 }
 
 function setStatus(text, sticky = false) {
@@ -1792,7 +2028,8 @@ function applyState(rawState) {
   };
 
   liveState = rawState;
-  entities = mergeStaticEntities(normalizeEntities(rawState.entities, player, getNpcServicesForCode));
+  liveEntities = normalizeEntities(rawState.entities, player, getNpcServicesForCode);
+  rebuildDisplayedEntities();
   partyMembers = Array.isArray(rawState.partyMembers)
     ? rawState.partyMembers
         .filter((member) => member && member.name && Number.isFinite(Number(member.x)) && Number.isFinite(Number(member.y)))
@@ -1842,18 +2079,17 @@ function applyState(rawState) {
   const nextIsDungeon = Boolean(rawState.isDungeon);
   const nextDungeonName = rawState.dungeonName || '';
   const nextFloorName = rawState.floorName || '';
-  const mapContextChanged = isDungeon !== nextIsDungeon || dungeonName !== nextDungeonName || floorName !== nextFloorName;
   isDungeon = nextIsDungeon;
   dungeonName = nextDungeonName;
   floorName = nextFloorName;
-
-  updateRegionChip(isDungeon && floorName ? `${player.regionName} · ${floorName}` : player.regionName, player.region);
+  syncMapLayerToLive();
+  updateMapLayerChip();
 
   const firstLoad = !hasLoadedState;
   const regionChanged = previousPlayer && previousPlayer.region !== player.region;
   hasLoadedState = true;
-  void firstLoad; void regionChanged; void mapContextChanged;
-  if (centerPlayerCheckbox?.checked) centerOnPlayer();
+  void firstLoad; void regionChanged;
+  if (centerPlayerCheckbox?.checked && isLiveLayerSelected()) centerOnPlayer();
 
   const navigationMoving = Boolean(rawState.navigationMoving);
   if (navigationMoving) {
@@ -1894,7 +2130,8 @@ async function fetchMapState() {
       clearPendingNpcAction();
       closeNpcPanel();
       player = null;
-      entities = [];
+      liveEntities = [];
+      rebuildDisplayedEntities();
       partyMembers = [];
       localPlayers = [];
       trainingArea = null;
@@ -1905,7 +2142,7 @@ async function fetchMapState() {
       floorName = '';
         hasLoadedState = false;
       clearRoute();
-      updateRegionChip('', DEFAULT_REGION_ID);
+      updateMapLayerChip();
       setStatus(lastSessionError);
       refreshRendererState();
       return;
@@ -1931,6 +2168,7 @@ export async function refreshMap() {
   if (!mapSection) return;
   const profile = state.selectedProfile || '';
   void loadStaticPoints(profile);
+  void loadDungeonLayers(profile);
   mapSection.hidden = !profile;
   if (!profile) {
     dataSource.disconnect();
@@ -1940,6 +2178,7 @@ export async function refreshMap() {
     closeNpcPanel();
     liveState = null;
     player = null;
+    liveEntities = [];
     entities = [];
     partyMembers = [];
     localPlayers = [];
@@ -1949,6 +2188,12 @@ export async function refreshMap() {
     isDungeon = false;
     dungeonName = '';
     floorName = '';
+    mapDungeonLayers = [];
+    mapDungeonLayersPromise = null;
+    mapDungeonLayersProfile = '';
+    lastLiveLayerKey = '';
+    mapLayer = makeWorldMapLayer();
+    populateMapLayerSelect();
     hasLoadedState = false;
     selectedEntity = null;
     clearRoute();
@@ -1965,6 +2210,7 @@ export async function refreshMap() {
     closeNpcPanel();
     liveState = null;
     player = null;
+    liveEntities = [];
     entities = [];
     partyMembers = [];
     localPlayers = [];
@@ -1974,12 +2220,19 @@ export async function refreshMap() {
     isDungeon = false;
     dungeonName = '';
     floorName = '';
+    mapDungeonLayers = [];
+    mapDungeonLayersPromise = null;
+    mapDungeonLayersProfile = '';
+    lastLiveLayerKey = '';
+    mapLayer = makeWorldMapLayer();
+    populateMapLayerSelect();
+    void loadDungeonLayers(profile);
     hasLoadedState = false;
     selectedEntity = null;
     clearRoute();
     view = getStoredMapView(profile) || previousView || defaultMapView();
     if (previousView) view.zoom = previousView.zoom;
-    updateRegionChip('', DEFAULT_REGION_ID);
+    updateMapLayerChip();
     applyViewBox();
     refreshMapPresentation();
   }
@@ -2005,8 +2258,8 @@ function centerOnPoint(mapX, mapY) {
 }
 
 function centerOnPlayer() {
-  if (!player) {
-    centerOnPoint(sectorCenterX(SECTOR_X_ORIGIN), -sectorCenterY(SECTOR_Y_ORIGIN));
+  if (!player || !isLiveLayerSelected()) {
+    centerOnSelectedLayer();
     return;
   }
   const point = toMapPoint(player.x, player.y);
@@ -2022,22 +2275,25 @@ function getVisibleWorldBounds() {
 }
 
 function buildRendererState() {
+  const layer = getEffectiveMapContext();
+  const liveMatches = isLiveLayerSelected();
   return {
     view,
     profile: state.selectedProfile || '',
     clientKey: resolveMapClientKey(state.selectedProfile || ''),
-    isDungeon,
-    dungeonName,
-    floorName,
-    player,
+    isDungeon: layer.isDungeon,
+    dungeonName: layer.dungeonName,
+    floorName: layer.floorName,
+    player: liveMatches ? player : null,
     entities,
-    partyMembers,
-    localPlayers,
-    trainingArea,
-    scriptRoute,
-    scriptRunning,
-    activeRoute,
-    navmeshCells,
+    partyMembers: liveMatches ? partyMembers : [],
+    localPlayers: liveMatches ? localPlayers : [],
+    trainingArea: liveMatches ? trainingArea : null,
+    scriptRoute: liveMatches ? scriptRoute : [],
+    scriptRunning: liveMatches && scriptRunning,
+    activeRoute: liveMatches ? activeRoute : null,
+    navmeshObjects,
+    navmeshEdges,
     showLabels: showLabelsToggle ? showLabelsToggle.checked : true,
     showGrid: showGridToggle ? showGridToggle.checked : true,
     showNavmesh: Boolean(showNavmeshToggle?.checked),
@@ -2070,9 +2326,20 @@ function clearRoute() {
   refreshRendererState();
 }
 
+function clearNavmesh() {
+  navmeshObjects = [];
+  navmeshEdges = [];
+  navmeshKey = '';
+  refreshRendererState();
+}
+
 function scheduleNavmeshRefresh() {
   if (!showNavmeshToggle?.checked) return;
   clearTimeout(navmeshTimer);
+  if (view.zoom < NAVMESH_MIN_ZOOM) {
+    if (navmeshObjects.length || navmeshEdges.length || navmeshKey) clearNavmesh();
+    return;
+  }
   navmeshTimer = setTimeout(() => {
     navmeshTimer = null;
     void refreshNavmesh();
@@ -2080,29 +2347,40 @@ function scheduleNavmeshRefresh() {
 }
 
 async function refreshNavmesh() {
-  if (!showNavmeshToggle?.checked || !state.selectedProfile) {
-    navmeshCells = [];
-    navmeshKey = '';
-    refreshRendererState();
+  if (!showNavmeshToggle?.checked || !state.selectedProfile || view.zoom < NAVMESH_MIN_ZOOM) {
+    clearNavmesh();
     return;
   }
   if (navmeshRequestInFlight) return;
   const size = getViewSize();
   const centerX = view.centerX;
   const centerY = -view.centerY;
-  const radius = Math.round(Math.max(60, Math.min(240, Math.max(size.width, size.height) * 0.7)));
-  const key = `${Math.round(centerX / 24)}:${Math.round(centerY / 24)}:${radius}`;
+  const radius = Math.round(Math.max(60, Math.min(1400, Math.hypot(size.width, size.height) / 2 + 16)));
+  const layer = getEffectiveMapContext();
+  const context = {
+    isDungeon: layer.isDungeon,
+    region: layer.isDungeon ? layer.region : 0,
+    floorName: layer.floorName
+  };
+  const key = `${Math.round(centerX / 24)}:${Math.round(centerY / 24)}:${radius}:${context.isDungeon ? context.region : 0}:${context.floorName || ''}`;
   if (key === navmeshKey) return;
   navmeshRequestInFlight = true;
   try {
-    const response = await dataSource.requestNavmesh(centerX, centerY, radius, state.selectedProfile);
-    if (!showNavmeshToggle?.checked) return;
+    const response = await dataSource.requestNavmesh(
+      centerX,
+      centerY,
+      radius,
+      state.selectedProfile,
+      context
+    );
+    if (!showNavmeshToggle?.checked || view.zoom < NAVMESH_MIN_ZOOM) return;
     navmeshKey = key;
-    navmeshCells = Array.isArray(response?.data?.cells) ? response.data.cells : [];
+    const payload = response?.objects !== undefined ? response : response?.data || {};
+    navmeshObjects = Array.isArray(payload.objects) ? payload.objects : [];
+    navmeshEdges = Array.isArray(payload.edges) ? payload.edges : [];
     refreshRendererState();
   } catch (error) {
-    navmeshCells = [];
-    refreshRendererState();
+    clearNavmesh();
     setStatus(error.message, true);
   } finally {
     navmeshRequestInFlight = false;
@@ -2249,6 +2527,7 @@ function showTrackedPlayerMenu(event, kindLabel, data, summaryItems, detailLoade
 function showMapContextMenu(event) {
   event.preventDefault();
   event.stopPropagation();
+  const liveActive = isLiveLayerSelected();
   const hit = renderer?.hitTest(event.clientX, event.clientY, 4);
   if (hit?.kind === 'entity' && hit.entity) {
     const entity = hit.entity;
@@ -2267,73 +2546,88 @@ function showMapContextMenu(event) {
         action: () => void copyEntityDetails(entity)
       }
     );
-    if (isReturnPointGate(entity)) {
-      items.push({ separator: true });
-      items.push({
-        label: 'Set as return point',
-        icon: 'map-pin',
-        action: () => void setReturnPoint(entity)
-      });
-    }
-    const npcServices = getNpcServices(entity).filter((service) => ACTIONABLE_NPC_SERVICES.has(service));
-    if (npcServices.length) {
-      const inRange = isNpcInRange(entity);
-      items.push({ separator: true });
-      for (const service of npcServices) {
+    if (liveActive) {
+      if (isReturnPointGate(entity)) {
+        items.push({ separator: true });
         items.push({
-          label: `${inRange ? 'Open' : 'Travel & open'} ${getNpcServiceDisplayName(service)}`,
-          icon: service === 'shop' ? 'shopping-cart' : service === 'supplies' ? 'package' : 'archive',
-          action: () => void requestNpcService(entity, service)
+          label: 'Set as return point',
+          icon: 'map-pin',
+          action: () => void setReturnPoint(entity)
         });
       }
-    }
-    items.push(
-      { separator: true },
-      {
-        label: `Move to ${entity.name}`,
-        icon: 'mouse-pointer-click',
-        action: () => issueMove({ x: entity.x, y: entity.y, region: entity.region, name: entity.name }, 'direct')
-      },
-      {
-        label: 'Move with navlink',
-        icon: 'route',
-        action: () => issueMove({ x: entity.x, y: entity.y, region: entity.region, name: entity.name }, 'navlink')
-      },
-      {
-        label: 'Move without teleporting',
-        icon: 'footprints',
-        action: () => issueMove({ x: entity.x, y: entity.y, region: entity.region, name: entity.name }, 'no-teleport')
+      const npcServices = getNpcServices(entity).filter((service) => ACTIONABLE_NPC_SERVICES.has(service));
+      if (npcServices.length) {
+        const inRange = isNpcInRange(entity);
+        items.push({ separator: true });
+        for (const service of npcServices) {
+          items.push({
+            label: `${inRange ? 'Open' : 'Travel & open'} ${getNpcServiceDisplayName(service)}`,
+            icon: service === 'shop' ? 'shopping-cart' : service === 'supplies' ? 'package' : 'archive',
+            action: () => void requestNpcService(entity, service)
+          });
+        }
       }
-    );
-    if (entity.category === 'return-point' && entity.returnPointId) {
-      items.push({
-        label: 'Set as reverse scroll specified point',
-        icon: 'map-pin',
-        action: () => void setReverseScrollPoint(entity)
-      });
-      items.push({
-        label: 'Teleport to return point',
-        icon: 'door-open',
-        action: () => void executeReturnPoint(entity)
-      });
-    }
-    items.push({
-      label: 'Set training area',
-      icon: 'flag',
-      action: () => void setTrainingArea(entity.x, entity.y, entity.region, entity.name)
-    });
-
-    if (entity.category === 'teleporter' && entity.links.length) {
-      items.push({ separator: true });
-      items.push({
-        label: 'Teleport actions',
-        icon: 'door-open',
-        submenu: entity.links.map((link) => ({
-          label: `${link.zone || `Destination ${link.targetId}`} · ${link.regionName || `Region ${link.region}`} · ${link.fee}g`,
+      items.push(
+        { separator: true },
+        {
+          label: `Move to ${entity.name}`,
+          icon: 'mouse-pointer-click',
+          action: () => issueMove({ x: entity.x, y: entity.y, region: entity.region, name: entity.name }, 'direct')
+        },
+        {
+          label: 'Move with navlink',
+          icon: 'route',
+          action: () => issueMove({ x: entity.x, y: entity.y, region: entity.region, name: entity.name }, 'navlink')
+        },
+        {
+          label: 'Move without teleporting',
+          icon: 'footprints',
+          action: () => issueMove({ x: entity.x, y: entity.y, region: entity.region, name: entity.name }, 'no-teleport')
+        }
+      );
+      if (entity.category === 'return-point' && entity.returnPointId) {
+        items.push({
+          label: 'Set as reverse scroll specified point',
           icon: 'map-pin',
-          action: () => executeTeleport(entity, link)
-        }))
+          action: () => void setReverseScrollPoint(entity)
+        });
+        items.push({
+          label: 'Teleport to return point',
+          icon: 'door-open',
+          action: () => void executeReturnPoint(entity)
+        });
+      }
+      items.push({
+        label: 'Set training area',
+        icon: 'flag',
+        action: () => void setTrainingArea(entity.x, entity.y, entity.region, entity.name)
       });
+
+      if (entity.category === 'teleporter' && entity.links.length) {
+        items.push({ separator: true });
+        items.push({
+          label: 'Teleport actions',
+          icon: 'door-open',
+          submenu: entity.links.map((link) => ({
+            label: `${link.zone || `Destination ${link.targetId}`} · ${link.regionName || `Region ${link.region}`} · ${link.fee}g`,
+            icon: 'map-pin',
+            action: () => executeTeleport(entity, link)
+          }))
+        });
+      }
+
+    }
+
+    if (entity.category === 'ground-teleport' && entity.links.length) {
+      const dungeonItems = entity.links.flatMap((link) => getDungeonLayerMenuItemsForLink(link));
+      if (dungeonItems.length) {
+        items.push({ separator: true });
+        items.push({
+          label: 'View dungeon map',
+          icon: 'map',
+          submenu: dungeonItems
+        });
+      }
     }
 
     items.push({ separator: true });
@@ -2399,10 +2693,16 @@ function showMapContextMenu(event) {
     return;
   }
 
-  if (!player) {
+  const world = screenToWorldPoint(event.clientX, event.clientY);
+  if (!liveActive) {
+    const layer = getEffectiveMapContext();
     mapContextMenu.show(event.clientX, event.clientY, [
+      ...createLocationInfoItems(world.x, world.y, layer.isDungeon ? layer.region : player?.region || DEFAULT_REGION_ID),
+      { separator: true },
       {
-        label: 'Start a worker and connect a character to move',
+        label: player
+          ? 'Viewing another layer — switch to the live layer to move'
+          : 'Start a worker and connect a character to move',
         icon: 'info',
         disabled: true,
         action: () => {}
@@ -2411,7 +2711,6 @@ function showMapContextMenu(event) {
     return;
   }
 
-  const world = screenToWorldPoint(event.clientX, event.clientY);
   const items = [
     ...createLocationInfoItems(world.x, world.y, player.region),
     { separator: true },
@@ -2705,9 +3004,7 @@ function bindControls() {
     persistMapState();
   });
   showNavmeshToggle?.addEventListener('change', () => {
-    navmeshKey = '';
-    navmeshCells = [];
-    refreshRendererState();
+    clearNavmesh();
     if (showNavmeshToggle.checked) scheduleNavmeshRefresh();
     persistMapState();
   });
@@ -2721,6 +3018,9 @@ function bindControls() {
     const rect = viewport.getBoundingClientRect();
     zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, view.zoom / 1.2);
     if (centerPlayerCheckbox?.checked) centerOnPlayer();
+  });
+  mapLayerSelect?.addEventListener('change', () => {
+    selectMapLayerByKey(mapLayerSelect.value, { center: true });
   });
   centerPlayerCheckbox?.addEventListener('change', () => {
     if (centerPlayerCheckbox.checked) centerOnPlayer();
@@ -2785,7 +3085,10 @@ export function initMap() {
       centerOnPoint(target.x, target.y);
     });
   });
-  if (state.selectedProfile) void loadStaticPoints();
+  if (state.selectedProfile) {
+    void loadStaticPoints();
+    void loadDungeonLayers();
+  }
   initViewportInteractions();
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(() => {

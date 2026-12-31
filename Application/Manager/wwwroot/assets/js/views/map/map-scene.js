@@ -230,12 +230,11 @@ function buildPartyAndLocalShapes(scene, state, shapes, buckets, player) {
 }
 
 function buildEntityShapes(scene, state, shapes, buckets, player) {
-  if (!player) return;
   const filters = state.filters || {};
   const bucketSize = 64;
   const trackedPlayerNames = new Set(
     [
-      player.name,
+      player?.name,
       ...(state.partyMembers || []).map((member) => member?.name),
       ...(state.localPlayers || []).map((local) => local?.name)
     ]
@@ -533,7 +532,8 @@ export function buildMapScene(state) {
     shapes,
     lines,
     spatial: { bucketSize: 64, buckets },
-    navmeshCells: state.showNavmesh ? state.navmeshCells || [] : [],
+    navmeshObjects: state.showNavmesh ? state.navmeshObjects || [] : [],
+    navmeshEdges: state.showNavmesh ? state.navmeshEdges || [] : [],
     trainingArea: state.trainingArea
   };
 }

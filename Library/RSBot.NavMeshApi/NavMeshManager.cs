@@ -1,6 +1,8 @@
 ﻿using System.Diagnostics;
+using System.IO;
 using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
+using System.Text;
 using RSBot.FileSystem;
 using RSBot.NavMeshApi.Dungeon;
 using RSBot.NavMeshApi.Mathematics;
@@ -14,6 +16,10 @@ public static class NavMeshManager
     private const int NORMAL_CACHE_SIZE = 256;
 
     private static IFileSystem _dataFileSystem;
+    private static string _navCacheRoot;
+
+    public static Func<NavMeshCacheMiss, bool> CacheMissHandler { get; set; }
+    public static string CacheRoot => _navCacheRoot;
 
     public static ObjectIndex ObjectIndex { get; } = new ObjectIndex();
     public static RegionManager RegionManager { get; } = new RegionManager();
@@ -31,6 +37,15 @@ public static class NavMeshManager
     public static void Initialize(IFileSystem dataFileSystem)
     {
         _dataFileSystem = dataFileSystem;
+        _navCacheRoot = null;
+        try
+        {
+            _navCacheRoot = NavMeshCachePaths.GetCacheRoot(dataFileSystem?.BasePath);
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"NavMesh cache root unavailable: {exception.Message}");
+        }
 
         LoadMapInfo("NavMesh\\MapInfo.mfo");
         LoadObjectIndex("NavMesh\\Object.ifo");
@@ -181,6 +196,15 @@ public static class NavMeshManager
 
     public static NavMeshObj LoadNavMeshObj(string fileName)
     {
+        if (string.IsNullOrWhiteSpace(fileName))
+            return null;
+        if (TryLoadObjectFromCache(GetObjectPathCacheFile(fileName), out var cachedObj))
+            return cachedObj;
+
+        RequestCacheMiss(new NavMeshCacheMiss(NavMeshCacheResourceKind.ObjectPath, objectPath: fileName));
+        if (TryLoadObjectFromCache(GetObjectPathCacheFile(fileName), out cachedObj))
+            return cachedObj;
+
         switch (fileName[fileName.Length - 1])
         {
             case /*cp*/
@@ -358,27 +382,55 @@ public static class NavMeshManager
             return false;
         }
 
-        if (!_terrainCache.TryGetValue(region, out terrain))
+        if (_terrainCache.TryGetValue(region, out terrain))
+            return terrain != null;
+
+        if (TryLoadTerrainFromCache(region, out terrain))
         {
-            terrain = LoadNavMeshTerrain($"navmesh\\nv_{(ushort)region:X4}.nvm", region);
             _regionCache[region] = terrain;
             _terrainCache[region] = terrain;
+            return true;
         }
+
+        RequestCacheMiss(new NavMeshCacheMiss(NavMeshCacheResourceKind.Terrain, region: region));
+        if (TryLoadTerrainFromCache(region, out terrain))
+        {
+            _regionCache[region] = terrain;
+            _terrainCache[region] = terrain;
+            return true;
+        }
+
+        terrain = LoadNavMeshTerrain($"navmesh\\nv_{(ushort)region:X4}.nvm", region);
+        _regionCache[region] = terrain;
+        _terrainCache[region] = terrain;
         return terrain != null;
     }
 
     public static bool TryGetNavMeshObj(int index, out NavMeshObj obj)
     {
-        if (!_objectCache.TryGetValue(index, out obj))
-        {
-            var objectIndex = ObjectIndex[index];
-            if (objectIndex == null)
-                return false;
+        if (_objectCache.TryGetValue(index, out obj))
+            return obj != null;
 
-            _objectCache[index] = obj = LoadNavMeshObj(objectIndex.Path);
-            obj.IndexFlag = objectIndex.Flag;
+        if (TryLoadObjectFromCache(GetObjectIndexCacheFile(index), out obj))
+        {
+            _objectCache[index] = obj;
+            return true;
         }
 
+        RequestCacheMiss(new NavMeshCacheMiss(NavMeshCacheResourceKind.ObjectIndex, objectIndex: index));
+        if (TryLoadObjectFromCache(GetObjectIndexCacheFile(index), out obj))
+        {
+            _objectCache[index] = obj;
+            return true;
+        }
+
+        var objectIndex = ObjectIndex[index];
+        if (objectIndex == null)
+            return false;
+
+        _objectCache[index] = obj = LoadNavMeshObj(objectIndex.Path);
+        if (obj != null)
+            obj.IndexFlag = objectIndex.Flag;
         return obj != null;
     }
 
@@ -390,17 +442,271 @@ public static class NavMeshManager
             return false;
         }
 
-        if (!_dungeonCache.TryGetValue(region, out dungeon))
-        {
-            var dungeonInfo = DungeonInfo[region];
-            if (dungeonInfo == null)
-                return false;
+        if (_dungeonCache.TryGetValue(region, out dungeon))
+            return dungeon != null;
 
-            dungeon = LoadNavMeshDungeon(dungeonInfo, region);
+        if (TryLoadDungeonFromCache(region, out dungeon))
+        {
             _regionCache[region] = dungeon;
             _dungeonCache[region] = dungeon;
+            return true;
         }
 
+        RequestCacheMiss(new NavMeshCacheMiss(NavMeshCacheResourceKind.Dungeon, region: region));
+        if (TryLoadDungeonFromCache(region, out dungeon))
+        {
+            _regionCache[region] = dungeon;
+            _dungeonCache[region] = dungeon;
+            return true;
+        }
+
+        var dungeonInfo = DungeonInfo[region];
+        if (dungeonInfo == null)
+            return false;
+
+        dungeon = LoadNavMeshDungeon(dungeonInfo, region);
+        _regionCache[region] = dungeon;
+        _dungeonCache[region] = dungeon;
         return dungeon != null;
+    }
+
+    public static bool TryReadDataTextFile(string fileName, out string content)
+    {
+        content = null;
+        if (_dataFileSystem == null || string.IsNullOrWhiteSpace(fileName))
+            return false;
+        if (!_dataFileSystem.TryGetFile(fileName, out var file) || file == null)
+            return false;
+        using var stream = file.OpenRead().GetStream();
+        using var reader = new StreamReader(stream, Encoding.UTF8, true);
+        content = reader.ReadToEnd();
+        return true;
+    }
+
+    public static bool TryReadDungeonMetadata(
+        RID region,
+        out BoundingBoxF boundingBox,
+        out IReadOnlyDictionary<int, string> floorLabels
+    )
+    {
+        boundingBox = default;
+        floorLabels = null;
+        if (_dataFileSystem == null || !region.IsDungeon)
+            return false;
+        var path = DungeonInfo[region];
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+        if (!_dataFileSystem.TryGetFile(path, out var file) || file == null)
+            return false;
+        using var stream = file.OpenRead().GetStream();
+        return NavMeshDungeon.TryReadMetadata(stream, out boundingBox, out floorLabels);
+    }
+
+    public static bool EnsureTerrainCached(RID region)
+    {
+        if (IsCacheFileCurrent(GetTerrainCacheFile(region), 0x5254564E))
+            return true;
+        if (!TryGetNavMeshTerrain(region, out var terrain) || terrain == null)
+            return false;
+        return WriteTerrainCache(region, terrain);
+    }
+
+    public static bool EnsureDungeonCached(RID region)
+    {
+        if (IsCacheFileCurrent(GetDungeonCacheFile(region), 0x55444F4E))
+            return true;
+        if (!TryGetNavMeshDungeon(region, out var dungeon) || dungeon == null)
+            return false;
+        return WriteDungeonCache(region, dungeon);
+    }
+
+    public static bool EnsureObjectIndexCached(int index)
+    {
+        if (IsCacheFileCurrent(GetObjectIndexCacheFile(index), 0x424F564E))
+            return true;
+        if (!TryGetNavMeshObj(index, out var obj) || obj == null)
+            return false;
+        return WriteObjectCache(GetObjectIndexCacheFile(index), obj);
+    }
+
+    public static bool EnsureObjectPathCached(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+        if (IsCacheFileCurrent(GetObjectPathCacheFile(path), 0x424F564E))
+            return true;
+        var obj = LoadNavMeshObj(path);
+        if (obj == null)
+            return false;
+        return WriteObjectCache(GetObjectPathCacheFile(path), obj);
+    }
+
+    private static bool IsCacheFileCurrent(string path, int magic)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return false;
+        try
+        {
+            using var stream = File.OpenRead(path);
+            using var reader = new BinaryReader(stream);
+            return reader.ReadInt32() == magic
+                && reader.ReadInt32() == NavMeshCachePaths.FormatVersion;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static void RequestCacheMiss(NavMeshCacheMiss miss)
+    {
+        var handler = CacheMissHandler;
+        if (handler == null)
+            return;
+        try
+        {
+            handler(miss);
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"NavMesh cache request failed: {exception.Message}");
+        }
+    }
+
+    private static string GetTerrainCacheFile(RID region)
+    {
+        return string.IsNullOrWhiteSpace(_navCacheRoot)
+            ? null
+            : NavMeshCachePaths.GetTerrainFile(_navCacheRoot, region);
+    }
+
+    private static string GetDungeonCacheFile(RID region)
+    {
+        return string.IsNullOrWhiteSpace(_navCacheRoot)
+            ? null
+            : NavMeshCachePaths.GetDungeonFile(_navCacheRoot, region);
+    }
+
+    private static string GetObjectIndexCacheFile(int index)
+    {
+        return string.IsNullOrWhiteSpace(_navCacheRoot)
+            ? null
+            : NavMeshCachePaths.GetObjectIndexFile(_navCacheRoot, index);
+    }
+
+    private static string GetObjectPathCacheFile(string path)
+    {
+        return string.IsNullOrWhiteSpace(_navCacheRoot) || string.IsNullOrWhiteSpace(path)
+            ? null
+            : NavMeshCachePaths.GetObjectPathFile(_navCacheRoot, path);
+    }
+
+    private static bool TryLoadTerrainFromCache(RID region, out NavMeshTerrain terrain)
+    {
+        terrain = null;
+        var path = GetTerrainCacheFile(region);
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return false;
+        try
+        {
+            using var stream = File.OpenRead(path);
+            using var reader = new BinaryReader(stream);
+            var result = new NavMeshTerrain(region);
+            result.LoadCache(reader);
+            terrain = result;
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"Could not load cached terrain {region}: {exception.Message}");
+            return false;
+        }
+    }
+
+    private static bool TryLoadDungeonFromCache(RID region, out NavMeshDungeon dungeon)
+    {
+        dungeon = null;
+        var path = GetDungeonCacheFile(region);
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return false;
+        try
+        {
+            using var stream = File.OpenRead(path);
+            using var reader = new BinaryReader(stream);
+            var result = new NavMeshDungeon(region);
+            result.LoadCache(reader);
+            dungeon = result;
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"Could not load cached dungeon {region}: {exception.Message}");
+            return false;
+        }
+    }
+
+    private static bool TryLoadObjectFromCache(string path, out NavMeshObj obj)
+    {
+        obj = null;
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return false;
+        try
+        {
+            using var stream = File.OpenRead(path);
+            using var reader = new BinaryReader(stream);
+            var result = new NavMeshObj();
+            result.LoadCache(reader);
+            obj = result;
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"Could not load cached navmesh object '{path}': {exception.Message}");
+            return false;
+        }
+    }
+
+    private static bool WriteTerrainCache(RID region, NavMeshTerrain terrain)
+    {
+        var path = GetTerrainCacheFile(region);
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+        return WriteCache(path, terrain.SaveCache);
+    }
+
+    private static bool WriteDungeonCache(RID region, NavMeshDungeon dungeon)
+    {
+        var path = GetDungeonCacheFile(region);
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+        return WriteCache(path, dungeon.SaveCache);
+    }
+
+    private static bool WriteObjectCache(string path, NavMeshObj obj)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+        return WriteCache(path, obj.SaveCache);
+    }
+
+    private static bool WriteCache(string path, Action<BinaryWriter> writerAction)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
+            using (var stream = File.Create(temporaryPath))
+            using (var writer = new BinaryWriter(stream))
+            {
+                writerAction(writer);
+            }
+            File.Move(temporaryPath, path, true);
+            return true;
+        }
+        catch (Exception exception)
+        {
+            Debug.WriteLine($"Could not write navmesh cache '{path}': {exception.Message}");
+            return false;
+        }
     }
 }

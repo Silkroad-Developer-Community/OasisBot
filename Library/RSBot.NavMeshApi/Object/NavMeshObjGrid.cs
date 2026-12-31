@@ -1,7 +1,11 @@
-﻿using System.Diagnostics;
+﻿using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
 using System.Numerics;
 using RSBot.NavMeshApi.Extensions;
 using RSBot.NavMeshApi.Helper;
+using RSBot.NavMeshApi.Edges;
 using RSBot.NavMeshApi.Mathematics;
 
 namespace RSBot.NavMeshApi.Object;
@@ -81,6 +85,52 @@ public class NavMeshObjGrid
                 tile.AddGlobalEdge(_obj.GlobalEdges[index]);
             }
 
+            _tiles[i] = tile;
+        }
+    }
+
+
+    internal void SaveCache(BinaryWriter writer)
+    {
+        writer.Write(this.Origin.X);
+        writer.Write(this.Origin.Y);
+        writer.Write(this.Width);
+        writer.Write(this.Height);
+        writer.Write(_tiles?.Length ?? 0);
+        if (_tiles == null)
+            return;
+        foreach (var tile in _tiles)
+        {
+            var edges = tile?.GlobalEdges?.ToList() ?? new List<NavMeshEdgeGlobal>();
+            writer.Write(edges.Count);
+            foreach (var edge in edges)
+                writer.Write(edge.Index);
+        }
+    }
+
+    internal void LoadCache(BinaryReader reader)
+    {
+        this.Origin = new Vector2(reader.ReadSingle(), reader.ReadSingle());
+        this.Width = reader.ReadInt32();
+        this.Height = reader.ReadInt32();
+        this.Rectangle = new RectangleF(
+            this.Origin.X,
+            this.Origin.Y,
+            this.Width * NavMeshObjGridTile.Width,
+            this.Height * NavMeshObjGridTile.Height
+        );
+        var tileCount = reader.ReadInt32();
+        _tiles = new NavMeshObjGridTile[tileCount];
+        for (var i = 0; i < tileCount; i++)
+        {
+            var tile = new NavMeshObjGridTile(this, i);
+            var edgeCount = reader.ReadInt32();
+            for (var ii = 0; ii < edgeCount; ii++)
+            {
+                var index = reader.ReadInt32();
+                if (index >= 0 && index < _obj.GlobalEdges.Count)
+                    tile.AddGlobalEdge(_obj.GlobalEdges[index]);
+            }
             _tiles[i] = tile;
         }
     }

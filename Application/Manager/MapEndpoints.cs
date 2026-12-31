@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -57,6 +57,23 @@ internal sealed class MapNavmeshRequest
     public float X { get; set; }
     public float Y { get; set; }
     public float Radius { get; set; } = 120;
+    public bool IsDungeon { get; set; }
+    public ushort Region { get; set; }
+    public string FloorName { get; set; }
+}
+
+internal sealed class NavMeshCacheEnsureRequest
+{
+    public string Profile { get; set; }
+    public string Kind { get; set; }
+    public ushort Region { get; set; }
+    public int ObjectIndex { get; set; }
+    public string ObjectPath { get; set; }
+}
+
+internal sealed class NavMeshGenerateRequest
+{
+    public string Profile { get; set; }
 }
 
 internal sealed class MapReturnPointRequest
@@ -252,25 +269,62 @@ internal static class MapEndpoints
             );
         });
 
-        router.MapPost("/v1/profiles/{profile}/map/navmesh", async context =>
+        router.MapGet("/v1/profiles/{profile}/map/dungeons", context =>
+        {
+            var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            return ManagerApiResponses.Json(
+                HttpStatusCode.OK,
+                new { layers = ManagerNavMeshService.GetDungeonLayers(profile) }
+            );
+        });
+
+        router.MapGet("/v1/navmesh/generate", context =>
+        {
+            return ManagerApiResponses.Json(
+                HttpStatusCode.OK,
+                ManagerNavMeshService.GetGenerationStatus()
+            );
+        });
+
+        router.MapPost("/v1/navmesh/generate", context =>
+        {
+            var request = context.ReadJson<NavMeshGenerateRequest>();
+            if (request == null || string.IsNullOrWhiteSpace(request.Profile))
+                return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "A profile is required.");
+
+            var profile = ManagerProfileStore.ResolveExistingProfile(request.Profile);
+            return ManagerApiResponses.Json(
+                HttpStatusCode.OK,
+                ManagerNavMeshService.StartGeneration(profile)
+            );
+        });
+
+        router.MapPost("/v1/navmesh/cache/ensure", context =>
+        {
+            var request = context.ReadJson<NavMeshCacheEnsureRequest>();
+            if (request == null || string.IsNullOrWhiteSpace(request.Profile))
+                return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "A profile is required.");
+
+            var profile = ManagerProfileStore.ResolveExistingProfile(request.Profile);
+            ManagerNavMeshService.EnsureNavigationCache(
+                profile,
+                request.Kind,
+                request.Region,
+                request.ObjectIndex,
+                request.ObjectPath
+            );
+            return ManagerApiResponses.Json(HttpStatusCode.OK, new { ensured = true });
+        });
+
+        router.MapPost("/v1/profiles/{profile}/map/navmesh", context =>
         {
             var request = context.ReadJson<MapNavmeshRequest>();
             if (request == null)
                 return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "Navmesh details are required.");
 
             var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
-            var session = FindSession(context, profile);
-            if (session == null)
-                throw new InvalidOperationException("Start a worker to inspect the navmesh.");
-
-            var radius = Math.Clamp(request.Radius <= 0 ? 120f : request.Radius, 20f, 500f);
-            var command =
-                "map-navmesh "
-                + $"{request.X.ToString("R", CultureInfo.InvariantCulture)} "
-                + $"{request.Y.ToString("R", CultureInfo.InvariantCulture)} "
-                + $"{radius.ToString("R", CultureInfo.InvariantCulture)}";
-            var workerResponse = await context.Services.SendAsync(session.Id, command).ConfigureAwait(false);
-            return ManagerApiResponses.Worker(workerResponse);
+            var geometry = ManagerNavMeshService.GetGeometry(profile, request);
+            return ManagerApiResponses.Json(HttpStatusCode.OK, geometry);
         });
 
         router.MapPost("/v1/profiles/{profile}/map/return-point", async context =>

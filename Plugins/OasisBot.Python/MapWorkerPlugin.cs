@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -15,11 +15,7 @@ using RSBot.Core.Objects;
 using RSBot.Core.Objects.Party;
 using RSBot.Core.Objects.Spawn;
 using RSBot.Core.Plugins;
-using RSBot.NavMeshApi;
-using RSBot.NavMeshApi.Cells;
 using RSBot.NavMeshApi.Dungeon;
-using RSBot.NavMeshApi.Mathematics;
-using RSBot.NavMeshApi.Terrain;
 
 namespace OasisBot.Python
 {
@@ -43,7 +39,6 @@ namespace OasisBot.Python
                 || text.StartsWith("map-path ", StringComparison.OrdinalIgnoreCase)
                 || text.StartsWith("map-teleport ", StringComparison.OrdinalIgnoreCase)
                 || text.Equals("map-stop", StringComparison.OrdinalIgnoreCase)
-                || text.StartsWith("map-navmesh ", StringComparison.OrdinalIgnoreCase)
                 || text.StartsWith("map-return-point ", StringComparison.OrdinalIgnoreCase)
                 || text.StartsWith("map-set-return-point ", StringComparison.OrdinalIgnoreCase)
                 || text.StartsWith("map-npc-open ", StringComparison.OrdinalIgnoreCase)
@@ -82,9 +77,6 @@ namespace OasisBot.Python
 
             if (text.StartsWith("map-teleport ", StringComparison.OrdinalIgnoreCase))
                 return HandleTeleport(text);
-
-            if (text.StartsWith("map-navmesh ", StringComparison.OrdinalIgnoreCase))
-                return HandleNavmesh(text);
 
             if (text.StartsWith("map-return-point ", StringComparison.OrdinalIgnoreCase))
                 return HandleReturnPoint(text);
@@ -1065,94 +1057,6 @@ namespace OasisBot.Python
                 .ToList();
 
             return new WorkerCommandResult { Success = true, Data = new { Steps = steps } };
-        }
-
-        private static WorkerCommandResult HandleNavmesh(string command)
-        {
-            var parts = command.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (
-                parts.Length < 4
-                || !float.TryParse(parts[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var worldX)
-                || !float.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var worldY)
-                || !float.TryParse(parts[3], NumberStyles.Float, CultureInfo.InvariantCulture, out var radius)
-            )
-                return Failure("Map navmesh requires x, y, and radius.");
-
-            radius = Math.Clamp(radius, 20f, 500f);
-            var rawCells = new List<(float X1, float Y1, float X2, float Y2, bool Blocked)>();
-            var minSectorX = Math.Max(0, (int)MathF.Floor((worldX - radius) / 192f) + 135);
-            var maxSectorX = Math.Min(255, (int)MathF.Ceiling((worldX + radius) / 192f) + 135);
-            var minSectorY = Math.Max(0, (int)MathF.Floor((worldY - radius) / 192f) + 92);
-            var maxSectorY = Math.Min(127, (int)MathF.Ceiling((worldY + radius) / 192f) + 92);
-
-            for (var sectorY = minSectorY; sectorY <= maxSectorY; sectorY++)
-            {
-                for (var sectorX = minSectorX; sectorX <= maxSectorX; sectorX++)
-                {
-                    var rid = new RID((byte)sectorX, (byte)sectorY);
-                    if (!NavMeshManager.TryGetNavMesh(rid, out var mesh) || mesh is not NavMeshTerrain terrain)
-                        continue;
-
-                    var originX = (sectorX - 135) * 192f;
-                    var originY = (sectorY - 92) * 192f;
-                    foreach (var cell in terrain.Cells)
-                    {
-                        var rect = cell.RectangleF;
-                        var x1 = originX + rect.Min.X / 10f;
-                        var x2 = originX + rect.Max.X / 10f;
-                        var y1 = originY + rect.Min.Y / 10f;
-                        var y2 = originY + rect.Max.Y / 10f;
-                        if (
-                            x2 < worldX - radius
-                            || x1 > worldX + radius
-                            || y2 < worldY - radius
-                            || y1 > worldY + radius
-                        )
-                            continue;
-
-                        rawCells.Add((x1, y1, x2, y2, cell.IsBlocked));
-                    }
-                }
-            }
-
-            var cells = new List<object>();
-            foreach (var row in rawCells.GroupBy(cell => (cell.Y1, cell.Y2, cell.Blocked)))
-            {
-                var ordered = row.OrderBy(cell => cell.X1).ToList();
-                var current = ordered[0];
-                for (var i = 1; i < ordered.Count; i++)
-                {
-                    var next = ordered[i];
-                    if (next.X1 <= current.X2 + 0.05f)
-                    {
-                        current = (current.X1, current.Y1, Math.Max(current.X2, next.X2), current.Y2, current.Blocked);
-                        continue;
-                    }
-                    cells.Add(
-                        new
-                        {
-                            X1 = current.X1,
-                            Y1 = current.Y1,
-                            X2 = current.X2,
-                            Y2 = current.Y2,
-                            B = current.Blocked,
-                        }
-                    );
-                    current = next;
-                }
-                cells.Add(
-                    new
-                    {
-                        X1 = current.X1,
-                        Y1 = current.Y1,
-                        X2 = current.X2,
-                        Y2 = current.Y2,
-                        B = current.Blocked,
-                    }
-                );
-            }
-
-            return new WorkerCommandResult { Success = true, Data = new { Cells = cells } };
         }
 
         private static WorkerCommandResult HandleReturnPoint(string command)

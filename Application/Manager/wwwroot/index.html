@@ -37,7 +37,7 @@
         <div class="sidebar-body">
           <nav id="clients" aria-label="Clients"></nav>
           <div class="sidebar-actions">
-            <button id="advanced-settings" type="button" class="icon-button" title="Advanced settings" aria-label="Advanced settings" aria-haspopup="dialog" aria-controls="advanced-settings-modal"><i data-lucide="settings"></i></button>
+            <button id="advanced-settings" type="button" class="icon-button" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-controls="advanced-settings-modal"><i data-lucide="settings"></i></button>
             <button id="shutdown-manager" type="button" title="Shut down manager" aria-label="Shut down manager"><i data-lucide="power"></i><span class="sidebar-action-label">Shut down manager</span></button>
           </div>
         </div>
@@ -965,10 +965,16 @@
                       <button type="button" id="map-stop-move"><i data-lucide="octagon"></i><span>Stop</span></button>
                     </div>
                     <div class="map-toolbar-group map-layer-toggles">
+                      <label class="map-layer-select" title="Map layer">
+                        <i data-lucide="layers"></i>
+                        <select id="map-layer-select" aria-label="Map layer">
+                          <option value="world">World</option>
+                        </select>
+                      </label>
                       <label class="check-row"><input id="map-center-player" type="checkbox" checked /> Center</label>
                       <label class="check-row"><input id="map-show-labels" type="checkbox" checked /> Labels</label>
                       <label class="check-row"><input id="map-show-grid" type="checkbox" checked /> Grid</label>
-                      <label class="check-row"><input id="map-show-navmesh" type="checkbox" /> Navmesh</label>
+                      <label class="check-row" title="Disabled when zoomed out"><input id="map-show-navmesh" type="checkbox" /> NavMesh</label>
                     </div>
                     <div class="map-toolbar-group map-type-filters" aria-label="Entity filters">
                       <label class="check-row"><input id="map-filter-monster" type="checkbox" checked /> Monsters</label>
@@ -1402,8 +1408,8 @@
           <div class="item-info-heading">
             <span class="item-info-icon-wrap"><i data-lucide="settings"></i></span>
             <div class="item-info-heading-text">
-              <h3 id="advanced-settings-title">Advanced settings</h3>
-              <code>Manager appearance and customization</code>
+              <h3 id="advanced-settings-title">Settings</h3>
+              <code>Manager appearance, customization, and maintenance</code>
             </div>
           </div>
           <button id="advanced-settings-close" type="button" class="icon-button" title="Close" aria-label="Close">
@@ -1432,6 +1438,28 @@
             <button id="custom-css-apply" type="button"><i data-lucide="check"></i> Apply</button>
             <button id="custom-css-reset" type="button"><i data-lucide="rotate-ccw"></i> Reset</button>
           </div>
+          <section class="advanced-settings-section">
+            <div class="advanced-settings-section-head">
+              <h4>NavMesh</h4>
+              <span class="muted">Active profile client</span>
+            </div>
+            <p class="muted">Precomputes and caches all terrain, object, and dungeon NavMesh data for the selected profile's client.</p>
+            <div class="form-actions advanced-settings-actions">
+              <button id="generate-navmesh-cache" type="button"><i data-lucide="layers"></i> Generate all NavMesh</button>
+            </div>
+            <p id="navmesh-generation-status" class="advanced-settings-status" role="status" aria-live="polite"></p>
+          </section>
+          <section class="advanced-settings-section">
+            <div class="advanced-settings-section-head">
+              <h4>Cache</h4>
+              <span class="muted">Map tiles, navmesh, icons, and reference databases</span>
+            </div>
+            <p class="muted">Stops all workers and game clients, deletes all cached data, and restarts the manager.</p>
+            <div class="form-actions advanced-settings-actions">
+              <button id="delete-cache-restart" type="button" class="danger-action"><i data-lucide="trash-2"></i> Delete all cache &amp; restart</button>
+            </div>
+            <p id="cache-maintenance-status" class="advanced-settings-status" role="status" aria-live="polite"></p>
+          </section>
         </div>
       </div>
     </div>

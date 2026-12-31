@@ -1,4 +1,6 @@
 ﻿using System.Diagnostics;
+using System.IO;
+using System.Text;
 using System.Numerics;
 using RSBot.NavMeshApi.Cells;
 using RSBot.NavMeshApi.Edges;
@@ -188,6 +190,7 @@ public class NavMeshDungeon : NavMesh
             Region = this.Region,
             Parent = parent,
             NavMeshObj = NavMeshManager.LoadNavMeshObj(path),
+            NavMeshObjectPath = path,
             LocalPosition = position,
             LocalToWorld = localToWorld,
             WorldToLocal = worldToLocal,
@@ -241,6 +244,223 @@ public class NavMeshDungeon : NavMesh
 
         _blockList.Add(block);
         _blockMap[index] = block;
+    }
+
+    public static bool TryReadMetadata(
+        Stream stream,
+        out BoundingBoxF boundingBox,
+        out IReadOnlyDictionary<int, string> floorLabels
+    )
+    {
+        boundingBox = default;
+        var floors = new Dictionary<int, string>();
+        floorLabels = floors;
+        try
+        {
+            using var reader = new NavMeshReader(stream, Encoding.ASCII, true);
+            if (reader.ReadString(12) != "JMXVDOF 0101")
+                return false;
+            var offsets = new int[8];
+            for (var i = 0; i < offsets.Length; i++)
+                offsets[i] = reader.ReadInt32();
+            stream.Seek(offsets[7], SeekOrigin.Begin);
+            boundingBox = reader.ReadBoundingBox();
+            if (offsets[4] > 0)
+            {
+                stream.Seek(offsets[4], SeekOrigin.Begin);
+                var roomCount = reader.ReadInt32();
+                for (var i = 0; i < roomCount; i++)
+                    reader.ReadString();
+                var floorCount = reader.ReadInt32();
+                for (var i = 0; i < floorCount; i++)
+                    floors[i] = reader.ReadString();
+            }
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    internal void SaveCache(BinaryWriter writer)
+    {
+        writer.Write(0x55444F4E);
+        writer.Write(NavMeshCachePaths.FormatVersion);
+        writer.Write((ushort)_region);
+        writer.Write(this.BoundingBox.Min.X);
+        writer.Write(this.BoundingBox.Min.Y);
+        writer.Write(this.BoundingBox.Min.Z);
+        writer.Write(this.BoundingBox.Max.X);
+        writer.Write(this.BoundingBox.Max.Y);
+        writer.Write(this.BoundingBox.Max.Z);
+
+        writer.Write(_blockList.Count);
+        foreach (var block in _blockList)
+        {
+            writer.Write(block.ID);
+            writer.Write(block.LocalPosition.X);
+            writer.Write(block.LocalPosition.Y);
+            writer.Write(block.LocalPosition.Z);
+            writer.Write(block.Yaw);
+            writer.Write((ushort)block.Region);
+            writer.Write(block.FloorIndex);
+            writer.Write(block.RoomIndex);
+            writer.Write(block.BoundingBox.Min.X);
+            writer.Write(block.BoundingBox.Min.Y);
+            writer.Write(block.BoundingBox.Min.Z);
+            writer.Write(block.BoundingBox.Max.X);
+            writer.Write(block.BoundingBox.Max.Y);
+            writer.Write(block.BoundingBox.Max.Z);
+            writer.Write(block.NavMeshObjectPath ?? string.Empty);
+            writer.Write(block.ConnectedBlocks.Count);
+            foreach (var connected in block.ConnectedBlocks)
+                writer.Write(connected);
+            writer.Write(block.ObjectList.Count);
+            foreach (var obj in block.ObjectList)
+            {
+                writer.Write(obj.Name ?? string.Empty);
+                writer.Write(obj.Circle.Position.X);
+                writer.Write(obj.Circle.Position.Y);
+                writer.Write(obj.Circle.Radius);
+            }
+        }
+
+        var blockIndices = new Dictionary<NavMeshInstBlock, int>();
+        for (var i = 0; i < _blockList.Count; i++)
+            blockIndices[_blockList[i]] = i;
+
+        var grid = this.VoxelGrid;
+        writer.Write(grid?.Width ?? 0);
+        writer.Write(grid?.Height ?? 0);
+        writer.Write(grid?.Length ?? 0);
+        var voxels = grid != null ? new List<KeyValuePair<DungeonVoxelID, DungeonVoxel>>(grid.Voxels) : new List<KeyValuePair<DungeonVoxelID, DungeonVoxel>>();
+        writer.Write(voxels.Count);
+        foreach (var entry in voxels)
+        {
+            writer.Write(entry.Key.Value);
+            writer.Write(entry.Value.Blocks.Count);
+            foreach (var block in entry.Value.Blocks)
+                writer.Write(blockIndices.TryGetValue(block, out var index) ? index : -1);
+        }
+
+        writer.Write(_roomStringIDs.Count);
+        foreach (var entry in _roomStringIDs)
+        {
+            writer.Write(entry.Key);
+            writer.Write(entry.Value ?? string.Empty);
+        }
+        writer.Write(_floorStringIDs.Count);
+        foreach (var entry in _floorStringIDs)
+        {
+            writer.Write(entry.Key);
+            writer.Write(entry.Value ?? string.Empty);
+        }
+    }
+
+    internal void LoadCache(BinaryReader reader)
+    {
+        var magic = reader.ReadInt32();
+        if (magic != 0x55444F4E)
+            throw new InvalidDataException("Invalid navmesh dungeon cache.");
+        var version = reader.ReadInt32();
+        if (version != NavMeshCachePaths.FormatVersion)
+            throw new InvalidDataException("Unsupported navmesh dungeon cache version.");
+
+        _region = new RID(reader.ReadUInt16());
+        var bmin = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+        var bmax = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+        this.BoundingBox = new BoundingBoxF(bmin, bmax);
+
+        _blockList.Clear();
+        _blockMap.Clear();
+        var blockCount = reader.ReadInt32();
+        for (var i = 0; i < blockCount; i++)
+        {
+            var id = reader.ReadInt32();
+            var position = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            var yaw = reader.ReadSingle();
+            var region = new RID(reader.ReadUInt16());
+            var floorIndex = reader.ReadInt32();
+            var roomIndex = reader.ReadInt32();
+            var blockMin = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            var blockMax = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            var path = reader.ReadString();
+            var localToWorld = Matrix4x4.CreateRotationY(-yaw) * Matrix4x4.CreateTranslation(position);
+            Matrix4x4.Invert(localToWorld, out var worldToLocal);
+            var block = new NavMeshInstBlock
+            {
+                ID = id,
+                Region = region,
+                Parent = this,
+                NavMeshObj = NavMeshManager.LoadNavMeshObj(path),
+                NavMeshObjectPath = path,
+                LocalPosition = position,
+                LocalToWorld = localToWorld,
+                WorldToLocal = worldToLocal,
+                BoundingBox = new BoundingBoxF(blockMin, blockMax),
+                Yaw = yaw,
+                FloorIndex = floorIndex,
+                RoomIndex = roomIndex,
+            };
+            var connectedCount = reader.ReadInt32();
+            for (var ii = 0; ii < connectedCount; ii++)
+                block.ConnectedBlocks.Add(reader.ReadInt32());
+            var objCount = reader.ReadInt32();
+            for (var ii = 0; ii < objCount; ii++)
+            {
+                var name = reader.ReadString();
+                var position2 = new Vector2(reader.ReadSingle(), reader.ReadSingle());
+                var radius = reader.ReadSingle();
+                block.ObjectList.Add(
+                    new DungeonColObj
+                    {
+                        Name = name,
+                        Circle = new CircleF(position2, radius),
+                    }
+                );
+            }
+            _blockList.Add(block);
+            _blockMap[id] = block;
+        }
+
+        foreach (var block in _blockMap.Values)
+            this.LinkBlock(block);
+
+        this.VoxelGrid = new DungeonVoxelGrid
+        {
+            Width = reader.ReadInt32(),
+            Height = reader.ReadInt32(),
+            Length = reader.ReadInt32(),
+        };
+        var voxelCount = reader.ReadInt32();
+        for (var i = 0; i < voxelCount; i++)
+        {
+            var voxel = new DungeonVoxel(reader.ReadInt32());
+            var voxelBlockCount = reader.ReadInt32();
+            for (var ii = 0; ii < voxelBlockCount; ii++)
+            {
+                var blockIndex = reader.ReadInt32();
+                if (blockIndex >= 0 && blockIndex < _blockList.Count)
+                    voxel.AddBlock(_blockList[blockIndex]);
+            }
+            this.VoxelGrid[voxel.ID] = voxel;
+        }
+
+        _roomStringIDs.Clear();
+        var roomCount = reader.ReadInt32();
+        for (var i = 0; i < roomCount; i++)
+        {
+            var key = reader.ReadInt32();
+            _roomStringIDs[key] = reader.ReadString();
+        }
+        _floorStringIDs.Clear();
+        var floorCount = reader.ReadInt32();
+        for (var i = 0; i < floorCount; i++)
+        {
+            var key = reader.ReadInt32();
+            _floorStringIDs[key] = reader.ReadString();
+        }
     }
 
     private DungeonVoxel GetVoxel(Vector3 vPos)

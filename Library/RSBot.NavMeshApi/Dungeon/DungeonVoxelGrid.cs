@@ -1,4 +1,5 @@
-﻿using System.Numerics;
+﻿using System.Collections.Generic;
+using System.Numerics;
 
 namespace RSBot.NavMeshApi.Dungeon;
 
@@ -9,6 +10,8 @@ public class DungeonVoxelGrid
     public int Length { get; set; }
 
     private readonly Dictionary<DungeonVoxelID, DungeonVoxel> _voxels;
+
+    internal IEnumerable<KeyValuePair<DungeonVoxelID, DungeonVoxel>> Voxels => _voxels;
 
     public DungeonVoxelGrid()
     {

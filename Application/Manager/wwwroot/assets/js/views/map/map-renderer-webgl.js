@@ -283,10 +283,81 @@ void main(){
 
 const LINE_STRIDE = 13;
 const SHAPE_STRIDE = 14;
+const NAVMESH_OPACITY = 0.7;
 
-function buildLineVertices(lines) {
+function navMeshObjectColor(id) {
+  const value = Number(id) >>> 0;
+  if (value === 0) return [0, 192 / 255, 1, (128 / 255) * NAVMESH_OPACITY];
+  const bit = (index) => (value >>> index) & 1;
+  const r = Math.min((bit(4) + bit(1) * 2 + 1) * 63, 255) / 255;
+  const g = Math.min((bit(3) + bit(2) * 2 + 1) * 63, 255) / 255;
+  const b = Math.min((bit(5) + bit(0) * 2 + 1) * 63, 255) / 255;
+  return [r, g, b, (128 / 255) * NAVMESH_OPACITY];
+}
+
+function navMeshEdgeColor(kind) {
+  if (kind === 1) return [1, 0, 0, NAVMESH_OPACITY];
+  if (kind === 2) return [0, 0, 1, NAVMESH_OPACITY];
+  return [0, 1, 0, NAVMESH_OPACITY];
+}
+
+function buildLineVertices(scene) {
   const values = [];
-  for (const line of lines || []) {
+  const pushSegment = (p0, p1, color, width, dashOn, dashPeriod, dashDistance) => {
+    const dx = p1.x - p0.x;
+    const dy = p1.y - p0.y;
+    const length = Math.hypot(dx, dy);
+    if (length < 0.0001) return dashDistance;
+    const nx = -dy / length;
+    const ny = dx / length;
+    const d0 = dashDistance;
+    const d1 = dashDistance + length;
+    const push = (x, y, side, dash) => {
+      values.push(
+        x,
+        y,
+        nx,
+        ny,
+        side,
+        color[0],
+        color[1],
+        color[2],
+        color[3],
+        width,
+        dash,
+        dashOn,
+        dashPeriod
+      );
+    };
+    push(p0.x, p0.y, -1, d0);
+    push(p0.x, p0.y, 1, d0);
+    push(p1.x, p1.y, -1, d1);
+    push(p1.x, p1.y, -1, d1);
+    push(p0.x, p0.y, 1, d0);
+    push(p1.x, p1.y, 1, d1);
+    return d1;
+  };
+
+  for (const edge of scene.navmeshEdges || []) {
+    if (!Array.isArray(edge) || edge.length < 5) continue;
+    const x1 = Number(edge[0]);
+    const y1 = Number(edge[1]);
+    const x2 = Number(edge[2]);
+    const y2 = Number(edge[3]);
+    const kind = Number(edge[4]) || 0;
+    if (![x1, y1, x2, y2].every(Number.isFinite)) continue;
+    pushSegment(
+      { x: x1, y: -y1 },
+      { x: x2, y: -y2 },
+      navMeshEdgeColor(kind),
+      1,
+      0,
+      0,
+      0
+    );
+  }
+
+  for (const line of scene.lines || []) {
     const points = line.points;
     if (!Array.isArray(points) || points.length < 2) continue;
     const color = line.color || COLOR.accent;
@@ -298,38 +369,7 @@ function buildLineVertices(lines) {
       const p0 = points[index];
       const p1 = points[index + 1];
       if (!p0 || !p1) continue;
-      const dx = p1.x - p0.x;
-      const dy = p1.y - p0.y;
-      const length = Math.hypot(dx, dy);
-      if (length < 0.0001) continue;
-      const nx = -dy / length;
-      const ny = dx / length;
-      const d0 = dashDistance;
-      const d1 = dashDistance + length;
-      const push = (x, y, side, dash) => {
-        values.push(
-          x,
-          y,
-          nx,
-          ny,
-          side,
-          color[0],
-          color[1],
-          color[2],
-          color[3],
-          width,
-          dash,
-          dashOn,
-          dashPeriod
-        );
-      };
-      push(p0.x, p0.y, -1, d0);
-      push(p0.x, p0.y, 1, d0);
-      push(p1.x, p1.y, -1, d1);
-      push(p1.x, p1.y, -1, d1);
-      push(p0.x, p0.y, 1, d0);
-      push(p1.x, p1.y, 1, d1);
-      dashDistance = d1;
+      dashDistance = pushSegment(p0, p1, color, width, dashOn, dashPeriod, dashDistance);
     }
   }
   return new Float32Array(values);
@@ -340,25 +380,23 @@ function buildSolidVertices(scene) {
   const pushVertex = (x, y, color) => {
     values.push(x, y, color[0], color[1], color[2], color[3]);
   };
-  const pushQuad = (x1, y1, x2, y2, color) => {
-    pushVertex(x1, y1, color);
-    pushVertex(x2, y1, color);
-    pushVertex(x1, y2, color);
-    pushVertex(x1, y2, color);
-    pushVertex(x2, y1, color);
-    pushVertex(x2, y2, color);
-  };
-
-  if (scene.navmeshCells?.length) {
-    for (const cell of scene.navmeshCells) {
-      const x1 = Number(cell.x1);
-      const y1 = Number(cell.y1 ?? cell.y0);
-      const x2 = Number(cell.x2);
-      const y2 = Number(cell.y2 ?? cell.y3);
-      if (![x1, y1, x2, y2].every(Number.isFinite)) continue;
-      const blocked = Boolean(cell.b || cell.blocked);
-      const color = blocked ? [1, 0.482, 0.447, 0.16] : [0.31, 0.82, 0.77, 0.12];
-      pushQuad(x1, -y2, x2, -y1, color);
+  if (scene.navmeshObjects?.length) {
+    for (const object of scene.navmeshObjects) {
+      if (!object || !Array.isArray(object.triangles)) continue;
+      const color = navMeshObjectColor(object.id);
+      const triangles = object.triangles;
+      for (let index = 0; index + 5 < triangles.length; index += 6) {
+        const x0 = Number(triangles[index]);
+        const y0 = Number(triangles[index + 1]);
+        const x1 = Number(triangles[index + 2]);
+        const y1 = Number(triangles[index + 3]);
+        const x2 = Number(triangles[index + 4]);
+        const y2 = Number(triangles[index + 5]);
+        if (![x0, y0, x1, y1, x2, y2].every(Number.isFinite)) continue;
+        pushVertex(x0, -y0, color);
+        pushVertex(x1, -y1, color);
+        pushVertex(x2, -y2, color);
+      }
     }
   }
 
@@ -815,7 +853,7 @@ class WebGLMapRenderer extends BaseMapRenderer {
     const gl = this.gl;
     if (!gl || !this.scene) return;
     const shapes = buildShapeInstances(this.scene.shapes);
-    const lines = buildLineVertices(this.scene.lines);
+    const lines = buildLineVertices(this.scene);
     const solid = buildSolidVertices(this.scene);
 
     this.geometryDirty = false;
@@ -1092,7 +1130,7 @@ class WebGLMapRenderer extends BaseMapRenderer {
       gl.bindVertexArray(null);
     }
 
-    // 3. Navmesh cells + training area fill.
+    // 3. Navmesh object fills + training area fill.
     if (this.solidVertexCount) {
       gl.useProgram(this.programs.solid);
       gl.uniformMatrix4fv(
@@ -1243,31 +1281,40 @@ class Canvas2DMapRenderer extends BaseMapRenderer {
       ctx.stroke();
     }
 
-    // Navmesh cells.
-    for (const cell of scene.navmeshCells || []) {
-      const x1 = Number(cell.x1);
-      const y1 = Number(cell.y1 ?? cell.y0);
-      const x2 = Number(cell.x2);
-      const y2 = Number(cell.y2 ?? cell.y3);
-      if (![x1, y1, x2, y2].every(Number.isFinite)) continue;
-      const topLeft = toScreen(x1, -y2);
-      const bottomRight = toScreen(x2, -y1);
-      const blocked = Boolean(cell.b || cell.blocked);
-      ctx.fillStyle = blocked ? 'rgba(255, 123, 114, 0.16)' : 'rgba(79, 209, 197, 0.12)';
-      ctx.strokeStyle = blocked ? 'rgba(255, 123, 114, 0.7)' : 'rgba(79, 209, 197, 0.55)';
-      ctx.lineWidth = 0.6;
-      ctx.fillRect(
-        topLeft.x,
-        topLeft.y,
-        bottomRight.x - topLeft.x,
-        bottomRight.y - topLeft.y
-      );
-      ctx.strokeRect(
-        topLeft.x,
-        topLeft.y,
-        bottomRight.x - topLeft.x,
-        bottomRight.y - topLeft.y
-      );
+    // Navmesh object fills.
+    for (const object of scene.navmeshObjects || []) {
+      if (!object || !Array.isArray(object.triangles)) continue;
+      ctx.fillStyle = rgbaToCss(navMeshObjectColor(object.id));
+      const triangles = object.triangles;
+      for (let index = 0; index + 5 < triangles.length; index += 6) {
+        const p0 = toScreen(Number(triangles[index]), -Number(triangles[index + 1]));
+        const p1 = toScreen(Number(triangles[index + 2]), -Number(triangles[index + 3]));
+        const p2 = toScreen(Number(triangles[index + 4]), -Number(triangles[index + 5]));
+        if (![p0.x, p0.y, p1.x, p1.y, p2.x, p2.y].every(Number.isFinite)) continue;
+        ctx.beginPath();
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    // Navmesh edges.
+    ctx.lineWidth = 1;
+    for (const kind of [0, 1, 2]) {
+      ctx.strokeStyle = rgbaToCss(navMeshEdgeColor(kind));
+      ctx.beginPath();
+      for (const edge of scene.navmeshEdges || []) {
+        if (!Array.isArray(edge) || edge.length < 5) continue;
+        if ((Number(edge[4]) || 0) !== kind) continue;
+        const p0 = toScreen(Number(edge[0]), -Number(edge[1]));
+        const p1 = toScreen(Number(edge[2]), -Number(edge[3]));
+        if (![p0.x, p0.y, p1.x, p1.y].every(Number.isFinite)) continue;
+        ctx.moveTo(p0.x, p0.y);
+        ctx.lineTo(p1.x, p1.y);
+      }
+      ctx.stroke();
     }
 
     // Training area fill.

@@ -257,9 +257,11 @@ export function applyMapDelta(snapshot, delta) {
     next.activeRoute = delta.routePatch;
   }
   if (delta.navmesh) {
-    next.navmeshCells = delta.navmesh.cells || [];
+    next.navmeshObjects = delta.navmesh.objects || [];
+    next.navmeshEdges = delta.navmesh.edges || [];
   } else if (delta.navmeshInvalidation) {
-    next.navmeshCells = [];
+    next.navmeshObjects = [];
+    next.navmeshEdges = [];
     next.navmeshInvalidation = true;
   }
   if (delta.region) {
@@ -303,6 +305,11 @@ export function createHttpMapDataSource() {
     },
     requestStaticPoints(profile = connectedProfile) {
       return api(`/v1/profiles/${encodeURIComponent(profile)}/map/static-points`, {
+        cache: 'no-store'
+      });
+    },
+    requestDungeonLayers(profile = connectedProfile) {
+      return api(`/v1/profiles/${encodeURIComponent(profile)}/map/dungeons`, {
         cache: 'no-store'
       });
     },
@@ -371,10 +378,17 @@ export function createHttpMapDataSource() {
         body: JSON.stringify({ x, y, region, name })
       });
     },
-    requestNavmesh(x, y, radius, profile = connectedProfile) {
+    requestNavmesh(x, y, radius, profile = connectedProfile, context = {}) {
       return api(`${prefix(profile)}/navmesh`, {
         method: 'POST',
-        body: JSON.stringify({ x, y, radius })
+        body: JSON.stringify({
+          x,
+          y,
+          radius,
+          isDungeon: Boolean(context.isDungeon),
+          region: Number(context.region) || 0,
+          floorName: context.floorName || ''
+        })
       });
     },
     requestNpcOpen(code, service, profile = connectedProfile) {

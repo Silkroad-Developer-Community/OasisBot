@@ -1,4 +1,6 @@
-﻿using System.Diagnostics;
+﻿using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using RSBot.NavMeshApi.Cells;
@@ -174,6 +176,261 @@ public class NavMeshTerrain : NavMesh
 
             //this.PreprocessInstCellLinks();
         }
+    }
+
+    internal void SaveCache(BinaryWriter writer)
+    {
+        writer.Write(0x5254564E);
+        writer.Write(NavMeshCachePaths.FormatVersion);
+        writer.Write((ushort)_region);
+
+        writer.Write(this.Instances.Count);
+        foreach (var instance in this.Instances)
+        {
+            writer.Write(instance.ObjectIndexId);
+            writer.Write(instance.LocalPosition.X);
+            writer.Write(instance.LocalPosition.Y);
+            writer.Write(instance.LocalPosition.Z);
+            writer.Write(instance.Yaw);
+            writer.Write((ushort)instance.ID);
+            writer.Write(instance.IsBig);
+            writer.Write(instance.IsStruct);
+            writer.Write((ushort)instance.Region);
+            writer.Write(instance.LinkEdges.Count);
+            foreach (var linkEdge in instance.LinkEdges.Values)
+            {
+                writer.Write(linkEdge.LinkedObjID);
+                writer.Write(linkEdge.LinkedObjEdgeID);
+                writer.Write(linkEdge.EdgeID);
+            }
+        }
+
+        var instanceIndices = new Dictionary<NavMeshInstObj, int>();
+        for (var i = 0; i < this.Instances.Count; i++)
+            instanceIndices[this.Instances[i]] = i;
+
+        writer.Write(this.Cells.Count);
+        foreach (var cell in this.Cells)
+        {
+            writer.Write(cell.RectangleF.Min.X);
+            writer.Write(cell.RectangleF.Min.Y);
+            writer.Write(cell.RectangleF.Max.X);
+            writer.Write(cell.RectangleF.Max.Y);
+            writer.Write(cell.Instances.Count);
+            foreach (var instance in cell.Instances)
+                writer.Write((short)(instanceIndices.TryGetValue(instance, out var index) ? index : -1));
+            writer.Write(cell.IsBlocked);
+        }
+
+        writer.Write(this.GlobalEdges.Count);
+        foreach (var edge in this.GlobalEdges)
+        {
+            writer.Write(edge.Line.Min.X);
+            writer.Write(edge.Line.Min.Z);
+            writer.Write(edge.Line.Max.X);
+            writer.Write(edge.Line.Max.Z);
+            writer.Write((int)edge.Flag);
+            writer.Write((byte)edge.SrcSide);
+            writer.Write((byte)edge.DstSide);
+            writer.Write(edge.SrcCellIndex);
+            writer.Write(edge.DstCellIndex);
+            writer.Write(edge.SrcMeshIndex);
+            writer.Write(edge.DstMeshIndex);
+            writer.Write(edge.Normal.X);
+            writer.Write(edge.Normal.Y);
+            writer.Write(edge.Normal.Z);
+        }
+
+        writer.Write(this.InternalEdges.Count);
+        foreach (var edge in this.InternalEdges)
+        {
+            writer.Write(edge.Line.Min.X);
+            writer.Write(edge.Line.Min.Z);
+            writer.Write(edge.Line.Max.X);
+            writer.Write(edge.Line.Max.Z);
+            writer.Write((int)edge.Flag);
+            writer.Write((byte)edge.SrcSide);
+            writer.Write((byte)edge.DstSide);
+            writer.Write(edge.SrcCellIndex);
+            writer.Write(edge.DstCellIndex);
+            writer.Write(edge.Normal.X);
+            writer.Write(edge.Normal.Y);
+            writer.Write(edge.Normal.Z);
+        }
+
+        for (var i = 0; i < TILES_TOTAL; i++)
+        {
+            var tile = _tileMap[i];
+            writer.Write(tile.CellIndex);
+            writer.Write((short)tile.Flag);
+            writer.Write(tile.TextureID);
+        }
+        for (var i = 0; i < VERTICES_TOTAL; i++)
+            writer.Write(_heightMap[i]);
+        for (var i = 0; i < BLOCKS_TOTAL; i++)
+        {
+            writer.Write((byte)_planeMap[i].Type);
+            writer.Write(_planeMap[i].Height);
+        }
+    }
+
+    internal void LoadCache(BinaryReader reader)
+    {
+        var magic = reader.ReadInt32();
+        if (magic != 0x5254564E)
+            throw new InvalidDataException("Invalid navmesh terrain cache.");
+        var version = reader.ReadInt32();
+        if (version != NavMeshCachePaths.FormatVersion)
+            throw new InvalidDataException("Unsupported navmesh terrain cache version.");
+
+        _region = new RID(reader.ReadUInt16());
+        this.Instances.Clear();
+        this.Cells.Clear();
+        this.GlobalEdges.Clear();
+        this.InternalEdges.Clear();
+
+        var instanceCount = reader.ReadInt32();
+        this.Instances.Capacity = instanceCount;
+        for (var i = 0; i < instanceCount; i++)
+        {
+            var objectIndex = reader.ReadInt32();
+            var localPosition = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            var yaw = reader.ReadSingle();
+            var id = reader.ReadUInt16();
+            var isBig = reader.ReadBoolean();
+            var isStruct = reader.ReadBoolean();
+            var instRegion = reader.ReadUInt16();
+            var linkCount = reader.ReadInt32();
+            NavMeshManager.TryGetNavMeshObj(objectIndex, out var navMeshObj);
+            var localToWorld = Matrix4x4.CreateRotationY(-yaw) * Matrix4x4.CreateTranslation(localPosition);
+            Matrix4x4.Invert(localToWorld, out var worldToLocal);
+            var instance = new NavMeshInstObj(this)
+            {
+                ObjectIndexId = objectIndex,
+                NavMeshObj = navMeshObj,
+                LocalPosition = localPosition,
+                Yaw = yaw,
+                ID = id,
+                IsBig = isBig,
+                IsStruct = isStruct,
+                Region = instRegion,
+                WorldUID = (instRegion << 16) | id,
+                LocalToWorld = localToWorld,
+                WorldToLocal = worldToLocal,
+            };
+            for (var ii = 0; ii < linkCount; ii++)
+            {
+                var link = new NavMeshLinkEdge
+                {
+                    LinkedObjID = reader.ReadInt16(),
+                    LinkedObjEdgeID = reader.ReadInt16(),
+                    EdgeID = reader.ReadInt16(),
+                };
+                instance.LinkEdges[link.EdgeID] = link;
+            }
+            this.Instances.Add(instance);
+        }
+
+        var cellCount = reader.ReadInt32();
+        this.Cells.Capacity = cellCount;
+        for (var i = 0; i < cellCount; i++)
+        {
+            var min = new Vector2(reader.ReadSingle(), reader.ReadSingle());
+            var max = new Vector2(reader.ReadSingle(), reader.ReadSingle());
+            var cell = new NavMeshCellQuad(this, i) { RectangleF = new RectangleF(min, max) };
+            var cellInstanceCount = reader.ReadInt32();
+            cell.Instances.Capacity = cellInstanceCount;
+            for (var ii = 0; ii < cellInstanceCount; ii++)
+            {
+                var instanceIndex = reader.ReadInt16();
+                if (instanceIndex >= 0 && instanceIndex < this.Instances.Count)
+                    cell.Instances.Add(this.Instances[instanceIndex]);
+            }
+            cell.IsBlocked = reader.ReadBoolean();
+            this.Cells.Add(cell);
+        }
+
+        var globalEdgeCount = reader.ReadInt32();
+        this.GlobalEdges.Capacity = globalEdgeCount;
+        for (var i = 0; i < globalEdgeCount; i++)
+        {
+            var minX = reader.ReadSingle();
+            var minZ = reader.ReadSingle();
+            var maxX = reader.ReadSingle();
+            var maxZ = reader.ReadSingle();
+            var edge = new NavMeshEdgeGlobal(this, i)
+            {
+                Line = new LineF(new Vector3(minX, 0f, minZ), new Vector3(maxX, 0f, maxZ)),
+                Flag = (NavMeshEdgeFlag)reader.ReadInt32(),
+                SrcSide = (NavMeshCellSide)reader.ReadByte(),
+                DstSide = (NavMeshCellSide)reader.ReadByte(),
+                SrcCellIndex = reader.ReadInt16(),
+                DstCellIndex = reader.ReadInt16(),
+                SrcMeshIndex = reader.ReadInt16(),
+                DstMeshIndex = reader.ReadInt16(),
+                Normal = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()),
+            };
+            this.GlobalEdges.Add(edge);
+        }
+
+        var internalEdgeCount = reader.ReadInt32();
+        this.InternalEdges.Capacity = internalEdgeCount;
+        for (var i = 0; i < internalEdgeCount; i++)
+        {
+            var minX = reader.ReadSingle();
+            var minZ = reader.ReadSingle();
+            var maxX = reader.ReadSingle();
+            var maxZ = reader.ReadSingle();
+            var edge = new NavMeshEdgeInternal(this, i)
+            {
+                Line = new LineF(new Vector3(minX, 0f, minZ), new Vector3(maxX, 0f, maxZ)),
+                Flag = (NavMeshEdgeFlag)reader.ReadInt32(),
+                SrcSide = (NavMeshCellSide)reader.ReadByte(),
+                DstSide = (NavMeshCellSide)reader.ReadByte(),
+                SrcCellIndex = reader.ReadInt16(),
+                DstCellIndex = reader.ReadInt16(),
+                Normal = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()),
+            };
+            this.InternalEdges.Add(edge);
+        }
+
+        for (var i = 0; i < TILES_TOTAL; i++)
+        {
+            var tile = new NavMeshTile
+            {
+                CellIndex = reader.ReadInt32(),
+                Flag = (NavMeshTileFlag)reader.ReadInt16(),
+                TextureID = reader.ReadInt16(),
+            };
+            _tileMap[i] = tile;
+            if (tile.IsBlocked && tile.CellIndex >= 0 && tile.CellIndex < this.Cells.Count)
+                this.Cells[tile.CellIndex].IsBlocked = true;
+        }
+        for (var i = 0; i < VERTICES_TOTAL; i++)
+            _heightMap[i] = reader.ReadSingle();
+        for (var i = 0; i < BLOCKS_TOTAL; i++)
+        {
+            _planeMap[i].Type = (NavMeshPlaneType)reader.ReadByte();
+            _planeMap[i].Height = reader.ReadSingle();
+        }
+
+        foreach (var instance in this.Instances)
+        {
+            foreach (var linkEdge in instance.LinkEdges.Values)
+            {
+                if (linkEdge.EdgeID == -1)
+                    continue;
+                if (linkEdge.LinkedObjID < 0 || linkEdge.LinkedObjID >= this.Instances.Count)
+                    continue;
+                var linkedObj = this.Instances[linkEdge.LinkedObjID];
+                linkEdge.LinkedInst = linkedObj;
+                linkEdge.LinkedObjEdge = linkedObj.GetGlobalEdgeByID(linkEdge.LinkedObjEdgeID);
+                linkEdge.Edge = instance.GetGlobalEdgeByID(linkEdge.EdgeID);
+            }
+        }
+
+        foreach (var edge in this.InternalEdges)
+            edge.Link();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

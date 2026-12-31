@@ -7,9 +7,10 @@ namespace RSBot.NavMeshApi.Terrain;
 
 public class NavMeshInstObj : NavMeshInst
 {
-    public bool IsBig { get; private set; }
-    public bool IsStruct { get; private set; }
+    public bool IsBig { get; internal set; }
+    public bool IsStruct { get; internal set; }
     public int WorldUID { get; internal set; }
+    public int ObjectIndexId { get; internal set; }
 
     public NavMeshInstObj(NavMesh parent)
     {
@@ -19,6 +20,7 @@ public class NavMeshInstObj : NavMeshInst
     internal void Read(NavMeshReader reader)
     {
         var index = reader.ReadInt32();
+        this.ObjectIndexId = index;
         if (!NavMeshManager.TryGetNavMeshObj(index, out NavMeshObj obj))
             Debug.WriteLine($"Couldn't find {nameof(Object.NavMeshObj)}#{index} for {nameof(NavMeshApi.NavMeshInst)}");
         this.NavMeshObj = obj;

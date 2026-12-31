@@ -1,4 +1,5 @@
-﻿using System.Text.RegularExpressions;
+﻿using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using RSBot.NavMeshApi.Mathematics;
 
 namespace RSBot.NavMeshApi.Dungeon;
@@ -6,6 +7,8 @@ namespace RSBot.NavMeshApi.Dungeon;
 public class DungeonInfo
 {
     private readonly Dictionary<RID, string> _dungeons = new Dictionary<RID, string>();
+
+    public IReadOnlyDictionary<RID, string> Dungeons => _dungeons;
 
     public void Load(Stream stream)
     {

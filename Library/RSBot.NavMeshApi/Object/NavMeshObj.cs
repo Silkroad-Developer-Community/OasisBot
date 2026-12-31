@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.IO;
 using System.Numerics;
 using RSBot.NavMeshApi.Cells;
 using RSBot.NavMeshApi.Edges;
@@ -242,6 +243,192 @@ public class NavMeshObj : NavMesh
             this.Grid.Load(reader);
             //StopwatchHelper.End();
         }
+    }
+
+    internal void SaveCache(BinaryWriter writer)
+    {
+        writer.Write(0x424F564E);
+        writer.Write(NavMeshCachePaths.FormatVersion);
+        writer.Write(this.Name ?? string.Empty);
+        writer.Write((int)this.StructOption);
+        writer.Write(this.IndexFlag);
+        writer.Write(this.BoundingBox.Min.X);
+        writer.Write(this.BoundingBox.Min.Y);
+        writer.Write(this.BoundingBox.Min.Z);
+        writer.Write(this.BoundingBox.Max.X);
+        writer.Write(this.BoundingBox.Max.Y);
+        writer.Write(this.BoundingBox.Max.Z);
+
+        writer.Write(this.Vertices?.Length ?? 0);
+        if (this.Vertices != null)
+        {
+            foreach (var vertex in this.Vertices)
+            {
+                writer.Write(vertex.Position.X);
+                writer.Write(vertex.Position.Y);
+                writer.Write(vertex.Position.Z);
+                writer.Write(vertex.Normal.X);
+                writer.Write(vertex.Normal.Y);
+            }
+        }
+
+        writer.Write(this.Cells.Count);
+        foreach (var cell in this.Cells)
+        {
+            writer.Write((short)(cell.Vertex0?.Index ?? 0));
+            writer.Write((short)(cell.Vertex1?.Index ?? 0));
+            writer.Write((short)(cell.Vertex2?.Index ?? 0));
+            writer.Write(cell.Flag);
+            writer.Write((byte)cell.EventZone);
+        }
+
+        writer.Write(this.GlobalEdges.Count);
+        foreach (var edge in this.GlobalEdges)
+        {
+            writer.Write((short)(edge.Vertex0?.Index ?? 0));
+            writer.Write((short)(edge.Vertex1?.Index ?? 0));
+            writer.Write(edge.Normal.X);
+            writer.Write(edge.Normal.Y);
+            writer.Write(edge.Normal.Z);
+            writer.Write((int)edge.Flag);
+            writer.Write((byte)edge.SrcSide);
+            writer.Write((byte)edge.DstSide);
+            writer.Write(edge.SrcCellIndex);
+            writer.Write(edge.DstCellIndex);
+            writer.Write(edge.SrcMeshIndex);
+            writer.Write(edge.DstMeshIndex);
+            writer.Write((byte)edge.EventZone);
+        }
+
+        writer.Write(this.InternalEdges.Count);
+        foreach (var edge in this.InternalEdges)
+        {
+            writer.Write((short)(edge.Vertex0?.Index ?? 0));
+            writer.Write((short)(edge.Vertex1?.Index ?? 0));
+            writer.Write((int)edge.Flag);
+            writer.Write((byte)edge.SrcSide);
+            writer.Write((byte)edge.DstSide);
+            writer.Write(edge.SrcCellIndex);
+            writer.Write(edge.DstCellIndex);
+            writer.Write((byte)edge.EventZone);
+        }
+
+        writer.Write(this.Events.Count);
+        foreach (var item in this.Events)
+            writer.Write(item ?? string.Empty);
+
+        this.Grid.SaveCache(writer);
+    }
+
+    internal void LoadCache(BinaryReader reader)
+    {
+        var magic = reader.ReadInt32();
+        if (magic != 0x424F564E)
+            throw new InvalidDataException("Invalid navmesh object cache.");
+        var version = reader.ReadInt32();
+        if (version != NavMeshCachePaths.FormatVersion)
+            throw new InvalidDataException("Unsupported navmesh object cache version.");
+
+        this.Name = reader.ReadString();
+        this.StructOption = (NavMeshStructOption)reader.ReadInt32();
+        this.IndexFlag = reader.ReadInt32();
+        var bmin = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+        var bmax = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+        this.BoundingBox = new BoundingBoxF(bmin, bmax);
+
+        var vertexCount = reader.ReadInt32();
+        this.Vertices = new NavMeshVertex[vertexCount];
+        for (var i = 0; i < vertexCount; i++)
+        {
+            this.Vertices[i] = new NavMeshVertex
+            {
+                Index = i,
+                Position = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle()),
+                Normal = new Vector2(reader.ReadSingle(), reader.ReadSingle()),
+            };
+        }
+
+        this.Cells.Clear();
+        var cellCount = reader.ReadInt32();
+        for (var i = 0; i < cellCount; i++)
+        {
+            var v0 = this.Vertices[reader.ReadInt16()];
+            var v1 = this.Vertices[reader.ReadInt16()];
+            var v2 = this.Vertices[reader.ReadInt16()];
+            var flag = reader.ReadInt16();
+            var eventZone = (NavMeshEventZone)reader.ReadByte();
+            this.Cells.Add(
+                new NavMeshCellTri
+                {
+                    NavMesh = this,
+                    Index = i,
+                    Vertex0 = v0,
+                    Vertex1 = v1,
+                    Vertex2 = v2,
+                    Triangle = new TriangleF(v0.Position, v1.Position, v2.Position),
+                    Flag = flag,
+                    EventZone = eventZone,
+                }
+            );
+        }
+
+        this.Edges.Clear();
+        this.GlobalEdges.Clear();
+        var globalEdgeCount = reader.ReadInt32();
+        for (var i = 0; i < globalEdgeCount; i++)
+        {
+            var v0 = this.Vertices[reader.ReadInt16()];
+            var v1 = this.Vertices[reader.ReadInt16()];
+            var normal = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+            var edge = new NavMeshEdgeGlobal(this, i)
+            {
+                Line = new LineF(v0.Position, v1.Position),
+                Normal = normal,
+                Flag = (NavMeshEdgeFlag)reader.ReadInt32(),
+                SrcSide = (NavMeshCellSide)reader.ReadByte(),
+                DstSide = (NavMeshCellSide)reader.ReadByte(),
+                SrcCellIndex = reader.ReadInt16(),
+                DstCellIndex = reader.ReadInt16(),
+                SrcMeshIndex = reader.ReadInt16(),
+                DstMeshIndex = reader.ReadInt16(),
+                Vertex0 = v0,
+                Vertex1 = v1,
+                EventZone = (NavMeshEventZone)reader.ReadByte(),
+            };
+            edge.Link();
+            this.Edges.Add(edge);
+            this.GlobalEdges.Add(edge);
+        }
+
+        this.InternalEdges.Clear();
+        var internalEdgeCount = reader.ReadInt32();
+        for (var i = 0; i < internalEdgeCount; i++)
+        {
+            var v0 = this.Vertices[reader.ReadInt16()];
+            var v1 = this.Vertices[reader.ReadInt16()];
+            var edge = new NavMeshEdgeInternal(this, i)
+            {
+                Line = new LineF(v0.Position, v1.Position),
+                Flag = (NavMeshEdgeFlag)reader.ReadInt32(),
+                SrcSide = (NavMeshCellSide)reader.ReadByte(),
+                DstSide = (NavMeshCellSide)reader.ReadByte(),
+                SrcCellIndex = reader.ReadInt16(),
+                DstCellIndex = reader.ReadInt16(),
+                Vertex0 = v0,
+                Vertex1 = v1,
+                EventZone = (NavMeshEventZone)reader.ReadByte(),
+            };
+            edge.Link();
+            this.Edges.Add(edge);
+            this.InternalEdges.Add(edge);
+        }
+
+        var eventCount = reader.ReadInt32();
+        this.Events.Clear();
+        for (var i = 0; i < eventCount; i++)
+            this.Events.Add(reader.ReadString());
+
+        this.Grid.LoadCache(reader);
     }
 
     public override NavMeshCell ResolveCellAndHeight(ref Vector3 vPos)

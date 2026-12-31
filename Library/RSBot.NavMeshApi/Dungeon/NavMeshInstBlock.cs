@@ -5,6 +5,7 @@ namespace RSBot.NavMeshApi.Dungeon;
 public class NavMeshInstBlock : NavMeshInst
 {
     public BoundingBoxF BoundingBox { get; set; }
+    public string NavMeshObjectPath { get; set; }
 
     public List<DungeonColObj> ObjectList { get; set; } = new List<DungeonColObj>();
 
