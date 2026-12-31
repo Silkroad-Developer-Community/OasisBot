@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using RSBot.Core.Components;
 using RSBot.Core.Network;
 
 namespace RSBot.Core.Objects;
@@ -165,67 +166,84 @@ public class CharacterInventory : InventoryItemCollection
 
     public void Sort()
     {
-        if (IsSorting || Game.Player.InAction)
+        if (IsSorting || !Game.Ready || Game.Player == null || Game.Player.InAction)
             return;
 
-        IsSorting = true;
-        Log.Debug("Sorting the character inventory...");
-
-        //Use iterations to avoid deadlocks!
-        const int maxIterations = 10;
-        var iterations = 0;
-
-        //Ignore items which move operations failed in the next iteration
-        var blacklistedItems = new List<uint>(4);
-
-        int firstSlot = 13;
-        if (
-            Game.ClientType == GameClientType.Global
-            || Game.ClientType == GameClientType.Korean
-            || Game.ClientType == GameClientType.VTC_Game
-            || Game.ClientType == GameClientType.RuSro
-            || Game.ClientType == GameClientType.Turkey
-            || Game.ClientType == GameClientType.Taiwan
-            || Game.ClientType == GameClientType.Japanese
-        )
-            firstSlot = 17; //4 slots for relics
-
-        for (var iIteration = 0; iIteration < maxIterations; iIteration++)
+        using (InventoryAutoSortGuard.Suppress())
         {
-            iterations++;
+            IsSorting = true;
+            Log.Debug("Sorting the character inventory...");
 
-            var itemsToStackGroups = this.Where(i =>
-                    i.Slot >= firstSlot
-                    && i.Record.IsStackable
-                    && i.Record.MaxStack > i.Amount
-                    && !blacklistedItems.Contains(i.ItemId)
+            try
+            {
+                //Use iterations to avoid deadlocks!
+                const int maxIterations = 10;
+                var iterations = 0;
+
+                //Ignore items which move operations failed in the next iteration
+                var blacklistedItems = new List<uint>(4);
+
+                int firstSlot = 13;
+                if (
+                    Game.ClientType == GameClientType.Global
+                    || Game.ClientType == GameClientType.Korean
+                    || Game.ClientType == GameClientType.VTC_Game
+                    || Game.ClientType == GameClientType.RuSro
+                    || Game.ClientType == GameClientType.Turkey
+                    || Game.ClientType == GameClientType.Taiwan
+                    || Game.ClientType == GameClientType.Japanese
                 )
-                .GroupBy(i => i.ItemId);
+                    firstSlot = 17; //4 slots for relics
 
-            if (!itemsToStackGroups.Any())
-                break;
+                for (var iIteration = 0; iIteration < maxIterations; iIteration++)
+                {
+                    iterations++;
 
-            var itemsToStack = itemsToStackGroups.FirstOrDefault(g => g.Count() >= 2)?.OrderBy(i => i.Slot).ToList();
+                    if (!Game.Ready)
+                        break;
 
-            if (itemsToStack == null)
-                break;
+                    var itemsToStackGroups = this.Where(i =>
+                            i.Slot >= firstSlot
+                            && i.Record.IsStackable
+                            && i.Record.MaxStack > i.Amount
+                            && !blacklistedItems.Contains(i.ItemId)
+                        )
+                        .GroupBy(i => i.ItemId);
 
-            var source = itemsToStack.FirstOrDefault();
-            if (source == null)
-                continue;
+                    if (!itemsToStackGroups.Any())
+                        break;
 
-            var destination = itemsToStack.FirstOrDefault(i => i.Record.ID == source.ItemId && i.Slot != source.Slot);
-            if (destination == null)
-                continue;
+                    var itemsToStack = itemsToStackGroups
+                        .FirstOrDefault(g => g.Count() >= 2)
+                        ?.OrderBy(i => i.Slot)
+                        .ToList();
 
-            var amount = destination.Record.MaxStack - destination.Amount;
-            var actualAmount = source.Amount > amount ? amount : source.Amount;
+                    if (itemsToStack == null)
+                        break;
 
-            if (!MoveItem(source.Slot, destination.Slot, (ushort)actualAmount))
-                blacklistedItems.Add(source.ItemId);
+                    var source = itemsToStack.FirstOrDefault();
+                    if (source == null)
+                        continue;
+
+                    var destination = itemsToStack.FirstOrDefault(i =>
+                        i.Record.ID == source.ItemId && i.Slot != source.Slot
+                    );
+                    if (destination == null)
+                        continue;
+
+                    var amount = destination.Record.MaxStack - destination.Amount;
+                    var actualAmount = source.Amount > amount ? amount : source.Amount;
+
+                    if (!MoveItem(source.Slot, destination.Slot, (ushort)actualAmount))
+                        blacklistedItems.Add(source.ItemId);
+                }
+
+                Log.Debug($"Sorting finished after {iterations}/{maxIterations}");
+            }
+            finally
+            {
+                IsSorting = false;
+            }
         }
-
-        IsSorting = false;
-        Log.Debug($"Sorting finished after {iterations}/{maxIterations}");
     }
 }

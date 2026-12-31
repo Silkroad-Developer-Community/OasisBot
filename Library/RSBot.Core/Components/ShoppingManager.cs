@@ -394,52 +394,155 @@ public static class ShoppingManager
         awaitResult.AwaitResponse();
     }
 
+    public static bool HasSupplyRetrievalEnabled()
+    {
+        var shopping = PlayerConfig.Profile.Shopping;
+        return shopping != null
+            && (
+                shopping.RetrieveHpPotions
+                || shopping.RetrieveMpPotions
+                || shopping.RetrieveGrains
+                || shopping.RetrieveArrows
+                || shopping.RetrieveBolts
+            );
+    }
+
+    public static bool HasAvailableSupplyRewards(byte level)
+    {
+        if (!HasSupplyRetrievalEnabled() || ReferenceManager == null)
+            return false;
+
+        var shopping = PlayerConfig.Profile.Shopping;
+        return ReferenceManager
+            .EventRewardItems.Any(item =>
+                item != null
+                && level >= item.MinRequiredLevel
+                && level <= item.MaxRequiredLevel
+                && IsSupplyTypeEnabled(item.ItemCodeName, shopping)
+            );
+    }
+
+    private static bool IsSupplyTypeEnabled(string itemCodeName, TownConfig shopping)
+    {
+        if (string.IsNullOrWhiteSpace(itemCodeName) || shopping == null)
+            return false;
+
+        var codeName = itemCodeName.ToUpperInvariant();
+        if (codeName.Contains("_HP_POTION", StringComparison.Ordinal))
+            return shopping.RetrieveHpPotions;
+        if (codeName.Contains("_MP_POTION", StringComparison.Ordinal))
+            return shopping.RetrieveMpPotions;
+        if (codeName.Contains("_CURE_", StringComparison.Ordinal))
+            return shopping.RetrieveGrains;
+        if (codeName.Contains("_ARROW", StringComparison.Ordinal))
+            return shopping.RetrieveArrows;
+        if (codeName.Contains("_BOLT", StringComparison.Ordinal))
+            return shopping.RetrieveBolts;
+        return false;
+    }
+
     public static void ReceiveSupplies(string npcCodeName)
     {
         Finished = false;
         Running = true;
 
-        uint questId = GetQuestId(npcCodeName);
-        CloseShop();
-
-        var currentWeapon = Game.Player.Weapon;
-        IEnumerable<RefEventRewardItems> items = null;
-
-        var excludedItemCodeNames = new List<string>();
-
-        if (currentWeapon.Record.TypeID4 == 6) // Bow
-            excludedItemCodeNames.Add("ITEM_ETC_LEVEL_BOLT");
-        else if (currentWeapon.Record.TypeID4 == 12) // Crossbow
-            excludedItemCodeNames.Add("ITEM_ETC_LEVEL_ARROW");
-        else
-            excludedItemCodeNames.AddRange(["ITEM_ETC_LEVEL_ARROW", "ITEM_ETC_LEVEL_BOLT"]);
-
-        items = ReferenceManager
-            .GetEventRewardItems(questId)
-            .Where(r =>
-                Game.Player.Level >= r.MinRequiredLevel
-                && Game.Player.Level <= r.MaxRequiredLevel
-                && !excludedItemCodeNames.Contains(r.ItemCodeName)
-            );
-
-        foreach (var item in items)
+        try
         {
-            ReceiveQuestReward(npcCodeName, questId, item.Item.ID);
-        }
+            if (!HasSupplyRetrievalEnabled())
+                return;
 
-        Finished = true;
-        Running = false;
+            var shopping = PlayerConfig.Profile.Shopping;
+            if (shopping == null)
+                return;
+
+            uint questId = GetQuestId(npcCodeName);
+            CloseShop();
+
+            var items = ReferenceManager
+                .GetEventRewardItems(questId)
+                .Where(r =>
+                    r?.Item != null
+                    && Game.Player.Level >= r.MinRequiredLevel
+                    && Game.Player.Level <= r.MaxRequiredLevel
+                    && IsSupplyTypeEnabled(r.ItemCodeName, shopping)
+                )
+                .ToList();
+
+            Log.Debug($"[Shopping] Supply quest {questId}, selected rewards: {items.Count}");
+
+            foreach (var item in items)
+            {
+                Log.Debug($"[Shopping] Claiming supply reward {item.ItemCodeName} ({item.Item.ID})");
+                ReceiveQuestReward(npcCodeName, questId, item.Item.ID);
+                Thread.Sleep(250);
+            }
+        }
+        finally
+        {
+            Finished = true;
+            Running = false;
+        }
     }
 
     public static uint GetQuestId(string npcCodeName)
     {
-        ChooseTalkOption(npcCodeName, TalkOption.Quest);
+        if (!SpawnManager.TryGetEntity<SpawnedNpcNpc>(p => p.Record.CodeName == npcCodeName, out var entity))
+        {
+            Log.Debug("Cannot access the NPC [" + npcCodeName + "] because it does not exist nearby.");
+            return 0;
+        }
+
+        SelectNPC(npcCodeName);
+        if (SelectedEntity == null)
+            return 0;
+
+        var optionIndex = 0;
+        var dialogCallback = new AwaitCallback(
+            response =>
+            {
+                response.ReadByte();
+                response.ReadString();
+                var count = response.ReadByte();
+                var keys = new List<string>(count);
+                for (var index = 0; index < count; index++)
+                    keys.Add(response.ReadString() ?? string.Empty);
+
+                for (var index = 0; index < keys.Count; index++)
+                {
+                    var key = keys[index].ToUpperInvariant();
+                    if (key.Contains("QEV") || key.Contains("SUPPLIES") || key.Contains("EVENT"))
+                    {
+                        optionIndex = index;
+                        break;
+                    }
+                }
+
+                return AwaitCallbackResult.Success;
+            },
+            0x30D3
+        );
+
+        var talkCallback = new AwaitCallback(
+            response =>
+            {
+                return response.ReadByte() == 0x01 && response.ReadByte() == (byte)TalkOption.Quest
+                    ? AwaitCallbackResult.Success
+                    : AwaitCallbackResult.ConditionFailed;
+            },
+            0xB046
+        );
+
+        var talkPacket = new Packet(0x7046);
+        talkPacket.WriteUInt(entity.UniqueId);
+        talkPacket.WriteByte((byte)TalkOption.Quest);
+        PacketManager.SendPacket(talkPacket, PacketDestination.Server, talkCallback, dialogCallback);
+        talkCallback.AwaitResponse(1500);
+        dialogCallback.AwaitResponse(1500);
 
         var packet = new Packet(0x30D4); //AGENT_QUEST_TALK
-        packet.WriteByte(5);
+        packet.WriteByte((byte)(5 + optionIndex));
 
         uint questId = 0;
-
         var awaitCallback = new AwaitCallback(
             response =>
             {
@@ -450,7 +553,10 @@ public static class ShoppingManager
         ); //AGENT_QUEST_REWARD_TALK
 
         PacketManager.SendPacket(packet, PacketDestination.Server, awaitCallback);
-        awaitCallback.AwaitResponse();
+        awaitCallback.AwaitResponse(2000);
+
+        if (questId == 0)
+            Log.Debug($"[Shopping] No supply quest response from NPC '{npcCodeName}'.");
 
         return questId;
     }
@@ -459,13 +565,25 @@ public static class ShoppingManager
     {
         GetQuestId(npcCodeName);
 
+        var rewardCallback = new AwaitCallback(
+            response =>
+            {
+                var first = response.ReadByte();
+                return first == 1 ? AwaitCallbackResult.Success : AwaitCallbackResult.Fail;
+            },
+            0xB515
+        );
+
         var packet = new Packet(0x7515); //AGENT_QUEST_REWAD_SELECT
         packet.WriteUInt(questId);
         packet.WriteByte(1);
         packet.WriteUInt(rewardId);
-        PacketManager.SendPacket(packet, PacketDestination.Server);
+        PacketManager.SendPacket(packet, PacketDestination.Server, rewardCallback);
+        rewardCallback.AwaitResponse(2000);
 
-        CloseShop();
+        // The server ends the quest dialog after a reward selection.
+        Running = false;
+        Game.SelectedEntity = null;
     }
 
     /// <summary>
@@ -707,8 +825,11 @@ public static class ShoppingManager
     {
         Running = false;
 
-        if (SelectedEntity != null && SelectedEntity.TryDeselect())
+        if (SelectedEntity != null)
+        {
+            SelectedEntity.TryDeselect();
             SelectedEntity = null;
+        }
     }
 
     /// <summary>

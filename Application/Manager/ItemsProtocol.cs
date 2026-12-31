@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Text.Json;
 
@@ -59,6 +59,11 @@ internal sealed class ShoppingConfigResponse
     public bool RepairGear { get; set; } = true;
     public bool SellPetItems { get; set; } = true;
     public bool StorePetItems { get; set; } = true;
+    public bool RetrieveHpPotions { get; set; }
+    public bool RetrieveMpPotions { get; set; }
+    public bool RetrieveGrains { get; set; }
+    public bool RetrieveArrows { get; set; }
+    public bool RetrieveBolts { get; set; }
     public string[] SellList { get; set; } = Array.Empty<string>();
     public string[] StoreList { get; set; } = Array.Empty<string>();
     public ShoppingPickupItemResponse[] PickupList { get; set; } = Array.Empty<ShoppingPickupItemResponse>();

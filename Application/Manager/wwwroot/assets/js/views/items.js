@@ -115,6 +115,11 @@ function normalizeConfig(raw) {
       repairGear: shopping.repairGear !== false,
       sellPetItems: shopping.sellPetItems !== false,
       storePetItems: shopping.storePetItems !== false,
+      retrieveHpPotions: Boolean(shopping.retrieveHpPotions),
+      retrieveMpPotions: Boolean(shopping.retrieveMpPotions),
+      retrieveGrains: Boolean(shopping.retrieveGrains),
+      retrieveArrows: Boolean(shopping.retrieveArrows),
+      retrieveBolts: Boolean(shopping.retrieveBolts),
       sellList: [...new Set(Array.from(shopping.sellList || [], (item) => String(item)).filter(Boolean))],
       storeList: [...new Set(Array.from(shopping.storeList || [], (item) => String(item)).filter(Boolean))],
       pickupList: normalizePickupEntries(shopping.pickupList),
@@ -815,7 +820,10 @@ function renderFilterTable() {
     if (resultGlow) iconWrap.append(resultGlow);
     const text = document.createElement('div');
     text.className = 'items-result-text';
-    text.append(createTextElement('span', 'items-result-name', item.name || codeName || `Item #${item.id}`));
+    const displayName = item.name || codeName || `Item #${item.id}`;
+    const nameElement = createTextElement('span', 'items-result-name', displayName);
+    nameElement.title = displayName;
+    text.append(nameElement);
     text.append(createTextElement('span', 'items-result-code', item.itemType ? `${codeName} · ${item.itemType}` : codeName));
     itemWrap.append(iconWrap, text);
     itemCell.append(itemWrap);

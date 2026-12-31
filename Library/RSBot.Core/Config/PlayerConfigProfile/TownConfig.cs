@@ -9,6 +9,11 @@ namespace RSBot.Core.PlayerConfigProfile
 
         public bool SellPetItems { get; set; } = true;
         public bool StorePetItems { get; set; } = true;
+        public bool RetrieveHpPotions { get; set; }
+        public bool RetrieveMpPotions { get; set; }
+        public bool RetrieveGrains { get; set; }
+        public bool RetrieveArrows { get; set; }
+        public bool RetrieveBolts { get; set; }
         public List<string> SellList { get; set; } = new();
         public List<string> StoreList { get; set; } = new();
         public List<ShoppingPickupEntry> PickupList { get; set; } = new();

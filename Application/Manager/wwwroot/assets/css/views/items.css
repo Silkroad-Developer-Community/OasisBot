@@ -45,6 +45,15 @@
 @media (max-width: 640px) {
   .items-filter-query { grid-template-columns: 1fr; }
   .items-filter-query > label:first-child { grid-column: auto; }
+  .items-result-item { align-items: flex-start; }
+  .items-result-text { max-width: 170px; }
+  .items-result-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .items-result-code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 
 /* Parsed NPC shop catalog */

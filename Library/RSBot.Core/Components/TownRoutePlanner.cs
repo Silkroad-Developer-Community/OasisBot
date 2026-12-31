@@ -26,6 +26,7 @@ public static class TownRoutePlanner
         public bool Buy { get; set; }
         public bool Repair { get; set; }
         public bool Store { get; set; }
+        public bool Supply { get; set; }
     }
 
     /// <summary>
@@ -133,6 +134,21 @@ public static class TownRoutePlanner
                 if (sellerStop != null)
                     sellerStop.Buy = true;
             }
+        }
+
+        if (
+            ShoppingManager.Enabled
+            && ShoppingManager.HasAvailableSupplyRewards(player.Level)
+            && TryChooseNearestNpc(
+                code => code.IndexOf("LEVEL_SUPPLIES_POTION", StringComparison.OrdinalIgnoreCase) >= 0,
+                player.Position,
+                out var supplyCode,
+                out var supplyPosition
+            )
+        )
+        {
+            AddStop(supplyCode, supplyPosition);
+            stops[supplyCode].Supply = true;
         }
 
         var sellFilter = ShoppingManager.SellFilter ?? new List<string>();
@@ -274,6 +290,11 @@ public static class TownRoutePlanner
             {
                 routeCommands.Add($"store {next.NpcCode}");
                 actions.Add("store");
+            }
+            if (next.Supply)
+            {
+                routeCommands.Add($"supply {next.NpcCode}");
+                actions.Add("supply");
             }
             orderedLabels.Add($"{next.NpcCode} ({string.Join("/", actions)})");
             currentPosition = next.Position;

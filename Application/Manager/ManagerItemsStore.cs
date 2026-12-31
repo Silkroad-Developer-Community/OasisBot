@@ -52,6 +52,11 @@ internal static partial class ManagerProfileStore
             SetProperty(shopping, "RepairGear", JsonValue.Create(shoppingRequest.RepairGear));
             SetProperty(shopping, "SellPetItems", JsonValue.Create(shoppingRequest.SellPetItems));
             SetProperty(shopping, "StorePetItems", JsonValue.Create(shoppingRequest.StorePetItems));
+            SetProperty(shopping, "RetrieveHpPotions", JsonValue.Create(shoppingRequest.RetrieveHpPotions));
+            SetProperty(shopping, "RetrieveMpPotions", JsonValue.Create(shoppingRequest.RetrieveMpPotions));
+            SetProperty(shopping, "RetrieveGrains", JsonValue.Create(shoppingRequest.RetrieveGrains));
+            SetProperty(shopping, "RetrieveArrows", JsonValue.Create(shoppingRequest.RetrieveArrows));
+            SetProperty(shopping, "RetrieveBolts", JsonValue.Create(shoppingRequest.RetrieveBolts));
             SetProperty(shopping, "SellList", CreateStringArray(NormalizeStringList(shoppingRequest.SellList, 50000)));
             SetProperty(
                 shopping,
@@ -97,6 +102,11 @@ internal static partial class ManagerProfileStore
             RepairGear = ReadBooleanProperty(shopping, "RepairGear", true),
             SellPetItems = ReadBooleanProperty(shopping, "SellPetItems", true),
             StorePetItems = ReadBooleanProperty(shopping, "StorePetItems", true),
+            RetrieveHpPotions = ReadBooleanProperty(shopping, "RetrieveHpPotions"),
+            RetrieveMpPotions = ReadBooleanProperty(shopping, "RetrieveMpPotions"),
+            RetrieveGrains = ReadBooleanProperty(shopping, "RetrieveGrains"),
+            RetrieveArrows = ReadBooleanProperty(shopping, "RetrieveArrows"),
+            RetrieveBolts = ReadBooleanProperty(shopping, "RetrieveBolts"),
             SellList = ReadStringListProperty(shopping, "SellList"),
             StoreList = ReadStringListProperty(shopping, "StoreList"),
             PickupList = ReadShoppingPickupProperty(shopping, "PickupList"),

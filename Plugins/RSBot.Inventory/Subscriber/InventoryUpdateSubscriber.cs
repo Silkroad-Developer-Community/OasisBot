@@ -1,4 +1,5 @@
-﻿using RSBot.Core;
+using System;
+using RSBot.Core;
 using RSBot.Core.Components;
 using RSBot.Core.Event;
 
@@ -6,7 +7,9 @@ namespace RSBot.Inventory.Subscriber;
 
 internal static class InventoryUpdateSubscriber
 {
+    private const int SortCooldownMs = 200;
     private static object _lock;
+    private static long _lastSortTicks;
 
     /// <summary>
     ///     Subscribes the events.
@@ -26,9 +29,26 @@ internal static class InventoryUpdateSubscriber
         if (!autoSort)
             return;
 
+        if (!Game.Ready || Game.Player?.Inventory == null)
+            return;
+
         lock (_lock)
         {
-            Game.Player.Inventory.Sort();
+            if (InventoryAutoSortGuard.IsSuppressed)
+                return;
+
+            if (!Game.Ready || Game.Player?.Inventory == null || Game.Player.Inventory.IsSorting)
+                return;
+
+            var now = Environment.TickCount64;
+            if (now - _lastSortTicks < SortCooldownMs)
+                return;
+
+            _lastSortTicks = now;
+            using (InventoryAutoSortGuard.Suppress())
+            {
+                Game.Player.Inventory.Sort();
+            }
         }
     }
 }
