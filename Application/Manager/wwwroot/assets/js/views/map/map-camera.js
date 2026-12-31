@@ -125,16 +125,16 @@ export function zoomAt(clientX, clientY, nextZoom, view, viewport, onChange) {
   if (Math.abs(targetZoom - view.zoom) < 0.001) return;
   const rect = getViewportRect(viewport);
   const anchor = screenToMap(clientX, clientY, view, viewport);
-  const oldOffsetX = rect.width > 0 ? (clientX - rect.left) - rect.width / 2 : 0;
-  const oldOffsetY = rect.height > 0 ? (clientY - rect.top) - rect.height / 2 : 0;
+  const oldOffsetX = rect.width > 0 ? clientX - rect.left - rect.width / 2 : 0;
+  const oldOffsetY = rect.height > 0 ? clientY - rect.top - rect.height / 2 : 0;
   const before = getViewSize(view, viewport);
   const anchorFromCenterX = ((clientX - rect.left) / Math.max(1, rect.width) - 0.5) * before.width;
   const anchorFromCenterY = ((clientY - rect.top) / Math.max(1, rect.height) - 0.5) * before.height;
   view.zoom = targetZoom;
   const after = getViewSize(view, viewport);
   // Keep the map point under the cursor fixed.
-  view.centerX = anchor.x - ((anchorFromCenterX / before.width) * after.width);
-  view.centerY = anchor.y - ((anchorFromCenterY / before.height) * after.height);
+  view.centerX = anchor.x - (anchorFromCenterX / before.width) * after.width;
+  view.centerY = anchor.y - (anchorFromCenterY / before.height) * after.height;
   void oldOffsetX;
   void oldOffsetY;
   onChange?.();
@@ -157,24 +157,7 @@ export function getProjectionMatrix(view, viewport) {
   // Map y increases downward while clip space y increases upward.
   const bottom = bounds.bottom;
   const top = bounds.top;
-  return new Float32Array([
-    2 / (right - left),
-    0,
-    0,
-    0,
-    0,
-    -2 / (bottom - top),
-    0,
-    0,
-    0,
-    0,
-    -1,
-    0,
-    -(right + left) / (right - left),
-    (top + bottom) / (bottom - top),
-    0,
-    1
-  ]);
+  return new Float32Array([2 / (right - left), 0, 0, 0, 0, -2 / (bottom - top), 0, 0, 0, 0, -1, 0, -(right + left) / (right - left), (top + bottom) / (bottom - top), 0, 1]);
 }
 
 export function getVisibleSectorRange(view, viewport, isDungeon) {

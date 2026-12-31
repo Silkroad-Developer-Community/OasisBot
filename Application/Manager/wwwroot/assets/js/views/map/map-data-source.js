@@ -35,18 +35,12 @@ export function normalizePlayer(rawPlayer) {
   };
 }
 
-export function normalizeEntities(
-  rawEntities,
-  currentPlayer,
-  getNpcServicesForCode = () => []
-) {
+export function normalizeEntities(rawEntities, currentPlayer, getNpcServicesForCode = () => []) {
   const list = Array.isArray(rawEntities) ? rawEntities : [];
   return list
     .filter((entity) => entity && entity.uid)
     .map((entity) => {
-      const links = Array.isArray(entity.links)
-        ? entity.links.filter((link) => link && link.targetId !== 0)
-        : [];
+      const links = Array.isArray(entity.links) ? entity.links.filter((link) => link && link.targetId !== 0) : [];
       const category =
         entity.category === 'player'
           ? 'player'
@@ -96,10 +90,7 @@ export function normalizeEntities(
         distance: 0
       };
       if (currentPlayer) {
-        normalized.distance = Math.hypot(
-          normalized.x - currentPlayer.x,
-          normalized.y - currentPlayer.y
-        );
+        normalized.distance = Math.hypot(normalized.x - currentPlayer.x, normalized.y - currentPlayer.y);
       }
       return normalized;
     });
@@ -108,13 +99,7 @@ export function normalizeEntities(
 export function normalizePartyMembers(rawMembers) {
   return Array.isArray(rawMembers)
     ? rawMembers
-        .filter(
-          (member) =>
-            member &&
-            member.name &&
-            Number.isFinite(Number(member.x)) &&
-            Number.isFinite(Number(member.y))
-        )
+        .filter((member) => member && member.name && Number.isFinite(Number(member.x)) && Number.isFinite(Number(member.y)))
         .map((member) => ({
           ...member,
           memberId: Number(member.memberId || 0),
@@ -173,10 +158,7 @@ export function normalizeTrainingArea(rawArea) {
 export function normalizeScriptRoute(rawRoute, scriptRunning) {
   return scriptRunning && Array.isArray(rawRoute)
     ? rawRoute
-        .filter(
-          (point) =>
-            point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y))
-        )
+        .filter((point) => point && Number.isFinite(Number(point.x)) && Number.isFinite(Number(point.y)))
         .map((point) => ({
           x: Number(point.x),
           y: Number(point.y),
@@ -199,11 +181,7 @@ export function normalizeScriptRoute(rawRoute, scriptRunning) {
  */
 export function applyMapDelta(snapshot, delta) {
   if (!snapshot || !delta) return snapshot;
-  if (
-    delta.sequence !== undefined &&
-    snapshot.sequence !== undefined &&
-    Number(delta.sequence) <= Number(snapshot.sequence)
-  ) {
+  if (delta.sequence !== undefined && snapshot.sequence !== undefined && Number(delta.sequence) <= Number(snapshot.sequence)) {
     return snapshot;
   }
   const next = { ...snapshot };
@@ -217,9 +195,7 @@ export function applyMapDelta(snapshot, delta) {
   }
 
   if (Array.isArray(delta.removes) || Array.isArray(delta.upserts)) {
-    const map = new Map(
-      (snapshot.entities || []).map((entity) => [getEntityKey(entity), entity])
-    );
+    const map = new Map((snapshot.entities || []).map((entity) => [getEntityKey(entity), entity]));
     for (const remove of delta.removes || []) {
       if (!remove) continue;
       if (remove.key) map.delete(remove.key);
@@ -246,12 +222,8 @@ export function applyMapDelta(snapshot, delta) {
     next.trainingArea = normalizeTrainingArea(delta.trainingArea);
   }
   if (delta.scriptRoute !== undefined || delta.scriptRunning !== undefined) {
-    next.scriptRunning =
-      delta.scriptRunning !== undefined ? Boolean(delta.scriptRunning) : snapshot.scriptRunning;
-    next.scriptRoute = normalizeScriptRoute(
-      delta.scriptRoute !== undefined ? delta.scriptRoute : snapshot.scriptRoute,
-      next.scriptRunning
-    );
+    next.scriptRunning = delta.scriptRunning !== undefined ? Boolean(delta.scriptRunning) : snapshot.scriptRunning;
+    next.scriptRoute = normalizeScriptRoute(delta.scriptRoute !== undefined ? delta.scriptRoute : snapshot.scriptRoute, next.scriptRunning);
   }
   if (delta.routePatch !== undefined) {
     next.activeRoute = delta.routePatch;
@@ -279,8 +251,7 @@ export function createHttpMapDataSource() {
   let connectedProfile = '';
   let handlers = {};
 
-  const prefix = (profile = connectedProfile) =>
-    `/v1/profiles/${encodeURIComponent(profile)}/map`;
+  const prefix = (profile = connectedProfile) => `/v1/profiles/${encodeURIComponent(profile)}/map`;
 
   return {
     connect(profile, nextHandlers = {}) {
@@ -319,9 +290,7 @@ export function createHttpMapDataSource() {
     async requestEntityDetails(entity, profile = connectedProfile) {
       if (!entity) return null;
       if (!profile || Number(entity.uid) <= 0) return entity;
-      return await api(
-        `/v1/profiles/${encodeURIComponent(profile)}/map/entity/${Number(entity.uid)}`
-      );
+      return await api(`/v1/profiles/${encodeURIComponent(profile)}/map/entity/${Number(entity.uid)}`);
     },
     requestPath(target, noTeleport = false, profile = connectedProfile) {
       return api(`${prefix(profile)}/path`, {

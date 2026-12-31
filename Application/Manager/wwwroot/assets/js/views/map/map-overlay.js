@@ -1,9 +1,4 @@
-import {
-  mapToScreen,
-  getPixelsPerMapUnit,
-  getViewportRect,
-  toMapPoint
-} from './map-camera.js';
+import { mapToScreen, getPixelsPerMapUnit, getViewportRect, toMapPoint } from './map-camera.js';
 import { isEntityFilterEnabled } from './map-scene.js';
 
 const LABEL_COLORS = {
@@ -57,8 +52,7 @@ export class MapLabelOverlay {
       const screen = mapToScreen(mapX, mapY, view, this.viewport);
       return { x: screen.x - rect.left, y: screen.y - rect.top };
     };
-    const isVisible = (x, y, margin = 32) =>
-      x >= -margin && y >= -margin && x <= rect.width + margin && y <= rect.height + margin;
+    const isVisible = (x, y, margin = 32) => x >= -margin && y >= -margin && x <= rect.width + margin && y <= rect.height + margin;
     const drawLabel = (text, x, y, { color = LABEL_COLORS.entity, fontSize = 10, weight = 600 } = {}) => {
       if (!text || !isVisible(x, y)) return;
       ctx.font = `${weight} ${fontSize}px sans-serif`;
@@ -90,12 +84,7 @@ export class MapLabelOverlay {
           partyNames.add(name.toLowerCase());
           const mapped = toMapPoint(member.x, member.y);
           const point = project(mapped.x, mapped.y);
-          drawLabel(
-            member.isLeader ? `${name} (leader)` : name,
-            point.x,
-            point.y - 14,
-            { color: LABEL_COLORS.party }
-          );
+          drawLabel(member.isLeader ? `${name} (leader)` : name, point.x, point.y - 14, { color: LABEL_COLORS.party });
         }
       }
 
@@ -133,12 +122,7 @@ export class MapLabelOverlay {
       const point = project(center.x, center.y);
       const pxPerMap = getPixelsPerMapUnit(view, this.viewport);
       const radiusPx = Math.max(1, state.trainingArea.radius) * pxPerMap;
-      drawLabel(
-        `${state.trainingArea.name || 'Training area'} · r${state.trainingArea.radius}`,
-        point.x,
-        point.y - radiusPx - 6,
-        { color: LABEL_COLORS.training, fontSize: 11, weight: 650 }
-      );
+      drawLabel(`${state.trainingArea.name || 'Training area'} · r${state.trainingArea.radius}`, point.x, point.y - radiusPx - 6, { color: LABEL_COLORS.training, fontSize: 11, weight: 650 });
     }
   }
 }

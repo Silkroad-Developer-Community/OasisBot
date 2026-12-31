@@ -1,28 +1,6 @@
-import {
-  getProjectionMatrix,
-  getPixelsPerMapUnit,
-  getViewportRect,
-  getViewSize,
-  getVisibleMapBounds,
-  getVisibleWorldBounds,
-  getSectorOrigins,
-  screenToMap,
-  mapToScreen,
-  toMapPoint,
-  SECTOR_SIZE
-} from './map-camera.js';
-import {
-  buildTileKey,
-  buildTileUrl,
-  mapAssetCache
-} from './map-cache.js';
-import {
-  buildMapScene,
-  getVisibleSectorList,
-  getSectorRect,
-  querySpatial,
-  COLOR
-} from './map-scene.js';
+import { getProjectionMatrix, getPixelsPerMapUnit, getViewportRect, getViewSize, getVisibleMapBounds, getVisibleWorldBounds, getSectorOrigins, screenToMap, mapToScreen, toMapPoint, SECTOR_SIZE } from './map-camera.js';
+import { buildTileKey, buildTileUrl, mapAssetCache } from './map-cache.js';
+import { buildMapScene, getVisibleSectorList, getSectorRect, querySpatial, COLOR } from './map-scene.js';
 import { applyMapDelta } from './map-data-source.js';
 import { MapLabelOverlay } from './map-overlay.js';
 
@@ -313,21 +291,7 @@ function buildLineVertices(scene) {
     const d0 = dashDistance;
     const d1 = dashDistance + length;
     const push = (x, y, side, dash) => {
-      values.push(
-        x,
-        y,
-        nx,
-        ny,
-        side,
-        color[0],
-        color[1],
-        color[2],
-        color[3],
-        width,
-        dash,
-        dashOn,
-        dashPeriod
-      );
+      values.push(x, y, nx, ny, side, color[0], color[1], color[2], color[3], width, dash, dashOn, dashPeriod);
     };
     push(p0.x, p0.y, -1, d0);
     push(p0.x, p0.y, 1, d0);
@@ -346,15 +310,7 @@ function buildLineVertices(scene) {
     const y2 = Number(edge[3]);
     const kind = Number(edge[4]) || 0;
     if (![x1, y1, x2, y2].every(Number.isFinite)) continue;
-    pushSegment(
-      { x: x1, y: -y1 },
-      { x: x2, y: -y2 },
-      navMeshEdgeColor(kind),
-      1,
-      0,
-      0,
-      0
-    );
+    pushSegment({ x: x1, y: -y1 }, { x: x2, y: -y2 }, navMeshEdgeColor(kind), 1, 0, 0, 0);
   }
 
   for (const line of scene.lines || []) {
@@ -445,12 +401,8 @@ function sectorEntries(state, viewport) {
     };
     const key = buildTileKey(state.clientKey, { ...params, scale });
     const url = buildTileUrl(state.profile, { ...params, scale });
-    const alternateKeys = fallbackScales.map((fallbackScale) =>
-      buildTileKey(state.clientKey, { ...params, scale: fallbackScale })
-    );
-    const betterKeys = [1, 2]
-      .filter((betterScale) => betterScale < scale)
-      .map((betterScale) => buildTileKey(state.clientKey, { ...params, scale: betterScale }));
+    const alternateKeys = fallbackScales.map((fallbackScale) => buildTileKey(state.clientKey, { ...params, scale: fallbackScale }));
+    const betterKeys = [1, 2].filter((betterScale) => betterScale < scale).map((betterScale) => buildTileKey(state.clientKey, { ...params, scale: betterScale }));
     return { ...sector, key, url, scale, alternateKeys, betterKeys };
   });
 }
@@ -504,13 +456,7 @@ function requestSectorLoads(renderer, state, viewport) {
 }
 
 function overviewEntries(state, viewport) {
-  if (
-    !state?.profile ||
-    !state.clientKey ||
-    state.clientKey.startsWith('unknown::') ||
-    state.isDungeon
-  )
-    return [];
+  if (!state?.profile || !state.clientKey || state.clientKey.startsWith('unknown::') || state.isDungeon) return [];
   const bounds = getVisibleWorldBounds(state.view, viewport);
   const origins = getSectorOrigins(false);
   const sxMin = Math.max(0, Math.floor(bounds.minX / SECTOR_SIZE) + origins.x);
@@ -929,17 +875,7 @@ class WebGLMapRenderer extends BaseMapRenderer {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     try {
-      gl.texImage2D(
-        gl.TEXTURE_2D,
-        0,
-        gl.RGBA,
-        OVERVIEW_SIZE,
-        OVERVIEW_SIZE,
-        0,
-        gl.RGBA,
-        gl.UNSIGNED_BYTE,
-        bytes
-      );
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, OVERVIEW_SIZE, OVERVIEW_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, bytes);
     } catch {
       gl.deleteTexture(texture);
       return null;
@@ -958,9 +894,7 @@ class WebGLMapRenderer extends BaseMapRenderer {
     const protectedKeys = this.visibleOverviewKeys || new Set();
     const limit = Math.max(MAX_OVERVIEW_TEXTURES, protectedKeys.size);
     if (this.overviewTextures.size <= limit) return;
-    const entries = Array.from(this.overviewTextures.entries()).sort(
-      (a, b) => a[1].lastUsed - b[1].lastUsed
-    );
+    const entries = Array.from(this.overviewTextures.entries()).sort((a, b) => a[1].lastUsed - b[1].lastUsed);
     let removeCount = this.overviewTextures.size - limit;
     for (const [key, entry] of entries) {
       if (removeCount <= 0) break;
@@ -985,9 +919,7 @@ class WebGLMapRenderer extends BaseMapRenderer {
     const protectedKeys = this.visibleKeys || new Set();
     const limit = Math.max(MAX_TEXTURES, protectedKeys.size);
     if (this.textures.size <= limit) return;
-    const entries = Array.from(this.textures.entries()).sort(
-      (a, b) => a[1].lastUsed - b[1].lastUsed
-    );
+    const entries = Array.from(this.textures.entries()).sort((a, b) => a[1].lastUsed - b[1].lastUsed);
     let removeCount = this.textures.size - limit;
     for (const [key, entry] of entries) {
       if (removeCount <= 0) break;
@@ -1043,13 +975,7 @@ class WebGLMapRenderer extends BaseMapRenderer {
         if (!cachedTexture) continue;
         cachedTexture.lastUsed = ++this.textureClock;
         gl.bindTexture(gl.TEXTURE_2D, cachedTexture.texture);
-        gl.uniform4f(
-          gl.getUniformLocation(this.programs.tile, 'uRect'),
-          entry.rect.x,
-          entry.rect.y,
-          entry.rect.width,
-          entry.rect.height
-        );
+        gl.uniform4f(gl.getUniformLocation(this.programs.tile, 'uRect'), entry.rect.x, entry.rect.y, entry.rect.width, entry.rect.height);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
       this.evictOverviewTextures();
@@ -1080,13 +1006,7 @@ class WebGLMapRenderer extends BaseMapRenderer {
         cachedTexture.lastUsed = ++this.textureClock;
         gl.bindTexture(gl.TEXTURE_2D, cachedTexture.texture);
         const mapRect = getSectorRect(entry.sx, entry.sy, entry.origins);
-        gl.uniform4f(
-          gl.getUniformLocation(this.programs.tile, 'uRect'),
-          mapRect.x,
-          mapRect.y,
-          mapRect.width,
-          mapRect.height
-        );
+        gl.uniform4f(gl.getUniformLocation(this.programs.tile, 'uRect'), mapRect.x, mapRect.y, mapRect.width, mapRect.height);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
       this.evictTextures();
@@ -1098,33 +1018,11 @@ class WebGLMapRenderer extends BaseMapRenderer {
       const bounds = getVisibleMapBounds(view, this.viewport);
       const origins = getSectorOrigins(Boolean(state.isDungeon));
       gl.useProgram(this.programs.grid);
-      gl.uniform4f(
-        gl.getUniformLocation(this.programs.grid, 'uBounds'),
-        bounds.left,
-        bounds.right,
-        bounds.top,
-        bounds.bottom
-      );
-      gl.uniform2f(
-        gl.getUniformLocation(this.programs.grid, 'uOrigins'),
-        origins.x,
-        origins.y
-      );
-      gl.uniform1f(
-        gl.getUniformLocation(this.programs.grid, 'uSectorSize'),
-        SECTOR_SIZE
-      );
-      gl.uniform1f(
-        gl.getUniformLocation(this.programs.grid, 'uPxPerMap'),
-        pxPerMap
-      );
-      gl.uniform4f(
-        gl.getUniformLocation(this.programs.grid, 'uColor'),
-        140 / 255,
-        174 / 255,
-        198 / 255,
-        0.24
-      );
+      gl.uniform4f(gl.getUniformLocation(this.programs.grid, 'uBounds'), bounds.left, bounds.right, bounds.top, bounds.bottom);
+      gl.uniform2f(gl.getUniformLocation(this.programs.grid, 'uOrigins'), origins.x, origins.y);
+      gl.uniform1f(gl.getUniformLocation(this.programs.grid, 'uSectorSize'), SECTOR_SIZE);
+      gl.uniform1f(gl.getUniformLocation(this.programs.grid, 'uPxPerMap'), pxPerMap);
+      gl.uniform4f(gl.getUniformLocation(this.programs.grid, 'uColor'), 140 / 255, 174 / 255, 198 / 255, 0.24);
       gl.bindVertexArray(this.vaos.grid);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       gl.bindVertexArray(null);
@@ -1133,11 +1031,7 @@ class WebGLMapRenderer extends BaseMapRenderer {
     // 3. Navmesh object fills + training area fill.
     if (this.solidVertexCount) {
       gl.useProgram(this.programs.solid);
-      gl.uniformMatrix4fv(
-        gl.getUniformLocation(this.programs.solid, 'uMatrix'),
-        false,
-        matrix
-      );
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.programs.solid, 'uMatrix'), false, matrix);
       gl.bindVertexArray(this.vaos.solid);
       gl.drawArrays(gl.TRIANGLES, 0, this.solidVertexCount);
       gl.bindVertexArray(null);
@@ -1146,15 +1040,8 @@ class WebGLMapRenderer extends BaseMapRenderer {
     // 4. Routes / training outline.
     if (this.lineVertexCount) {
       gl.useProgram(this.programs.line);
-      gl.uniformMatrix4fv(
-        gl.getUniformLocation(this.programs.line, 'uMatrix'),
-        false,
-        matrix
-      );
-      gl.uniform1f(
-        gl.getUniformLocation(this.programs.line, 'uPxPerMap'),
-        pxPerMap
-      );
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.programs.line, 'uMatrix'), false, matrix);
+      gl.uniform1f(gl.getUniformLocation(this.programs.line, 'uPxPerMap'), pxPerMap);
       gl.bindVertexArray(this.vaos.line);
       gl.drawArrays(gl.TRIANGLES, 0, this.lineVertexCount);
       gl.bindVertexArray(null);
@@ -1163,15 +1050,8 @@ class WebGLMapRenderer extends BaseMapRenderer {
     // 5. Entities, party/local players and player marker.
     if (this.shapeCount) {
       gl.useProgram(this.programs.shape);
-      gl.uniformMatrix4fv(
-        gl.getUniformLocation(this.programs.shape, 'uMatrix'),
-        false,
-        matrix
-      );
-      gl.uniform1f(
-        gl.getUniformLocation(this.programs.shape, 'uPxPerMap'),
-        pxPerMap
-      );
+      gl.uniformMatrix4fv(gl.getUniformLocation(this.programs.shape, 'uMatrix'), false, matrix);
+      gl.uniform1f(gl.getUniformLocation(this.programs.shape, 'uPxPerMap'), pxPerMap);
       gl.bindVertexArray(this.vaos.shape);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, this.shapeCount);
       gl.bindVertexArray(null);
@@ -1244,13 +1124,7 @@ class Canvas2DMapRenderer extends BaseMapRenderer {
       const mapRect = getSectorRect(entry.sx, entry.sy, entry.origins);
       const topLeft = toScreen(mapRect.x, mapRect.y);
       const bottomRight = toScreen(mapRect.x + mapRect.width, mapRect.y + mapRect.height);
-      ctx.drawImage(
-        bitmap,
-        topLeft.x,
-        topLeft.y,
-        bottomRight.x - topLeft.x,
-        bottomRight.y - topLeft.y
-      );
+      ctx.drawImage(bitmap, topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);
     }
 
     // Grid.
@@ -1319,9 +1193,7 @@ class Canvas2DMapRenderer extends BaseMapRenderer {
 
     // Training area fill.
     if (scene.trainingArea) {
-      const center = toScreen(
-        ...Object.values(toMapPoint(scene.trainingArea.x, scene.trainingArea.y))
-      );
+      const center = toScreen(...Object.values(toMapPoint(scene.trainingArea.x, scene.trainingArea.y)));
       const radiusPx = Math.max(1, scene.trainingArea.radius) * pxPerMap;
       ctx.beginPath();
       ctx.arc(center.x, center.y, radiusPx, 0, Math.PI * 2);

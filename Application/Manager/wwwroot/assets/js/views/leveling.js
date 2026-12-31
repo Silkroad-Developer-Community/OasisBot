@@ -129,7 +129,9 @@ function getCurrentCharacterRace() {
 }
 
 function isMasteryVisibleForCurrentRace(mastery) {
-  const required = String(mastery?.requiredRace || '').trim().toLowerCase();
+  const required = String(mastery?.requiredRace || '')
+    .trim()
+    .toLowerCase();
   if (!required || required === 'any' || required === 'all') return true;
   const race = getCurrentCharacterRace().toLowerCase();
   if (!race) return true;
@@ -142,9 +144,7 @@ function getVisibleTreeMasteries() {
 
 function getDefaultTreeMastery(visibleMasteries) {
   if (!visibleMasteries.length) return null;
-  const learnedLevels = new Map(
-    (levelingSkillsData?.masteries || []).map((mastery) => [Number(mastery.id), Number(mastery.level) || 0])
-  );
+  const learnedLevels = new Map((levelingSkillsData?.masteries || []).map((mastery) => [Number(mastery.id), Number(mastery.level) || 0]));
   const learned = visibleMasteries
     .map((mastery) => ({ mastery, level: learnedLevels.get(Number(mastery.id)) || 0 }))
     .filter((entry) => entry.level > 0)
@@ -747,9 +747,7 @@ function renderSkillTree() {
   const visibleMasteries = getVisibleTreeMasteries();
   if (!levelingTree || !levelingTree.available || !visibleMasteries.length) {
     treeMasterySelect.setOptions([], '');
-    treeStatus.textContent = levelingTree?.available
-      ? 'No masteries are available for this character race.'
-      : levelingTree?.error || 'Skill tree data is unavailable.';
+    treeStatus.textContent = levelingTree?.available ? 'No masteries are available for this character race.' : levelingTree?.error || 'Skill tree data is unavailable.';
     treeMeta.textContent = '';
     treeGrid.replaceChildren();
     treeRaiseButton.disabled = true;

@@ -100,9 +100,7 @@ function finishKeyCapture() {
 function clearDuplicateKeyBinding(value, exceptButton) {
   if (!value || value === '0') return;
   const consoleButton = exceptButton?.classList.contains('client-console-key-button');
-  const selector = consoleButton
-    ? '.client-console-key-button'
-    : '.client-keycode-button:not(.client-console-key-button)';
+  const selector = consoleButton ? '.client-console-key-button' : '.client-keycode-button:not(.client-console-key-button)';
   for (const button of content.querySelectorAll(selector)) {
     if (button === exceptButton || button.dataset.value !== String(value)) continue;
     button.dataset.value = '0';
@@ -281,10 +279,7 @@ function createConsoleGroup(response) {
   keyButton.classList.add('client-console-key-button');
   keyButton.dataset.consoleKeyButton = 'true';
 
-  return createGroup('Console key', [
-    createCustomRow('Emulate ~ on another key', 'Toggle GM console', 'bool', enabledCheckbox),
-    createCustomRow('Console key', 'Emulated key', 'uint (KeyCode)', keyButton)
-  ]);
+  return createGroup('Console key', [createCustomRow('Emulate ~ on another key', 'Toggle GM console', 'bool', enabledCheckbox), createCustomRow('Console key', 'Emulated key', 'uint (KeyCode)', keyButton)]);
 }
 
 function renderOptions(response) {
@@ -297,10 +292,7 @@ function renderOptions(response) {
     if (!grouped.has(tab)) grouped.set(tab, []);
     grouped.get(tab).push(option);
   }
-  const tabs = [
-    ...groupOrder.filter((tab) => grouped.has(tab)),
-    ...[...grouped.keys()].filter((tab) => !groupOrder.includes(tab)).sort()
-  ];
+  const tabs = [...groupOrder.filter((tab) => grouped.has(tab)), ...[...grouped.keys()].filter((tab) => !groupOrder.includes(tab)).sort()];
 
   content.append(createConsoleGroup(response));
   for (const tab of tabs) {

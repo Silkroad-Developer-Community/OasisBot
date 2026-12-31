@@ -74,13 +74,8 @@ async function moveToQuestTarget(target, fallbackLabel) {
   }
 
   try {
-    const result = await moveToTargetWithRoute(
-      { x, y, region, name: target.name || fallbackLabel },
-      profile
-    );
-    setMessage(
-      `Following route to ${target.name || fallbackLabel} · ${result.steps} step${result.steps === 1 ? '' : 's'}`
-    );
+    const result = await moveToTargetWithRoute({ x, y, region, name: target.name || fallbackLabel }, profile);
+    setMessage(`Following route to ${target.name || fallbackLabel} · ${result.steps} step${result.steps === 1 ? '' : 's'}`);
   } catch (error) {
     setMessage(error.message || `Could not start movement to ${fallbackLabel}.`);
   }
@@ -89,9 +84,7 @@ async function moveToQuestTarget(target, fallbackLabel) {
 function createQuestActionButton(label, target, fallbackLabel) {
   const button = createTextElement('button', 'quest-action-button', label);
   button.type = 'button';
-  button.title = target?.name
-    ? `${label}: ${target.name}${target.hasPosition && target.spawnCount > 1 ? ` (nearest of ${target.spawnCount})` : ''}`
-    : label;
+  button.title = target?.name ? `${label}: ${target.name}${target.hasPosition && target.spawnCount > 1 ? ` (nearest of ${target.spawnCount})` : ''}` : label;
   button.addEventListener('click', () => void moveToQuestTarget(target, fallbackLabel));
   return button;
 }
@@ -172,11 +165,7 @@ function renderQuestDialog() {
 
   const header = document.createElement('div');
   header.className = 'quest-dialog-header';
-  const title = createTextElement(
-    'h4',
-    'quest-dialog-title',
-    interactionState.kind === 'reward' ? 'Select quest reward' : 'NPC quest dialog'
-  );
+  const title = createTextElement('h4', 'quest-dialog-title', interactionState.kind === 'reward' ? 'Select quest reward' : 'NPC quest dialog');
   const closeButton = createTextElement('button', 'quest-dialog-close', 'Close');
   closeButton.type = 'button';
   closeButton.addEventListener('click', () => {
@@ -194,28 +183,20 @@ function renderQuestDialog() {
     const text = dialog.text || dialog.textKey || '';
     if (text) questDialog.append(createTextElement('p', 'quest-dialog-text', text));
     for (const option of Array.isArray(dialog.options) ? dialog.options : []) {
-      const button = createTextElement(
-        'button',
-        'quest-action-button',
-        option.text || option.key || `Option ${Number(option.index) + 1}`
-      );
+      const button = createTextElement('button', 'quest-action-button', option.text || option.key || `Option ${Number(option.index) + 1}`);
       button.type = 'button';
       button.addEventListener('click', () => void selectQuestOption(option.index));
       actions.append(button);
     }
   } else if (interactionState.kind === 'reward') {
     const rewardTalk = interactionState.rewardTalk;
-    const quest = (questsState?.state?.quests || []).find(
-      (item) => Number(item.id) === Number(rewardTalk.questId)
-    );
+    const quest = (questsState?.state?.quests || []).find((item) => Number(item.id) === Number(rewardTalk.questId));
     const text = rewardTalk.text || rewardTalk.textKey || '';
     if (text) questDialog.append(createTextElement('p', 'quest-dialog-text', text));
     if (quest?.name) questDialog.append(createTextElement('p', 'quest-dialog-text muted', quest.name));
     const rewards = quest?.rewards || {};
     const isSelectionReward = Boolean(rewards.selection) || Number(rewards.itemRewardType) === 1;
-    const rewardItems = isSelectionReward
-      ? (Array.isArray(rewards.items) ? rewards.items : []).filter((item) => Number(item?.itemId) > 0)
-      : [];
+    const rewardItems = isSelectionReward ? (Array.isArray(rewards.items) ? rewards.items : []).filter((item) => Number(item?.itemId) > 0) : [];
     for (const item of rewardItems) {
       const button = createTextElement('button', 'quest-action-button', item.item || `Item #${item.itemId}`);
       button.type = 'button';
@@ -243,11 +224,7 @@ function renderQuestCard(quest) {
   titleWrap.className = 'quest-card-title-wrap';
   titleWrap.append(
     createTextElement('strong', 'quest-card-name', quest.name || `Quest #${quest.id}`),
-    createTextElement(
-      'span',
-      'quest-card-subtitle muted',
-      `${quest.codeName || 'Quest'} · ID ${quest.id}${quest.level ? ` · Lv.${quest.level}` : ''}`
-    )
+    createTextElement('span', 'quest-card-subtitle muted', `${quest.codeName || 'Quest'} · ID ${quest.id}${quest.level ? ` · Lv.${quest.level}` : ''}`)
   );
   header.append(titleWrap);
 
@@ -283,9 +260,7 @@ function renderQuestCard(quest) {
   const objectiveSection = createSection('Objectives', objectives);
   if (objectiveSection) card.append(objectiveSection);
 
-  const monsters = (Array.isArray(quest.monsters) ? quest.monsters : [])
-    .map((monster) => monster?.name || monster?.code || '')
-    .filter(Boolean);
+  const monsters = (Array.isArray(quest.monsters) ? quest.monsters : []).map((monster) => monster?.name || monster?.code || '').filter(Boolean);
   const monsterSection = createSection('Monsters', monsters);
   if (monsterSection) card.append(monsterSection);
 
@@ -353,7 +328,9 @@ async function moveToNpcAndWait(profile, target) {
 }
 
 function isReadyForDelivery(quest) {
-  return String(quest?.status || '').toLowerCase().includes('ready');
+  return String(quest?.status || '')
+    .toLowerCase()
+    .includes('ready');
 }
 
 function isTurnInCandidate(quest) {
@@ -368,9 +345,7 @@ function updateCompleteAllButton(quests) {
   if (!questCompleteAllButton) return;
   const candidateCount = (Array.isArray(quests) ? quests : []).filter(isTurnInCandidate).length;
   questCompleteAllButton.disabled = completeAllRunning || candidateCount === 0;
-  questCompleteAllButton.title = candidateCount
-    ? `Turn in ${candidateCount} quest${candidateCount === 1 ? '' : 's'} in this region`
-    : 'No quests are ready to complete here.';
+  questCompleteAllButton.title = candidateCount ? `Turn in ${candidateCount} quest${candidateCount === 1 ? '' : 's'} in this region` : 'No quests are ready to complete here.';
 }
 
 async function completeAllReady() {
@@ -394,11 +369,7 @@ async function completeAllReady() {
     const completed = Number(response?.data?.completed || 0);
     const errors = Array.isArray(response?.data?.errors) ? response.data.errors : [];
     if (completed > 0) {
-      setMessage(
-        `Completed ${completed} quest${completed === 1 ? '' : 's'}${
-          errors.length ? `; ${errors.join('; ')}` : ''
-        }.`
-      );
+      setMessage(`Completed ${completed} quest${completed === 1 ? '' : 's'}${errors.length ? `; ${errors.join('; ')}` : ''}.`);
     } else {
       setMessage(errors.join('; ') || 'No quests were completed.');
     }
@@ -451,9 +422,7 @@ async function takeAllAvailable() {
       void refreshQuests();
     }
     if (acceptedTotal > 0) {
-      setMessage(
-        `Accepted ${acceptedTotal} quest${acceptedTotal === 1 ? '' : 's'}${errors.length ? `; ${errors.join('; ')}` : ''}.`
-      );
+      setMessage(`Accepted ${acceptedTotal} quest${acceptedTotal === 1 ? '' : 's'}${errors.length ? `; ${errors.join('; ')}` : ''}.`);
     } else {
       setMessage(errors.join('; ') || 'No quests were accepted.');
     }
@@ -474,11 +443,7 @@ function renderAvailableQuestCard(quest) {
   titleWrap.className = 'quest-card-title-wrap';
   titleWrap.append(
     createTextElement('strong', 'quest-card-name', quest.name || `Quest #${quest.id}`),
-    createTextElement(
-      'span',
-      'quest-card-subtitle muted',
-      `${quest.codeName || 'Quest'} · ID ${quest.id}${quest.level ? ` · Lv.${quest.level}` : ''}`
-    )
+    createTextElement('span', 'quest-card-subtitle muted', `${quest.codeName || 'Quest'} · ID ${quest.id}${quest.level ? ` · Lv.${quest.level}` : ''}`)
   );
   header.append(titleWrap);
 

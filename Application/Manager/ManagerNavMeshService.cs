@@ -4,8 +4,8 @@ using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Text;
-using System.Threading.Tasks;
 using System.Text.Json;
+using System.Threading.Tasks;
 using RSBot.FileSystem;
 using RSBot.NavMeshApi;
 using RSBot.NavMeshApi.Dungeon;
@@ -71,9 +71,7 @@ internal static class ManagerNavMeshService
         var source = ManagerProfileStore.GetSkillIconSource(profile);
         var dataPath = Path.Combine(source.InstallPath, "data.pk2");
         if (!File.Exists(dataPath))
-            throw new InvalidOperationException(
-                $"data.pk2 was not found for client install '{source.InstallPath}'."
-            );
+            throw new InvalidOperationException($"data.pk2 was not found for client install '{source.InstallPath}'.");
 
         var radius = Math.Clamp(request.Radius <= 0 ? 120f : request.Radius, 20f, 1400f);
         var minX = request.X - radius;
@@ -92,10 +90,8 @@ internal static class ManagerNavMeshService
                 EnsureNavMeshManager(source.InstallHash, source.InstallPath, source.Pk2Key, dataPath);
                 var region = new RID(request.Region);
                 var floorIndex = ResolveDungeonFloorIndex(region, request.FloorName);
-                var geometry = GetOrBuildGeometry(
-                    cacheDirectory,
-                    $"dungeon_{request.Region}_{floorIndex}",
-                    () => BuildDungeonFloorGeometry(region, floorIndex)
+                var geometry = GetOrBuildGeometry(cacheDirectory, $"dungeon_{request.Region}_{floorIndex}", () =>
+                    BuildDungeonFloorGeometry(region, floorIndex)
                 );
                 MergeFiltered(geometry, result, seenObjectIds, seenEdges, minX, minY, maxX, maxY);
             }
@@ -111,20 +107,11 @@ internal static class ManagerNavMeshService
                     for (var sectorX = minSectorX; sectorX <= maxSectorX; sectorX++)
                     {
                         var sector = new RID((byte)sectorX, (byte)sectorY);
-                        var geometry = GetOrBuildGeometry(
-                            cacheDirectory,
-                            $"terrain_{sectorX}_{sectorY}",
-                            () =>
-                            {
-                                EnsureNavMeshManager(
-                                    source.InstallHash,
-                                    source.InstallPath,
-                                    source.Pk2Key,
-                                    dataPath
-                                );
-                                return BuildTerrainSectorGeometry(sector);
-                            }
-                        );
+                        var geometry = GetOrBuildGeometry(cacheDirectory, $"terrain_{sectorX}_{sectorY}", () =>
+                        {
+                            EnsureNavMeshManager(source.InstallHash, source.InstallPath, source.Pk2Key, dataPath);
+                            return BuildTerrainSectorGeometry(sector);
+                        });
                         MergeFiltered(geometry, result, seenObjectIds, seenEdges, minX, minY, maxX, maxY);
                     }
                 }
@@ -134,12 +121,7 @@ internal static class ManagerNavMeshService
         return result;
     }
 
-    private static void EnsureNavMeshManager(
-        string installHash,
-        string installPath,
-        string pk2Key,
-        string dataPath
-    )
+    private static void EnsureNavMeshManager(string installHash, string installPath, string pk2Key, string dataPath)
     {
         var key = $"{installHash}|{dataPath}";
         if (_dataFileSystem != null && string.Equals(_activeInstallKey, key, StringComparison.Ordinal))
@@ -294,12 +276,7 @@ internal static class ManagerNavMeshService
         edges.Add(new[] { a.X, a.Y, b.X, b.Y, kind });
     }
 
-    private static Vector2 TransformPoint(
-        Vector3 point,
-        Matrix4x4? localToWorld,
-        float originX,
-        float originY
-    )
+    private static Vector2 TransformPoint(Vector3 point, Matrix4x4? localToWorld, float originX, float originY)
     {
         var transformed = localToWorld.HasValue ? Vector3.Transform(point, localToWorld.Value) : point;
         return new Vector2(originX + transformed.X / 10f, originY + transformed.Z / 10f);
@@ -452,9 +429,7 @@ internal static class ManagerNavMeshService
         var source = ManagerProfileStore.GetSkillIconSource(profile);
         var dataPath = Path.Combine(source.InstallPath, "data.pk2");
         if (!File.Exists(dataPath))
-            throw new InvalidOperationException(
-                $"data.pk2 was not found for client install '{source.InstallPath}'."
-            );
+            throw new InvalidOperationException($"data.pk2 was not found for client install '{source.InstallPath}'.");
 
         lock (SyncRoot)
         {
@@ -510,7 +485,10 @@ internal static class ManagerNavMeshService
 
                 foreach (var entry in NavMeshManager.DungeonInfo.Dungeons)
                 {
-                    if (!dungeonNames.TryGetValue((ushort)entry.Key, out var dungeonName) || string.IsNullOrWhiteSpace(dungeonName))
+                    if (
+                        !dungeonNames.TryGetValue((ushort)entry.Key, out var dungeonName)
+                        || string.IsNullOrWhiteSpace(dungeonName)
+                    )
                         continue;
                     if (mediaFileSystem != null)
                     {
@@ -634,9 +612,7 @@ internal static class ManagerNavMeshService
         var source = ManagerProfileStore.GetSkillIconSource(profile);
         var dataPath = Path.Combine(source.InstallPath, "data.pk2");
         if (!File.Exists(dataPath))
-            throw new InvalidOperationException(
-                $"data.pk2 was not found for client install '{source.InstallPath}'."
-            );
+            throw new InvalidOperationException($"data.pk2 was not found for client install '{source.InstallPath}'.");
 
         lock (GenerationStatusLock)
         {

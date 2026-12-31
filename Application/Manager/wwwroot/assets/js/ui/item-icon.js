@@ -16,7 +16,7 @@ export function createItemIconElement(itemOrId, { profile = state.selectedProfil
     if (!image.parentNode) return;
     const fallback = document.createElement('span');
     fallback.className = fallbackClass;
-    fallback.textContent = fallbackText || createInitials(typeof itemOrId === 'object' ? (itemOrId?.name || itemOrId?.codeName) : '');
+    fallback.textContent = fallbackText || createInitials(typeof itemOrId === 'object' ? itemOrId?.name || itemOrId?.codeName : '');
     image.replaceWith(fallback);
   });
   return image;

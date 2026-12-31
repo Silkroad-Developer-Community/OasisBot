@@ -80,11 +80,7 @@ function normalizeConfig(raw) {
   }
   const attackSkillGroups = [];
   const seenGroupIds = new Set();
-  const rawGroups = Array.isArray(source.attackSkillGroups)
-    ? source.attackSkillGroups
-    : Array.isArray(source.AttackSkillGroups)
-      ? source.AttackSkillGroups
-      : [];
+  const rawGroups = Array.isArray(source.attackSkillGroups) ? source.attackSkillGroups : Array.isArray(source.AttackSkillGroups) ? source.AttackSkillGroups : [];
   for (const rawGroup of rawGroups) {
     if (!rawGroup || typeof rawGroup !== 'object') continue;
     let id = String(rawGroup.id ?? rawGroup.Id ?? '').trim();
@@ -103,11 +99,7 @@ function normalizeConfig(raw) {
       seenCodes.add(key);
       codes.push(code);
     }
-    const skillIds = [
-      ...new Set(
-        Array.from(rawGroup.skillIds ?? rawGroup.SkillIds ?? [], Number).filter((value) => Number.isFinite(value) && value > 0)
-      )
-    ];
+    const skillIds = [...new Set(Array.from(rawGroup.skillIds ?? rawGroup.SkillIds ?? [], Number).filter((value) => Number.isFinite(value) && value > 0))];
     attackSkillGroups.push({ id, name, monsterCodes: codes, skillIds });
   }
 
@@ -395,9 +387,7 @@ function renderAvailableList(container, skills, kind, emptyMessage) {
     useAllButton.type = 'button';
     useAllButton.className = 'skills-mastery-use-all';
     useAllButton.textContent = 'Use all latest';
-    useAllButton.title = kind === 'attack'
-      ? `Add all latest ${masteryName} attack skills to the configured attacks for the selected monster type`
-      : `Add all latest ${masteryName} buff skills to configured buffs`;
+    useAllButton.title = kind === 'attack' ? `Add all latest ${masteryName} attack skills to the configured attacks for the selected monster type` : `Add all latest ${masteryName} buff skills to configured buffs`;
     useAllButton.addEventListener('click', (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -504,7 +494,9 @@ function renderSpecialSelects() {
 }
 
 function getMonsterCatalogEntry(profile) {
-  const key = String(profile || '').trim().toLowerCase();
+  const key = String(profile || '')
+    .trim()
+    .toLowerCase();
   if (!key) return null;
   let entry = monsterCatalogCache.get(key);
   if (!entry) {
@@ -672,11 +664,7 @@ function renderMonsterGroupEditor() {
       appendEmpty(entry?.error || 'Loading monsters...');
       return;
     }
-    const tokens = searchInput.value
-      .trim()
-      .toLowerCase()
-      .split(/\s+/)
-      .filter(Boolean);
+    const tokens = searchInput.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     const selected = new Set((group.monsterCodes || []).map((code) => code.toLowerCase()));
     const matches = [];
     for (const item of entry.items) {

@@ -256,11 +256,7 @@ export function initNavigation({
   const initial = resolveView(state.activeView);
   state.activeView = initial.view;
   state.peekView = '';
-  if (
-    !state.secondaryView ||
-    state.secondaryView === state.activeView ||
-    !getViews().some((item) => item.id === `view-${state.secondaryView}`)
-  ) {
+  if (!state.secondaryView || state.secondaryView === state.activeView || !getViews().some((item) => item.id === `view-${state.secondaryView}`)) {
     state.secondaryView = '';
   }
   saveUiState();

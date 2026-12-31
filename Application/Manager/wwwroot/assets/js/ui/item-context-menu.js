@@ -26,9 +26,7 @@ async function runInventoryAction(profile, action, payload = {}) {
 
 async function useInventoryItem(profile, itemId) {
   if (!profile || !itemId) return;
-  const targets = getProfileSyncTargets(profile).filter(
-    (target) => target.toLowerCase() === profile.toLowerCase() || isSessionRunning(target)
-  );
+  const targets = getProfileSyncTargets(profile).filter((target) => target.toLowerCase() === profile.toLowerCase() || isSessionRunning(target));
   const errors = [];
   let succeeded = 0;
   for (const target of targets) {
@@ -104,11 +102,7 @@ export function openItemContextMenu(event, { item, profile = state.selectedProfi
         }
       ]
     : [];
-  const items = [
-    ...extraActions,
-    ...(extraActions.length && infoItems.length ? [{ separator: true }] : []),
-    ...infoItems
-  ];
+  const items = [...extraActions, ...(extraActions.length && infoItems.length ? [{ separator: true }] : []), ...infoItems];
 
   if (profile && hasSlot) {
     if (items.length) items.push({ separator: true });

@@ -3,9 +3,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Numerics;
+using RSBot.NavMeshApi.Edges;
 using RSBot.NavMeshApi.Extensions;
 using RSBot.NavMeshApi.Helper;
-using RSBot.NavMeshApi.Edges;
 using RSBot.NavMeshApi.Mathematics;
 
 namespace RSBot.NavMeshApi.Object;
@@ -88,7 +88,6 @@ public class NavMeshObjGrid
             _tiles[i] = tile;
         }
     }
-
 
     internal void SaveCache(BinaryWriter writer)
     {

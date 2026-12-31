@@ -210,9 +210,7 @@ export function createContextMenu() {
         const showSubmenu = () => {
           if (submenu || button.disabled) return;
           clearCloseTimer();
-          const siblings = openSubmenus.filter(
-            (entry) => entry.triggerButton !== button && !entry.element?.contains(button)
-          );
+          const siblings = openSubmenus.filter((entry) => entry.triggerButton !== button && !entry.element?.contains(button));
           for (const entry of siblings) {
             if (openSubmenus.includes(entry)) entry.remove();
           }

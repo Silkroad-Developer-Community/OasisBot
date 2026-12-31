@@ -372,17 +372,8 @@ public static class NavigationManager
         if (!idToSid.TryGetValue(startNodeId, out var startSid) || !idToSid.TryGetValue(endNodeId, out var endSid))
             return false;
 
-        var blockedKey = string.Join(
-            ",",
-            blockedNodeIds.OrderBy(id => id, StringComparer.Ordinal)
-        );
-        var cacheKey = new PathCacheKey(
-            _linkageGeneration,
-            startNodeId,
-            endNodeId,
-            allowTeleport,
-            blockedKey
-        );
+        var blockedKey = string.Join(",", blockedNodeIds.OrderBy(id => id, StringComparer.Ordinal));
+        var cacheKey = new PathCacheKey(_linkageGeneration, startNodeId, endNodeId, allowTeleport, blockedKey);
 
         InFlightPathCalculation ownedCalculation = null;
         lock (_pathCacheLock)
@@ -480,11 +471,7 @@ public static class NavigationManager
             _pathCache.Remove(oldest.Key);
         }
 
-        _pathCache[key] = new PathCacheEntry
-        {
-            Path = path,
-            ExpiresAt = now + (long)PathCacheTtl.TotalMilliseconds,
-        };
+        _pathCache[key] = new PathCacheEntry { Path = path, ExpiresAt = now + (long)PathCacheTtl.TotalMilliseconds };
     }
 
     private static void ClearPathCache()
@@ -665,11 +652,7 @@ public static class NavigationManager
             Log.Debug($"[Navigation] Teleport auto-connect: {connectedCount} linked, {unresolvedCount} left unlinked.");
     }
 
-    private static string GetNearestNodeId(
-        Position pos,
-        NavigationLinkage linkage,
-        HashSet<string> blockedNodeIds
-    )
+    private static string GetNearestNodeId(Position pos, NavigationLinkage linkage, HashSet<string> blockedNodeIds)
     {
         string nearestId = null;
         double minDistance = double.MaxValue;
@@ -825,10 +808,7 @@ public static class NavigationManager
 
         var buildings = new Dictionary<uint, (string Code, float X, float Y)>();
         if (
-            fileSystem.TryGetFile(
-                "server_dep\\silkroad\\textdata\\TeleportBuilding.txt",
-                out var buildingFile
-            )
+            fileSystem.TryGetFile("server_dep\\silkroad\\textdata\\TeleportBuilding.txt", out var buildingFile)
             && buildingFile != null
         )
         {
@@ -886,7 +866,14 @@ public static class NavigationManager
                 continue;
             if (building.Code.IndexOf("GATE", StringComparison.OrdinalIgnoreCase) < 0)
                 continue;
-            list.Add(new NavigationObstacle { X = building.X, Y = building.Y, Radius = 11f });
+            list.Add(
+                new NavigationObstacle
+                {
+                    X = building.X,
+                    Y = building.Y,
+                    Radius = 11f,
+                }
+            );
         }
 
         _obstacles = list;
@@ -925,9 +912,7 @@ public static class NavigationManager
                 {
                     blocked.Add(entry.Key);
                     if (blocked.Count <= 32)
-                        Log.Debug(
-                            $"[Navigation] Filtering gate node '{entry.Key}' at {node.X:0.0}, {node.Y:0.0}."
-                        );
+                        Log.Debug($"[Navigation] Filtering gate node '{entry.Key}' at {node.X:0.0}, {node.Y:0.0}.");
                     break;
                 }
             }

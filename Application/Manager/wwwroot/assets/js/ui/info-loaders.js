@@ -29,9 +29,7 @@ export async function loadProfileInfo(profile, fallbackState = null) {
     }
   }
   const account =
-    (Array.isArray(autologin?.accounts)
-      ? autologin.accounts.find((item) => String(item.username || '').toLowerCase() === String(autologin?.username || '').toLowerCase())
-      : null) ||
+    (Array.isArray(autologin?.accounts) ? autologin.accounts.find((item) => String(item.username || '').toLowerCase() === String(autologin?.username || '').toLowerCase()) : null) ||
     (Array.isArray(autologin?.accounts) && autologin.accounts.length === 1 ? autologin.accounts[0] : null);
   return {
     Profile: {
@@ -39,7 +37,7 @@ export async function loadProfileInfo(profile, fallbackState = null) {
       client: client?.name || '',
       installPath: client?.installPath || '',
       executable: client?.executable || '',
-      clientType: client?.clientType || '',
+      clientType: client?.clientType || ''
     },
     Account: autologin
       ? {
@@ -57,14 +55,14 @@ export async function loadProfileInfo(profile, fallbackState = null) {
           enableStaticCaptcha: Boolean(autologin.enableStaticCaptcha),
           characterAutoSelect: Boolean(autologin.characterAutoSelect),
           characterAutoSelectFirst: Boolean(autologin.characterAutoSelectFirst),
-          characterAutoSelectHigher: Boolean(autologin.characterAutoSelectHigher),
+          characterAutoSelectHigher: Boolean(autologin.characterAutoSelectHigher)
         }
       : null,
     Session: {
       running: Boolean(session),
       sessionId: session?.id || '',
       processId: session?.processId || 0,
-      ...profileState,
-    },
+      ...profileState
+    }
   };
 }

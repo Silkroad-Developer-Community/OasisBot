@@ -21,7 +21,12 @@ public sealed class NavMeshCacheMiss
     public int ObjectIndex { get; }
     public string ObjectPath { get; }
 
-    public NavMeshCacheMiss(NavMeshCacheResourceKind kind, RID region = default, int objectIndex = 0, string objectPath = null)
+    public NavMeshCacheMiss(
+        NavMeshCacheResourceKind kind,
+        RID region = default,
+        int objectIndex = 0,
+        string objectPath = null
+    )
     {
         Kind = kind;
         Region = region;
@@ -39,8 +44,9 @@ public static class NavMeshCachePaths
         if (string.IsNullOrWhiteSpace(dataPk2Path))
             return null;
         var normalizedPath = Path.TrimEndingDirectorySeparator(
-            Path.GetFullPath(Path.GetDirectoryName(dataPk2Path) ?? string.Empty)
-        ).ToUpperInvariant();
+                Path.GetFullPath(Path.GetDirectoryName(dataPk2Path) ?? string.Empty)
+            )
+            .ToUpperInvariant();
         var installHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(normalizedPath)));
         var info = new FileInfo(dataPk2Path);
         var stamp = $"{info.Length:X}-{info.LastWriteTimeUtc.Ticks:X}";

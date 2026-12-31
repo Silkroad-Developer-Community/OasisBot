@@ -52,13 +52,10 @@ export async function fetchItemInfo(profile = state.selectedProfile, itemOrId, i
   const payload = instance ? { ...buildItemInfoPayload(instance), ...instance } : buildItemInfoPayload(item);
   const key = `${profile}:${itemId}:${JSON.stringify(payload)}`;
   if (infoCache.has(key)) return infoCache.get(key);
-  const info = await api(
-    `/v1/profiles/${encodeURIComponent(profile)}/items/info/${encodeURIComponent(itemId)}`,
-    {
-      method: 'POST',
-      body: JSON.stringify(payload)
-    }
-  );
+  const info = await api(`/v1/profiles/${encodeURIComponent(profile)}/items/info/${encodeURIComponent(itemId)}`, {
+    method: 'POST',
+    body: JSON.stringify(payload)
+  });
   if (infoCache.size > 300) infoCache.clear();
   infoCache.set(key, info);
   return info;

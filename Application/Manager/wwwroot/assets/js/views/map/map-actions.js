@@ -9,21 +9,11 @@ export function createMapActions({ dataSource, ctx }) {
 
     const activeLower = active.toLowerCase();
     const client = findClientForProfile(active);
-    const selected = new Set(
-      [active, ...(state.selectedProfiles || [])]
-        .filter(Boolean)
-        .map((profile) => String(profile).toLowerCase())
-    );
-    const candidates = (client?.profiles || [active]).filter((profile) =>
-      selected.has(profile.toLowerCase())
-    );
-    if (!candidates.some((profile) => profile.toLowerCase() === activeLower))
-      candidates.unshift(active);
+    const selected = new Set([active, ...(state.selectedProfiles || [])].filter(Boolean).map((profile) => String(profile).toLowerCase()));
+    const candidates = (client?.profiles || [active]).filter((profile) => selected.has(profile.toLowerCase()));
+    if (!candidates.some((profile) => profile.toLowerCase() === activeLower)) candidates.unshift(active);
 
-    const profiles = candidates.filter(
-      (profile) =>
-        profile.toLowerCase() === activeLower || findSessionForProfile(profile)
-    );
+    const profiles = candidates.filter((profile) => profile.toLowerCase() === activeLower || findSessionForProfile(profile));
     return { profiles, skipped: candidates.length - profiles.length };
   }
 
@@ -31,14 +21,7 @@ export function createMapActions({ dataSource, ctx }) {
     ctx.setStatus(text, sticky);
   }
 
-  async function moveDirect(
-    target,
-    profile = state.selectedProfile,
-    {
-      updateView = profile.toLowerCase() === state.selectedProfile.toLowerCase(),
-      notify = updateView
-    } = {}
-  ) {
+  async function moveDirect(target, profile = state.selectedProfile, { updateView = profile.toLowerCase() === state.selectedProfile.toLowerCase(), notify = updateView } = {}) {
     try {
       await dataSource.requestMove(target, 'direct', profile);
     } catch (error) {
@@ -50,24 +33,13 @@ export function createMapActions({ dataSource, ctx }) {
     }
     if (notify) {
       const label = target.name ? `${target.name} ` : '';
-      setStatus(
-        `Moving directly to ${label}(${formatCoord(target.x)}, ${formatCoord(target.y)}) in region ${target.region}`,
-        true
-      );
+      setStatus(`Moving directly to ${label}(${formatCoord(target.x)}, ${formatCoord(target.y)}) in region ${target.region}`, true);
       void ctx.fetchMapState();
     }
     return { steps: 0 };
   }
 
-  async function moveWithNavlink(
-    target,
-    mode = 'navlink',
-    profile = state.selectedProfile,
-    {
-      updateView = profile.toLowerCase() === state.selectedProfile.toLowerCase(),
-      notify = updateView
-    } = {}
-  ) {
+  async function moveWithNavlink(target, mode = 'navlink', profile = state.selectedProfile, { updateView = profile.toLowerCase() === state.selectedProfile.toLowerCase(), notify = updateView } = {}) {
     const noTeleport = mode === 'no-teleport';
     let pathResponse;
     try {
@@ -94,19 +66,12 @@ export function createMapActions({ dataSource, ctx }) {
       }
     }
     const destinationPoint = toMapPoint(target.x, target.y);
-    if (
-      updateView &&
-      (!points.length || distance(points[points.length - 1], destinationPoint) > 0.5)
-    ) {
+    if (updateView && (!points.length || distance(points[points.length - 1], destinationPoint) > 0.5)) {
       points.push(destinationPoint);
     }
 
     try {
-      await dataSource.requestMove(
-        target,
-        noTeleport ? 'no-teleport' : 'navlink',
-        profile
-      );
+      await dataSource.requestMove(target, noTeleport ? 'no-teleport' : 'navlink', profile);
     } catch (error) {
       if (updateView) ctx.clearRoute();
       throw new Error(error.message || 'Navlink movement was rejected.');
@@ -123,10 +88,7 @@ export function createMapActions({ dataSource, ctx }) {
     }
     if (notify) {
       const label = target.name ? `${target.name} ` : '';
-      setStatus(
-        `Following ${noTeleport ? 'walk-only ' : ''}navlink route to ${label}(${formatCoord(target.x)}, ${formatCoord(target.y)}) · ${steps.length} step${steps.length === 1 ? '' : 's'}`,
-        true
-      );
+      setStatus(`Following ${noTeleport ? 'walk-only ' : ''}navlink route to ${label}(${formatCoord(target.x)}, ${formatCoord(target.y)}) · ${steps.length} step${steps.length === 1 ? '' : 's'}`, true);
       void ctx.fetchMapState();
     }
     return { steps: steps.length };
@@ -183,19 +145,12 @@ export function createMapActions({ dataSource, ctx }) {
     }
 
     const label = destination.name ? `${destination.name} ` : '';
-    const modeLabel =
-      mode === 'navlink' ? 'navlink' : mode === 'no-teleport' ? 'walk-only navlink' : 'direct';
+    const modeLabel = mode === 'navlink' ? 'navlink' : mode === 'no-teleport' ? 'walk-only navlink' : 'direct';
     if (profiles.length === 1 && applied.length === 1) {
       if (mode === 'navlink' || mode === 'no-teleport') {
-        setStatus(
-          `Following ${mode === 'no-teleport' ? 'walk-only ' : ''}navlink route to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) · ${activeSteps} step${activeSteps === 1 ? '' : 's'}`,
-          true
-        );
+        setStatus(`Following ${mode === 'no-teleport' ? 'walk-only ' : ''}navlink route to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) · ${activeSteps} step${activeSteps === 1 ? '' : 's'}`, true);
       } else {
-        setStatus(
-          `Moving directly to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) in region ${destination.region}`,
-          true
-        );
+        setStatus(`Moving directly to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) in region ${destination.region}`, true);
       }
       return;
     }
@@ -203,10 +158,7 @@ export function createMapActions({ dataSource, ctx }) {
     if (applied.length) {
       const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
       const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
-      setStatus(
-        `Moving ${applied.length} profile${applied.length === 1 ? '' : 's'} ${modeLabel} to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) in region ${destination.region}${skippedText}${errorText}`,
-        true
-      );
+      setStatus(`Moving ${applied.length} profile${applied.length === 1 ? '' : 's'} ${modeLabel} to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) in region ${destination.region}${skippedText}${errorText}`, true);
       return;
     }
 
@@ -223,18 +175,11 @@ export function createMapActions({ dataSource, ctx }) {
       region: Number(target.region) || 0,
       name: target.name || ''
     };
-    if (
-      !Number.isFinite(destination.x) ||
-      !Number.isFinite(destination.y) ||
-      destination.region <= 0
-    ) {
+    if (!Number.isFinite(destination.x) || !Number.isFinite(destination.y) || destination.region <= 0) {
       throw new Error('The target has no valid map position.');
     }
 
-    if (
-      ctx.getCurrentProfile().toLowerCase() !== profile.toLowerCase() ||
-      !ctx.getPlayer()
-    ) {
+    if (ctx.getCurrentProfile().toLowerCase() !== profile.toLowerCase() || !ctx.getPlayer()) {
       await ctx.refreshMap();
     }
 
@@ -243,10 +188,7 @@ export function createMapActions({ dataSource, ctx }) {
       notify: false
     });
     const label = destination.name ? `${destination.name} ` : '';
-    setStatus(
-      `Following navlink route to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) · ${result.steps} step${result.steps === 1 ? '' : 's'}`,
-      true
-    );
+    setStatus(`Following navlink route to ${label}(${formatCoord(destination.x)}, ${formatCoord(destination.y)}) · ${result.steps} step${result.steps === 1 ? '' : 's'}`, true);
     return result;
   }
 
@@ -277,14 +219,9 @@ export function createMapActions({ dataSource, ctx }) {
       };
       const savedPlan = await saveProfileConfig(profile, 'training', request);
       if (profile.toLowerCase() === (state.selectedProfile || '').toLowerCase()) {
-        window.dispatchEvent(
-          new CustomEvent('training-plan-changed', { detail: { profile, plan: savedPlan } })
-        );
+        window.dispatchEvent(new CustomEvent('training-plan-changed', { detail: { profile, plan: savedPlan } }));
       }
-      setStatus(
-        `Reverse scroll specified point set to '${point.name}' (#${point.returnPointId}).`,
-        true
-      );
+      setStatus(`Reverse scroll specified point set to '${point.name}' (#${point.returnPointId}).`, true);
     } catch (error) {
       setStatus(error.message || 'Could not set reverse scroll point.', true);
     }
@@ -304,9 +241,7 @@ export function createMapActions({ dataSource, ctx }) {
       try {
         const plan = await dataSource.requestTrainingArea(x, y, region, name, profile);
         applied.push(profile);
-        window.dispatchEvent(
-          new CustomEvent('training-plan-changed', { detail: { profile, plan } })
-        );
+        window.dispatchEvent(new CustomEvent('training-plan-changed', { detail: { profile, plan } }));
       } catch (error) {
         errors.push(`${profile}: ${error.message}`);
       }
@@ -324,10 +259,7 @@ export function createMapActions({ dataSource, ctx }) {
     if (applied.length) {
       const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
       const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
-      setStatus(
-        `Training area set on ${applied.length} profile${applied.length === 1 ? '' : 's'} (${target})${skippedText}${errorText}`,
-        true
-      );
+      setStatus(`Training area set on ${applied.length} profile${applied.length === 1 ? '' : 's'} (${target})${skippedText}${errorText}`, true);
       return;
     }
     setStatus(errors.join('; ') || 'Could not set training area.', true);
@@ -365,10 +297,7 @@ export function createMapActions({ dataSource, ctx }) {
     if (applied.length) {
       const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
       const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
-      setStatus(
-        `Return point teleport sent on ${applied.length} profile${applied.length === 1 ? '' : 's'}: ${point.name}${skippedText}${errorText}`,
-        true
-      );
+      setStatus(`Return point teleport sent on ${applied.length} profile${applied.length === 1 ? '' : 's'}: ${point.name}${skippedText}${errorText}`, true);
       return;
     }
     setStatus(errors.join('; ') || 'Return point teleport failed.', true);
@@ -403,10 +332,7 @@ export function createMapActions({ dataSource, ctx }) {
     if (applied.length) {
       const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
       const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
-      setStatus(
-        `Return point designated on ${applied.length} profile${applied.length === 1 ? '' : 's'} at ${gateName} · UID ${uid}${skippedText}${errorText}`,
-        true
-      );
+      setStatus(`Return point designated on ${applied.length} profile${applied.length === 1 ? '' : 's'} at ${gateName} · UID ${uid}${skippedText}${errorText}`, true);
       return;
     }
     setStatus(errors.join('; ') || 'Could not designate return point.', true);
@@ -445,10 +371,7 @@ export function createMapActions({ dataSource, ctx }) {
     if (applied.length) {
       const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
       const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
-      setStatus(
-        `Teleport via ${npc.name} sent on ${applied.length} profile${applied.length === 1 ? '' : 's'} → ${destination}${skippedText}${errorText}`,
-        true
-      );
+      setStatus(`Teleport via ${npc.name} sent on ${applied.length} profile${applied.length === 1 ? '' : 's'} → ${destination}${skippedText}${errorText}`, true);
       return;
     }
     setStatus(errors.join('; ') || 'Teleport request failed.', true);
@@ -486,10 +409,7 @@ export function createMapActions({ dataSource, ctx }) {
     if (applied.length) {
       const skippedText = skipped > 0 ? ` · skipped ${skipped} stopped` : '';
       const errorText = errors.length ? ` · failed: ${errors.join('; ')}` : '';
-      setStatus(
-        `Stopped movement on ${applied.length} profile${applied.length === 1 ? '' : 's'}${skippedText}${errorText}`,
-        true
-      );
+      setStatus(`Stopped movement on ${applied.length} profile${applied.length === 1 ? '' : 's'}${skippedText}${errorText}`, true);
       return;
     }
     setStatus(errors.join('; ') || 'Stop movement failed.', true);

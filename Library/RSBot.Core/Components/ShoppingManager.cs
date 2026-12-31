@@ -413,13 +413,12 @@ public static class ShoppingManager
             return false;
 
         var shopping = PlayerConfig.Profile.Shopping;
-        return ReferenceManager
-            .EventRewardItems.Any(item =>
-                item != null
-                && level >= item.MinRequiredLevel
-                && level <= item.MaxRequiredLevel
-                && IsSupplyTypeEnabled(item.ItemCodeName, shopping)
-            );
+        return ReferenceManager.EventRewardItems.Any(item =>
+            item != null
+            && level >= item.MinRequiredLevel
+            && level <= item.MaxRequiredLevel
+            && IsSupplyTypeEnabled(item.ItemCodeName, shopping)
+        );
     }
 
     private static bool IsSupplyTypeEnabled(string itemCodeName, TownConfig shopping)

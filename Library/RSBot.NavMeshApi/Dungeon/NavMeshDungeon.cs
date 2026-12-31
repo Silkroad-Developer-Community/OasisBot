@@ -1,7 +1,7 @@
 ﻿using System.Diagnostics;
 using System.IO;
-using System.Text;
 using System.Numerics;
+using System.Text;
 using RSBot.NavMeshApi.Cells;
 using RSBot.NavMeshApi.Edges;
 using RSBot.NavMeshApi.Extensions;
@@ -334,7 +334,10 @@ public class NavMeshDungeon : NavMesh
         writer.Write(grid?.Width ?? 0);
         writer.Write(grid?.Height ?? 0);
         writer.Write(grid?.Length ?? 0);
-        var voxels = grid != null ? new List<KeyValuePair<DungeonVoxelID, DungeonVoxel>>(grid.Voxels) : new List<KeyValuePair<DungeonVoxelID, DungeonVoxel>>();
+        var voxels =
+            grid != null
+                ? new List<KeyValuePair<DungeonVoxelID, DungeonVoxel>>(grid.Voxels)
+                : new List<KeyValuePair<DungeonVoxelID, DungeonVoxel>>();
         writer.Write(voxels.Count);
         foreach (var entry in voxels)
         {
@@ -412,13 +415,7 @@ public class NavMeshDungeon : NavMesh
                 var name = reader.ReadString();
                 var position2 = new Vector2(reader.ReadSingle(), reader.ReadSingle());
                 var radius = reader.ReadSingle();
-                block.ObjectList.Add(
-                    new DungeonColObj
-                    {
-                        Name = name,
-                        Circle = new CircleF(position2, radius),
-                    }
-                );
+                block.ObjectList.Add(new DungeonColObj { Name = name, Circle = new CircleF(position2, radius) });
             }
             _blockList.Add(block);
             _blockMap[id] = block;

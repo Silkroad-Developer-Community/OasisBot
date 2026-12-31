@@ -54,9 +54,7 @@ export function isViewVisible(view) {
 }
 
 export function visibleViews() {
-  return [state.activeView, state.secondaryView, state.peekView].filter(
-    (view, index, views) => view && views.indexOf(view) === index
-  );
+  return [state.activeView, state.secondaryView, state.peekView].filter((view, index, views) => view && views.indexOf(view) === index);
 }
 
 export function allProfiles() {

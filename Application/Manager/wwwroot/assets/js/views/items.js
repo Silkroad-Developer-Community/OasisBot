@@ -459,83 +459,83 @@ function renderShopCatalog() {
 }
 
 function createShopProductCard(item, selectedGroup) {
-    const card = document.createElement('div');
-    card.className = 'items-shop-card';
-    const iconWrap = document.createElement('div');
-    iconWrap.className = 'items-shop-icon-wrap';
-    if (item.itemId) {
-      const icon = document.createElement('img');
-      icon.className = 'items-shop-icon';
-      icon.alt = '';
-      icon.loading = 'lazy';
-      icon.src = `/v1/profiles/${encodeURIComponent(state.selectedProfile)}/inventory/icon/${item.itemId}`;
-      icon.addEventListener('error', () => {
-        if (icon.parentNode) icon.replaceWith(createTextElement('span', 'items-shop-icon-fallback', createInitials(item.name)));
-      });
-      iconWrap.append(icon);
-    } else {
-      iconWrap.append(createTextElement('span', 'items-shop-icon-fallback', createInitials(item.name)));
-    }
-    const shopGlow = createRareGlow(item.rarity);
-    if (shopGlow) iconWrap.append(shopGlow);
+  const card = document.createElement('div');
+  card.className = 'items-shop-card';
+  const iconWrap = document.createElement('div');
+  iconWrap.className = 'items-shop-icon-wrap';
+  if (item.itemId) {
+    const icon = document.createElement('img');
+    icon.className = 'items-shop-icon';
+    icon.alt = '';
+    icon.loading = 'lazy';
+    icon.src = `/v1/profiles/${encodeURIComponent(state.selectedProfile)}/inventory/icon/${item.itemId}`;
+    icon.addEventListener('error', () => {
+      if (icon.parentNode) icon.replaceWith(createTextElement('span', 'items-shop-icon-fallback', createInitials(item.name)));
+    });
+    iconWrap.append(icon);
+  } else {
+    iconWrap.append(createTextElement('span', 'items-shop-icon-fallback', createInitials(item.name)));
+  }
+  const shopGlow = createRareGlow(item.rarity);
+  if (shopGlow) iconWrap.append(shopGlow);
 
-    const info = document.createElement('div');
-    info.className = 'items-shop-info';
-    info.append(createTextElement('span', 'items-shop-name', item.name || item.packageCodeName));
-    const shopCode = item.packageCodeName || item.itemCodeName || '';
-    const shopCodeText = item.itemType ? `${shopCode} · ${item.itemType}` : shopCode;
-    const shopCodeElement = createTextElement('span', 'items-shop-code', shopCodeText);
-    shopCodeElement.title = shopCodeText;
-    info.append(shopCodeElement);
+  const info = document.createElement('div');
+  info.className = 'items-shop-info';
+  info.append(createTextElement('span', 'items-shop-name', item.name || item.packageCodeName));
+  const shopCode = item.packageCodeName || item.itemCodeName || '';
+  const shopCodeText = item.itemType ? `${shopCode} · ${item.itemType}` : shopCode;
+  const shopCodeElement = createTextElement('span', 'items-shop-code', shopCodeText);
+  shopCodeElement.title = shopCodeText;
+  info.append(shopCodeElement);
 
-    const maxStack = Math.max(1, Math.trunc(Number(item.maxStack) || 1));
-    const remainderMax = maxStack > 1 ? maxStack - 1 : 0;
-    const split = splitQuantity(getShoppingQuantity(item.packageCodeName), maxStack);
-    const qtyControls = document.createElement('div');
-    qtyControls.className = 'items-shop-qty-controls';
+  const maxStack = Math.max(1, Math.trunc(Number(item.maxStack) || 1));
+  const remainderMax = maxStack > 1 ? maxStack - 1 : 0;
+  const split = splitQuantity(getShoppingQuantity(item.packageCodeName), maxStack);
+  const qtyControls = document.createElement('div');
+  qtyControls.className = 'items-shop-qty-controls';
 
-    const stacksLabel = document.createElement('label');
-    stacksLabel.className = 'items-shop-qty';
-    stacksLabel.title = `Number of full stacks (${maxStack} per stack)`;
-    stacksLabel.append(createTextElement('span', 'muted', 'Stacks'));
-    const stacksInput = document.createElement('input');
-    stacksInput.type = 'number';
-    stacksInput.min = '0';
-    stacksInput.step = '1';
-    stacksInput.value = String(split.stacks);
-    stacksInput.setAttribute('aria-label', `${item.name || item.packageCodeName} stacks`);
-    stacksLabel.append(stacksInput);
+  const stacksLabel = document.createElement('label');
+  stacksLabel.className = 'items-shop-qty';
+  stacksLabel.title = `Number of full stacks (${maxStack} per stack)`;
+  stacksLabel.append(createTextElement('span', 'muted', 'Stacks'));
+  const stacksInput = document.createElement('input');
+  stacksInput.type = 'number';
+  stacksInput.min = '0';
+  stacksInput.step = '1';
+  stacksInput.value = String(split.stacks);
+  stacksInput.setAttribute('aria-label', `${item.name || item.packageCodeName} stacks`);
+  stacksLabel.append(stacksInput);
 
-    const qtyLabel = document.createElement('label');
-    qtyLabel.className = 'items-shop-qty';
-    qtyLabel.title = maxStack > 1 ? `Quantity below one stack (0-${remainderMax})` : 'Single items cannot have a partial stack quantity';
-    qtyLabel.append(createTextElement('span', 'muted', 'Qty'));
-    const qtyInput = document.createElement('input');
-    qtyInput.type = 'number';
-    qtyInput.min = '0';
-    qtyInput.max = String(remainderMax);
-    qtyInput.step = '1';
-    qtyInput.value = String(split.remainder);
-    qtyInput.disabled = remainderMax === 0;
-    qtyInput.setAttribute('aria-label', `${item.name || item.packageCodeName} quantity below one stack`);
-    qtyLabel.append(qtyInput);
+  const qtyLabel = document.createElement('label');
+  qtyLabel.className = 'items-shop-qty';
+  qtyLabel.title = maxStack > 1 ? `Quantity below one stack (0-${remainderMax})` : 'Single items cannot have a partial stack quantity';
+  qtyLabel.append(createTextElement('span', 'muted', 'Qty'));
+  const qtyInput = document.createElement('input');
+  qtyInput.type = 'number';
+  qtyInput.min = '0';
+  qtyInput.max = String(remainderMax);
+  qtyInput.step = '1';
+  qtyInput.value = String(split.remainder);
+  qtyInput.disabled = remainderMax === 0;
+  qtyInput.setAttribute('aria-label', `${item.name || item.packageCodeName} quantity below one stack`);
+  qtyLabel.append(qtyInput);
 
-    const commitQuantity = () => {
-      const stacks = Math.max(0, Math.trunc(Number(stacksInput.value) || 0));
-      const remainder = Math.max(0, Math.min(remainderMax, Math.trunc(Number(qtyInput.value) || 0)));
-      stacksInput.value = String(stacks);
-      qtyInput.value = String(remainder);
-      const quantity = stacks * maxStack + remainder;
-      setShoppingQuantity(item.packageCodeName, quantity, selectedGroup.category);
-      renderShoppingGroups();
-    };
-    stacksInput.addEventListener('change', commitQuantity);
-    qtyInput.addEventListener('change', commitQuantity);
-    qtyControls.append(stacksLabel, qtyLabel);
+  const commitQuantity = () => {
+    const stacks = Math.max(0, Math.trunc(Number(stacksInput.value) || 0));
+    const remainder = Math.max(0, Math.min(remainderMax, Math.trunc(Number(qtyInput.value) || 0)));
+    stacksInput.value = String(stacks);
+    qtyInput.value = String(remainder);
+    const quantity = stacks * maxStack + remainder;
+    setShoppingQuantity(item.packageCodeName, quantity, selectedGroup.category);
+    renderShoppingGroups();
+  };
+  stacksInput.addEventListener('change', commitQuantity);
+  qtyInput.addEventListener('change', commitQuantity);
+  qtyControls.append(stacksLabel, qtyLabel);
 
-    card.addEventListener('contextmenu', (event) => openItemInfoMenu(event, item.itemId));
-    if (item.itemId) attachItemTooltip(card, { itemId: item.itemId }, () => state.selectedProfile);
-    card.append(iconWrap, info, qtyControls);
+  card.addEventListener('contextmenu', (event) => openItemInfoMenu(event, item.itemId));
+  if (item.itemId) attachItemTooltip(card, { itemId: item.itemId }, () => state.selectedProfile);
+  card.append(iconWrap, info, qtyControls);
   return card;
 }
 
@@ -577,9 +577,7 @@ function cyclePickupValue(codeName) {
 
 function getPickupState(codeName) {
   const key = String(codeName || '').toLowerCase();
-  const entry = (itemsConfig?.shopping?.pickupList || []).find(
-    (item) => String(item?.codeName || '').toLowerCase() === key
-  );
+  const entry = (itemsConfig?.shopping?.pickupList || []).find((item) => String(item?.codeName || '').toLowerCase() === key);
   if (!entry) return 'none';
   return entry.pickOnlyChar ? 'char' : 'normal';
 }
@@ -616,14 +614,8 @@ function buildFilterContextActions(codes, refresh) {
   const pickupDominant = getDominantValue(codes.map(getPickupState));
   const sellLabel = sellDominant === true ? 'On' : sellDominant === false ? 'Off' : 'Mixed';
   const storeLabel = storeDominant === true ? 'On' : storeDominant === false ? 'Off' : 'Mixed';
-  const pickupLabel =
-    pickupDominant === 'normal' ? 'Normal' : pickupDominant === 'char' ? 'Char only' : pickupDominant === 'none' ? 'Off' : 'Mixed';
-  const nextPickupMode =
-    pickupDominant === 'none' || pickupDominant === null
-      ? 'normal'
-      : pickupDominant === 'normal'
-        ? 'char'
-        : 'none';
+  const pickupLabel = pickupDominant === 'normal' ? 'Normal' : pickupDominant === 'char' ? 'Char only' : pickupDominant === 'none' ? 'Off' : 'Mixed';
+  const nextPickupMode = pickupDominant === 'none' || pickupDominant === null ? 'normal' : pickupDominant === 'normal' ? 'char' : 'none';
 
   return [
     {
@@ -644,8 +636,7 @@ function buildFilterContextActions(codes, refresh) {
           checked: sellDominant === true,
           keepOpen: true,
           refresh,
-          action: () =>
-            applyCodesChange(codes, (code) => setListValue(itemsConfig.shopping.sellList, code, true))
+          action: () => applyCodesChange(codes, (code) => setListValue(itemsConfig.shopping.sellList, code, true))
         },
         {
           label: 'Clear sell',
@@ -653,8 +644,7 @@ function buildFilterContextActions(codes, refresh) {
           checked: sellDominant === false,
           keepOpen: true,
           refresh,
-          action: () =>
-            applyCodesChange(codes, (code) => setListValue(itemsConfig.shopping.sellList, code, false))
+          action: () => applyCodesChange(codes, (code) => setListValue(itemsConfig.shopping.sellList, code, false))
         }
       ]
     },
@@ -676,8 +666,7 @@ function buildFilterContextActions(codes, refresh) {
           checked: storeDominant === true,
           keepOpen: true,
           refresh,
-          action: () =>
-            applyCodesChange(codes, (code) => setListValue(itemsConfig.shopping.storeList, code, true))
+          action: () => applyCodesChange(codes, (code) => setListValue(itemsConfig.shopping.storeList, code, true))
         },
         {
           label: 'Clear store',
@@ -685,8 +674,7 @@ function buildFilterContextActions(codes, refresh) {
           checked: storeDominant === false,
           keepOpen: true,
           refresh,
-          action: () =>
-            applyCodesChange(codes, (code) => setListValue(itemsConfig.shopping.storeList, code, false))
+          action: () => applyCodesChange(codes, (code) => setListValue(itemsConfig.shopping.storeList, code, false))
         }
       ]
     },
@@ -884,7 +872,6 @@ function renderFilterTable() {
     });
     if (item.id) attachItemTooltip(row, { itemId: item.id }, () => state.selectedProfile);
     return row;
-
   };
 
   filterLazyList?.disconnect();
@@ -1122,5 +1109,4 @@ export function initItems() {
     }
     renderFilterTable();
   });
-
 }

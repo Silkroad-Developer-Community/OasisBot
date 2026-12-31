@@ -59,14 +59,16 @@ internal static partial class SkillInfoService
         }
 
         var index = new SkillIndex { Stamp = stamp };
-        using (var connection = new SqliteConnection(
-                   new SqliteConnectionStringBuilder
-                   {
-                       DataSource = databasePath,
-                       Mode = SqliteOpenMode.ReadOnly,
-                       Pooling = true,
-                   }.ToString()
-               ))
+        using (
+            var connection = new SqliteConnection(
+                new SqliteConnectionStringBuilder
+                {
+                    DataSource = databasePath,
+                    Mode = SqliteOpenMode.ReadOnly,
+                    Pooling = true,
+                }.ToString()
+            )
+        )
         {
             connection.Open();
             using var command = connection.CreateCommand();

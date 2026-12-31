@@ -1,10 +1,4 @@
-import {
-  SECTOR_SIZE,
-  getSectorOrigins,
-  toMapPoint,
-  getVisibleWorldBounds,
-  getViewportRect
-} from './map-camera.js';
+import { SECTOR_SIZE, getSectorOrigins, toMapPoint, getVisibleWorldBounds, getViewportRect } from './map-camera.js';
 import { getEntityKey } from './map-data-source.js';
 
 export const SHAPE_CIRCLE = 0;
@@ -50,20 +44,9 @@ function rgba(color, alpha = 1) {
 
 export function getEntityFilterKey(entity) {
   if (!entity) return 'npc';
-  if (
-    entity.category === 'teleporter' ||
-    entity.category === 'return-point' ||
-    entity.category === 'ground-teleport'
-  )
-    return 'teleporter';
+  if (entity.category === 'teleporter' || entity.category === 'return-point' || entity.category === 'ground-teleport') return 'teleporter';
   if (entity.category === 'unique-spawn') return 'monster';
-  return entity.category === 'monster' ||
-    entity.category === 'npc' ||
-    entity.category === 'player' ||
-    entity.category === 'item' ||
-    entity.category === 'cos'
-    ? entity.category
-    : 'npc';
+  return entity.category === 'monster' || entity.category === 'npc' || entity.category === 'player' || entity.category === 'item' || entity.category === 'cos' ? entity.category : 'npc';
 }
 
 export function getMonsterType(entity, filters) {
@@ -232,36 +215,17 @@ function buildPartyAndLocalShapes(scene, state, shapes, buckets, player) {
 function buildEntityShapes(scene, state, shapes, buckets, player) {
   const filters = state.filters || {};
   const bucketSize = 64;
-  const trackedPlayerNames = new Set(
-    [
-      player?.name,
-      ...(state.partyMembers || []).map((member) => member?.name),
-      ...(state.localPlayers || []).map((local) => local?.name)
-    ]
-      .filter(Boolean)
-      .map((name) => String(name).toLowerCase())
-  );
+  const trackedPlayerNames = new Set([player?.name, ...(state.partyMembers || []).map((member) => member?.name), ...(state.localPlayers || []).map((local) => local?.name)].filter(Boolean).map((name) => String(name).toLowerCase()));
 
   for (const entity of state.entities || []) {
     if (!isEntityFilterEnabled(entity, filters)) continue;
-    if (
-      entity.category === 'player' &&
-      trackedPlayerNames.has(String(entity.name || '').toLowerCase())
-    )
-      continue;
+    if (entity.category === 'player' && trackedPlayerNames.has(String(entity.name || '').toLowerCase())) continue;
     const key = getEntityKey(entity);
     const selected = state.selectedEntity === key;
     const targeted = isTargeted(player, entity.uid);
     const point = toMapPoint(entity.x, entity.y);
     const unique = entity.category === 'monster' && entity.isUnique;
-    const ringRadius =
-      entity.category === 'teleporter' ||
-      entity.category === 'unique-spawn' ||
-      entity.category === 'return-point'
-        ? 13
-        : unique
-          ? 13
-          : 10;
+    const ringRadius = entity.category === 'teleporter' || entity.category === 'unique-spawn' || entity.category === 'return-point' ? 13 : unique ? 13 : 10;
 
     if (selected || targeted) {
       pushShape(shapes, {
@@ -318,20 +282,8 @@ function buildEntityShapes(scene, state, shapes, buckets, player) {
     } else if (entity.category === 'player') {
       emitBody(6.5, SHAPE_CIRCLE, [0.49, 0.827, 0.988, 1], [0.043, 0.145, 0.2, 1], 1.6);
     } else if (entity.category === 'monster') {
-      emitBody(
-        unique ? 8.5 : 5.5,
-        SHAPE_CIRCLE,
-        unique ? [0.753, 0.518, 0.988, 1] : [1, 0.482, 0.447, 1],
-        unique ? [0.953, 0.91, 1, 1] : [0.165, 0.078, 0.078, 1],
-        unique ? 2 : 1.4
-      );
-      emitBody(
-        unique ? 3.4 : 2.4,
-        SHAPE_TRIANGLE_UP,
-        [0.078, 0.047, 0.047, 0.68],
-        [0, 0, 0, 0],
-        0
-      );
+      emitBody(unique ? 8.5 : 5.5, SHAPE_CIRCLE, unique ? [0.753, 0.518, 0.988, 1] : [1, 0.482, 0.447, 1], unique ? [0.953, 0.91, 1, 1] : [0.165, 0.078, 0.078, 1], unique ? 2 : 1.4);
+      emitBody(unique ? 3.4 : 2.4, SHAPE_TRIANGLE_UP, [0.078, 0.047, 0.047, 0.68], [0, 0, 0, 0], 0);
     } else {
       emitBody(5.5, SHAPE_CIRCLE, [0.31, 0.82, 0.77, 1], [0.055, 0.145, 0.141, 1], 1.6);
     }
@@ -351,9 +303,7 @@ function buildEntityShapes(scene, state, shapes, buckets, player) {
 function buildPlayerShapes(state, shapes, buckets, player) {
   if (!player) return;
   const point = toMapPoint(player.x, player.y);
-  const destination = player.destination
-    ? toMapPoint(player.destination.x, player.destination.y)
-    : null;
+  const destination = player.destination ? toMapPoint(player.destination.x, player.destination.y) : null;
   let angle = 0;
   if (destination) {
     angle = Math.atan2(destination.y - point.y, destination.x - point.x);

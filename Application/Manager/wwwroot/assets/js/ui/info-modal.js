@@ -144,7 +144,7 @@ function createItemCard(item, profile) {
     ['slot', 'Slot'],
     ['optLevel', '+'],
     ['plus', '+'],
-    ['amount', 'x'],
+    ['amount', 'x']
   ]) {
     const value = key === 'plus' ? item?.plus : item?.[key];
     if (value === undefined || value === null || value === '' || Number(value) === 0) continue;

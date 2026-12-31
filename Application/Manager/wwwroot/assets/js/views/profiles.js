@@ -424,8 +424,7 @@ export function initProfiles({ refresh }) {
         {
           label: 'Info',
           icon: 'info',
-          action: () =>
-            void openPlayerInspector(profile, 'Player info', () => loadPlayerInfo(profile), profile)
+          action: () => void openPlayerInspector(profile, 'Player info', () => loadPlayerInfo(profile), profile)
         },
         {
           type: 'slider',

@@ -24,8 +24,9 @@ internal static class SkillsEndpoints
                     ).Values.SelectMany(items => items ?? new System.Collections.Generic.List<uint>())
                 )
                 .Concat(
-                    (config.AttackSkillGroups ?? new System.Collections.Generic.List<AttackSkillGroupResponse>())
-                        .SelectMany(group => group?.SkillIds ?? new System.Collections.Generic.List<uint>())
+                    (
+                        config.AttackSkillGroups ?? new System.Collections.Generic.List<AttackSkillGroupResponse>()
+                    ).SelectMany(group => group?.SkillIds ?? new System.Collections.Generic.List<uint>())
                 );
             var response = new SkillsViewResponse
             {

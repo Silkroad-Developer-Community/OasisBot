@@ -22,9 +22,7 @@ function setClientLanguageOptions(availableLanguages, selectedValue) {
   const selected = selectedValue || 'auto';
   const available = Array.isArray(availableLanguages) ? availableLanguages : [];
   const availableSet = new Set(available.map((language) => String(language).toLowerCase()));
-  let options = available.length
-    ? clientLanguageOptions.filter((option) => option.value === 'auto' || availableSet.has(option.value.toLowerCase()))
-    : clientLanguageOptions;
+  let options = available.length ? clientLanguageOptions.filter((option) => option.value === 'auto' || availableSet.has(option.value.toLowerCase())) : clientLanguageOptions;
   if (!options.some((option) => option.value === selected)) {
     const existing = clientLanguageOptions.find((option) => option.value === selected);
     if (existing) options = [...options, existing];
@@ -245,10 +243,7 @@ export function initSetup({ refresh, switchView }) {
   }
   createProfileForm.elements.client.addEventListener('change', updateProfileClientFields);
   createClientForm.elements.installPath.addEventListener('change', () => {
-    void refreshClientLanguageOptions(
-      createClientForm.elements.installPath.value,
-      createClientForm.elements.language.value
-    );
+    void refreshClientLanguageOptions(createClientForm.elements.installPath.value, createClientForm.elements.language.value);
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && (!clientModal.hidden || !profileModal.hidden)) closeSetupForm();

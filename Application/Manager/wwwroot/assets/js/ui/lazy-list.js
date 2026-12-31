@@ -1,15 +1,7 @@
 /**
  * Renders a list in batches, mounting more items only as the sentinel comes near the viewport/scroll root.
  */
-export function renderLazyList({
-  container,
-  items,
-  renderItem,
-  batchSize = 30,
-  root = null,
-  rootMargin = '300px',
-  sentinel = null
-} = {}) {
+export function renderLazyList({ container, items, renderItem, batchSize = 30, root = null, rootMargin = '300px', sentinel = null } = {}) {
   const list = Array.isArray(items) ? items : [];
   const sentinelElement = sentinel || document.createElement('div');
   if (!sentinel) sentinelElement.className = 'lazy-list-sentinel';

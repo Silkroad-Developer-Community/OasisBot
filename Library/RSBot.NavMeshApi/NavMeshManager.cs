@@ -1,6 +1,6 @@
 ﻿using System.Diagnostics;
-using System.IO;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Numerics;
 using System.Text;
 using RSBot.FileSystem;
@@ -549,8 +549,7 @@ public static class NavMeshManager
         {
             using var stream = File.OpenRead(path);
             using var reader = new BinaryReader(stream);
-            return reader.ReadInt32() == magic
-                && reader.ReadInt32() == NavMeshCachePaths.FormatVersion;
+            return reader.ReadInt32() == magic && reader.ReadInt32() == NavMeshCachePaths.FormatVersion;
         }
         catch
         {

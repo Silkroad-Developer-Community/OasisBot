@@ -47,9 +47,8 @@ public static class SkillManager
     /// <summary>
     ///     Gets or sets attack skill rotations for custom monster groups keyed by monster code name.
     /// </summary>
-    public static Dictionary<string, List<SkillInfo>> MonsterGroupSkills { get; set; } = new(
-        StringComparer.OrdinalIgnoreCase
-    );
+    public static Dictionary<string, List<SkillInfo>> MonsterGroupSkills { get; set; } =
+        new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     ///     Gets or sets the resurrection skill.
@@ -153,7 +152,11 @@ public static class SkillManager
                 return raritySkills;
         }
 
-        if (Skills != null && Skills.TryGetValue(MonsterRarity.General, out var generalSkills) && generalSkills.Count > 0)
+        if (
+            Skills != null
+            && Skills.TryGetValue(MonsterRarity.General, out var generalSkills)
+            && generalSkills.Count > 0
+        )
             return generalSkills;
 
         return null;

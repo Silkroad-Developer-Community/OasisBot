@@ -120,8 +120,12 @@ export function resolveMapClientKey(profile = state.selectedProfile) {
   } catch {
     client = null;
   }
-  const install = String(client?.installPath || '').trim().toLowerCase();
-  const clientName = String(client?.name || '').trim().toLowerCase();
+  const install = String(client?.installPath || '')
+    .trim()
+    .toLowerCase();
+  const clientName = String(client?.name || '')
+    .trim()
+    .toLowerCase();
   // Include the profile so per-profile caches are evicted when switching profiles.
   return `${install || clientName || 'unknown'}::${String(profile).toLowerCase()}`;
 }
@@ -222,10 +226,7 @@ export class MapAssetCache {
   }
 
   trimMemory() {
-    while (
-      this.bitmaps.size > MAX_MEMORY_TILES
-      || (this.bitmapBytes > MAX_MEMORY_BYTES && this.bitmaps.size > 1)
-    ) {
+    while (this.bitmaps.size > MAX_MEMORY_TILES || (this.bitmapBytes > MAX_MEMORY_BYTES && this.bitmaps.size > 1)) {
       const oldest = this.bitmaps.keys().next().value;
       if (oldest === undefined) break;
       this.removeBitmap(oldest);

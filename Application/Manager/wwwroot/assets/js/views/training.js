@@ -139,7 +139,9 @@ function normalizeMonsterCodes(value) {
 }
 
 function getMonsterCatalogEntry(profile) {
-  const key = String(profile || '').trim().toLowerCase();
+  const key = String(profile || '')
+    .trim()
+    .toLowerCase();
   if (!key) return null;
   let entry = monsterCatalogCache.get(key);
   if (!entry) {
@@ -214,10 +216,10 @@ function filterMonsters(entry, query, selectedCodes) {
   }
   matches.sort(
     (left, right) =>
-      left.score - right.score
-      || left.item.name.localeCompare(right.item.name, undefined, { sensitivity: 'base' })
-      || left.item.level - right.item.level
-      || left.item.codeName.localeCompare(right.item.codeName, undefined, { sensitivity: 'base' })
+      left.score - right.score ||
+      left.item.name.localeCompare(right.item.name, undefined, { sensitivity: 'base' }) ||
+      left.item.level - right.item.level ||
+      left.item.codeName.localeCompare(right.item.codeName, undefined, { sensitivity: 'base' })
   );
   return matches.slice(0, 80).map((entry) => entry.item);
 }
@@ -448,9 +450,13 @@ function createMonsterPicker({ container, key, placeholder }) {
       closeMenu();
     }
   });
-  document.addEventListener('pointerdown', (event) => {
-    if (!container.contains(event.target)) closeMenu();
-  }, true);
+  document.addEventListener(
+    'pointerdown',
+    (event) => {
+      if (!container.contains(event.target)) closeMenu();
+    },
+    true
+  );
   window.addEventListener('blur', closeMenu);
 
   const sync = () => {
@@ -931,11 +937,7 @@ export function renderTraining() {
   trainingCharacter.textContent = plan.hasConfig ? `${plan.character} · ${plan.configFile}` : plan.character ? `No character config found for ${plan.character}.` : 'No selected character found for this profile.';
 
   const currentPlanSignature = planSignature(plan);
-  if (
-    !draft
-    || draftProfile.toLowerCase() !== state.selectedProfile.toLowerCase()
-    || (!draftDirty && draftPlanSignature && draftPlanSignature !== currentPlanSignature)
-  ) {
+  if (!draft || draftProfile.toLowerCase() !== state.selectedProfile.toLowerCase() || (!draftDirty && draftPlanSignature && draftPlanSignature !== currentPlanSignature)) {
     hydrateDraft(plan);
     renderEditor();
   } else {

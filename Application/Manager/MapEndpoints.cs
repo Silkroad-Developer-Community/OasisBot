@@ -280,10 +280,7 @@ internal static class MapEndpoints
 
         router.MapGet("/v1/navmesh/generate", context =>
         {
-            return ManagerApiResponses.Json(
-                HttpStatusCode.OK,
-                ManagerNavMeshService.GetGenerationStatus()
-            );
+            return ManagerApiResponses.Json(HttpStatusCode.OK, ManagerNavMeshService.GetGenerationStatus());
         });
 
         router.MapPost("/v1/navmesh/generate", context =>
@@ -293,10 +290,7 @@ internal static class MapEndpoints
                 return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "A profile is required.");
 
             var profile = ManagerProfileStore.ResolveExistingProfile(request.Profile);
-            return ManagerApiResponses.Json(
-                HttpStatusCode.OK,
-                ManagerNavMeshService.StartGeneration(profile)
-            );
+            return ManagerApiResponses.Json(HttpStatusCode.OK, ManagerNavMeshService.StartGeneration(profile));
         });
 
         router.MapPost("/v1/navmesh/cache/ensure", context =>

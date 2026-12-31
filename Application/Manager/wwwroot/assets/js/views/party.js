@@ -277,13 +277,7 @@ function showPartyPlayerMenu(event, player) {
     {
       label: 'Info',
       icon: 'info',
-      action: () =>
-        void openPlayerInspector(
-          player.name,
-          player.isLocal ? 'Local player' : 'Player',
-          () => loadPartyPlayerDetails(player),
-          profile
-        )
+      action: () => void openPlayerInspector(player.name, player.isLocal ? 'Local player' : 'Player', () => loadPartyPlayerDetails(player), profile)
     },
     {
       label: 'Copy info',

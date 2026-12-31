@@ -22,11 +22,7 @@ internal static class ManagerNavigationService
     {
         if (request?.Start == null || request.Target == null)
         {
-            return new NavigationPathResponse
-            {
-                Success = false,
-                Error = "Start and target positions are required.",
-            };
+            return new NavigationPathResponse { Success = false, Error = "Start and target positions are required." };
         }
 
         if (!NavigationManager.LoadLinkageData())
@@ -41,10 +37,7 @@ internal static class ManagerNavigationService
             }
         }
 
-        var start = new Position(request.Start.X, request.Start.Y, request.Start.Region)
-        {
-            ZOffset = request.Start.Z,
-        };
+        var start = new Position(request.Start.X, request.Start.Y, request.Start.Region) { ZOffset = request.Start.Z };
         var target = new Position(request.Target.X, request.Target.Y, request.Target.Region)
         {
             ZOffset = request.Target.Z,
@@ -52,13 +45,7 @@ internal static class ManagerNavigationService
         var obstacles = GetObstacles(request.Profile);
 
         if (
-            !NavigationManager.TryCalculatePathLocal(
-                start,
-                target,
-                out var path,
-                request.AllowTeleport,
-                obstacles
-            )
+            !NavigationManager.TryCalculatePathLocal(start, target, out var path, request.AllowTeleport, obstacles)
             || path == null
         )
         {
@@ -68,8 +55,7 @@ internal static class ManagerNavigationService
         return new NavigationPathResponse
         {
             Success = true,
-            Steps = path
-                .Select(step => new NavigationPathStep
+            Steps = path.Select(step => new NavigationPathStep
                 {
                     NodeId = step.NodeId,
                     X = step.Position.X,
@@ -116,14 +102,7 @@ internal static class ManagerNavigationService
             using var fileSystem = new PackFileSystem(mediaPath, pk2Key);
 
             var teleportBuildingIds = new HashSet<uint>();
-            foreach (
-                var line in ManagerReferenceService.ReadRecordLines(
-                    fileSystem,
-                    "TeleportData.txt",
-                    false,
-                    false
-                )
-            )
+            foreach (var line in ManagerReferenceService.ReadRecordLines(fileSystem, "TeleportData.txt", false, false))
             {
                 var parts = line.Split('\t');
                 if (
@@ -141,38 +120,18 @@ internal static class ManagerNavigationService
                 return result;
 
             foreach (
-                var line in ManagerReferenceService.ReadRecordLines(
-                    fileSystem,
-                    "TeleportBuilding.txt",
-                    false,
-                    false
-                )
+                var line in ManagerReferenceService.ReadRecordLines(fileSystem, "TeleportBuilding.txt", false, false)
             )
             {
                 var parts = line.Split('\t');
                 if (
                     parts.Length < 46
                     || parts[0] != "1"
-                    || !uint.TryParse(
-                        parts[1],
-                        NumberStyles.Integer,
-                        CultureInfo.InvariantCulture,
-                        out var buildingId
-                    )
+                    || !uint.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var buildingId)
                     || !teleportBuildingIds.Contains(buildingId)
                     || parts[2].IndexOf("GATE", StringComparison.OrdinalIgnoreCase) < 0
-                    || !float.TryParse(
-                        parts[43],
-                        NumberStyles.Float,
-                        CultureInfo.InvariantCulture,
-                        out var x
-                    )
-                    || !float.TryParse(
-                        parts[45],
-                        NumberStyles.Float,
-                        CultureInfo.InvariantCulture,
-                        out var y
-                    )
+                    || !float.TryParse(parts[43], NumberStyles.Float, CultureInfo.InvariantCulture, out var x)
+                    || !float.TryParse(parts[45], NumberStyles.Float, CultureInfo.InvariantCulture, out var y)
                 )
                     continue;
 

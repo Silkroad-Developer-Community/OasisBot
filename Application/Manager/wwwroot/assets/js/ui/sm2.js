@@ -4,7 +4,8 @@ function clampColor(value) {
   return Math.max(0, Math.min(255, Math.round(number)));
 }
 
-export function sm2Color(value) {  const parts = String(value || '')
+export function sm2Color(value) {
+  const parts = String(value || '')
     .split(',')
     .map((part) => part.trim());
   if (parts.length >= 3 && parts.slice(0, 3).every((part) => part !== '' && Number.isFinite(Number(part)))) {
@@ -130,4 +131,3 @@ export function renderSm2Text(parent, rawText) {
   }
   appendPlainSm2Text(current(), text.slice(lastIndex));
 }
-

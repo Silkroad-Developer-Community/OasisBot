@@ -177,9 +177,7 @@ public static class TownRoutePlanner
 
         if (needsSell)
         {
-            var shopStop = stops.Values.FirstOrDefault(stop =>
-                referenceManager.GetRefShopGroup(stop.NpcCode) != null
-            );
+            var shopStop = stops.Values.FirstOrDefault(stop => referenceManager.GetRefShopGroup(stop.NpcCode) != null);
             if (shopStop != null)
             {
                 shopStop.Buy = true;
@@ -413,10 +411,7 @@ public static class TownRoutePlanner
                 codeById[entry.Key] = record.CodeName.Trim();
             }
 
-            if (
-                !fileSystem.TryGetFile($"{ServerDep}\\npcpos.txt", out var file)
-                || file == null
-            )
+            if (!fileSystem.TryGetFile($"{ServerDep}\\npcpos.txt", out var file) || file == null)
             {
                 _npcPositionsLoaded = true;
                 Log.Warn("[TownRoute] npcpos.txt was not found; NPC positions are unavailable.");
@@ -429,10 +424,7 @@ public static class TownRoutePlanner
                 while (!reader.EndOfStream)
                 {
                     var line = reader.ReadLine();
-                    if (
-                        string.IsNullOrWhiteSpace(line)
-                        || line.TrimStart().StartsWith("//", StringComparison.Ordinal)
-                    )
+                    if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith("//", StringComparison.Ordinal))
                         continue;
 
                     var parts = line.Split('\t');

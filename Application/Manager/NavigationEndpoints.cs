@@ -12,16 +12,10 @@ internal static class NavigationEndpoints
             var request = context.ReadJson<NavigationPathRequest>();
             if (request == null)
             {
-                return ManagerApiResponses.Error(
-                    HttpStatusCode.BadRequest,
-                    "Start and target positions are required."
-                );
+                return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "Start and target positions are required.");
             }
 
-            return ManagerApiResponses.Json(
-                HttpStatusCode.OK,
-                ManagerNavigationService.CalculatePath(request)
-            );
+            return ManagerApiResponses.Json(HttpStatusCode.OK, ManagerNavigationService.CalculatePath(request));
         });
     }
 }
