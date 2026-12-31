@@ -52,7 +52,7 @@ internal sealed class NavMeshGenerationStatus
 
 internal static class ManagerNavMeshService
 {
-    private const int MaxMemoryCacheEntries = 128;
+    private const int MaxMemoryCacheEntries = 32;
     private static readonly object SyncRoot = new();
     private static readonly object GenerationStatusLock = new();
     private static NavMeshGenerationStatus _generationStatus = new();
@@ -116,6 +116,7 @@ internal static class ManagerNavMeshService
                     }
                 }
             }
+            NavMeshManager.InvalidateCaches();
         }
 
         return result;
@@ -451,6 +452,7 @@ internal static class ManagerNavMeshService
                 default:
                     throw new ArgumentException($"Unknown navmesh cache kind '{kind}'.");
             }
+            NavMeshManager.InvalidateCaches();
         }
     }
 
@@ -525,6 +527,7 @@ internal static class ManagerNavMeshService
             finally
             {
                 mediaFileSystem?.Dispose();
+                NavMeshManager.InvalidateCaches();
             }
         }
 
@@ -708,6 +711,8 @@ internal static class ManagerNavMeshService
                 });
             }
 
+            NavMeshManager.InvalidateCaches();
+            GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized, false, false);
             UpdateGenerationStatus(status =>
             {
                 status.Running = false;
