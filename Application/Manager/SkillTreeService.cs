@@ -488,15 +488,18 @@ internal static class SkillTreeService
             var columns = line.Split('\t');
             if (columns.Length < 7 || !TryParseInt(columns[0], out var service) || service == 0)
                 continue;
-            if (!TryParseInt(columns[2], out var masteryId) || !TryParseInt(columns[4], out var row))
+            var rowIndex = columns.Length - 3;
+            var descriptionIndex = columns.Length - 2;
+            var iconIndex = columns.Length - 1;
+            if (!TryParseInt(columns[2], out var masteryId) || !TryParseInt(columns[rowIndex], out var row))
                 continue;
 
             var group = new SkillGroupMetadata
             {
                 MasteryId = masteryId,
                 Row = row,
-                DescriptionID = columns[5],
-                Icon = columns[6],
+                DescriptionID = columns[descriptionIndex],
+                Icon = columns[iconIndex],
             };
             groups[GetGroupKey((uint)masteryId, row)] = group;
         }

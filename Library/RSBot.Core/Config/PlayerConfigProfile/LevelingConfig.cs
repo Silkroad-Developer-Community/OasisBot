@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 
 namespace RSBot.Core.PlayerConfigProfile
 {
@@ -14,5 +14,7 @@ namespace RSBot.Core.PlayerConfigProfile
         public bool LearnMasterySkillsWhenBotStopped { get; set; } = false;
         public List<uint> SelectedMasteryIds { get; set; } = new();
         public int MasteryGap { get; set; } = 0;
+        public int MasteryLimitMultiplier { get; set; } = 2;
+        public int MasteryLimitExtra { get; set; } = 0;
     }
 }

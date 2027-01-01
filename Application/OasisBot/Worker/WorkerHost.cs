@@ -490,8 +490,24 @@ internal static class WorkerHost
             if (!byte.TryParse(parts.Length > 1 ? parts[1] : "1", out var levels) || levels == 0)
                 levels = 1;
 
+            var levelingConfig = PlayerConfig.Profile.Leveling;
+            var masteryLevelLimit = Skills.GetMasteryLevelLimit(Game.Player.Level);
+            var totalLevelLimit = Skills.GetTotalMasteryLimit(
+                Game.Player.Level,
+                levelingConfig?.MasteryLimitMultiplier ?? Skills.DefaultTotalMasteryLimitMultiplier,
+                levelingConfig?.MasteryLimitExtra ?? 0
+            );
             for (var index = 0; index < levels; index++)
             {
+                var mastery = Game.Player.Skills.GetMasteryInfoById(masteryId);
+                if (mastery != null && mastery.Level >= masteryLevelLimit)
+                    return Failure(request, $"Mastery limit reached ({mastery.Level}/{masteryLevelLimit}).");
+                var totalMasteryLevel = Game.Player.Skills.TotalMasteryLevel;
+                if (totalMasteryLevel >= totalLevelLimit)
+                    return Failure(
+                        request,
+                        $"Total mastery limit reached ({totalMasteryLevel}/{totalLevelLimit})."
+                    );
                 if (!SkillProgression.RaiseMastery(masteryId, 1, out var errorCode))
                     return Failure(request, FormatSkillError(errorCode));
             }

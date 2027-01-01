@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -14,11 +14,11 @@ namespace OasisBot.Leveling.Components;
 
 internal sealed class MasteryTrainer
 {
-    private const int MaxMasteryLevel = 120;
     private const int ResponseTimeoutMilliseconds = 2000;
     private static readonly TimeSpan StepDelay = TimeSpan.FromMilliseconds(300);
 
     private static string _lastSkillStopReason;
+    private static string _lastMasteryStopReason;
     private readonly object _syncRoot = new();
     private bool _running;
     private bool _pending;
@@ -98,7 +98,13 @@ internal sealed class MasteryTrainer
             return;
 
         var levelGap = Math.Max(0, config.MasteryGap);
-        var targetLevel = Math.Clamp(player.Level - levelGap, 0, MaxMasteryLevel);
+        var masteryLevelLimit = Skills.GetMasteryLevelLimit(player.Level);
+        var totalLevelLimit = Skills.GetTotalMasteryLimit(
+            player.Level,
+            config.MasteryLimitMultiplier,
+            config.MasteryLimitExtra
+        );
+        var targetLevel = Math.Clamp(player.Level - levelGap, 0, masteryLevelLimit);
         var availableSkillPoints = player.SkillPoints;
 
         while (true)
@@ -106,10 +112,24 @@ internal sealed class MasteryTrainer
             if (!ReferenceEquals(Game.Player, player))
                 return;
 
+            var totalMasteryLevel = player.Skills.TotalMasteryLevel;
+            if (totalMasteryLevel >= totalLevelLimit)
+            {
+                if (_lastMasteryStopReason != "total mastery limit")
+                {
+                    _lastMasteryStopReason = "total mastery limit";
+                    Log.Notify(
+                        $"[Leveling] Mastery learning stopped: total mastery limit reached ({totalMasteryLevel}/{totalLevelLimit})."
+                    );
+                }
+                return;
+            }
+
+            _lastMasteryStopReason = null;
             var candidate = FindNextMastery(
                 player,
                 selectedIds,
-                targetLevel,
+                Math.Min(targetLevel, masteryLevelLimit),
                 availableSkillPoints,
                 out var skillPointCost
             );
@@ -148,7 +168,7 @@ internal sealed class MasteryTrainer
         foreach (var masteryId in selectedIds)
         {
             var mastery = player.Skills.GetMasteryInfoById(masteryId);
-            if (mastery == null || mastery.Level >= targetLevel)
+            if (mastery == null || mastery.Level >= targetLevel || mastery.Level >= Skills.GetMasteryLevelLimit(player.Level))
                 continue;
 
             var nextLevelNumber = mastery.Level + 1;

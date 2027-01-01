@@ -579,6 +579,8 @@ internal sealed class LevelingConfigResponse
     public bool LearnMasterySkillsWhenBotStopped { get; set; }
     public List<uint> SelectedMasteryIds { get; set; } = new();
     public int MasteryGap { get; set; }
+    public int MasteryLimitMultiplier { get; set; } = 2;
+    public int MasteryLimitExtra { get; set; }
 }
 
 internal sealed class LevelingViewResponse

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
@@ -47,6 +47,8 @@ internal static partial class ManagerProfileStore
             SetLevelingProperty(leveling, "LearnMasterySkillsWhenBotStopped", request.LearnMasterySkillsWhenBotStopped);
             SetProperty(leveling, "SelectedMasteryIds", CreateUIntArray(request.SelectedMasteryIds));
             SetLevelingProperty(leveling, "MasteryGap", Math.Clamp(request.MasteryGap, 0, 255));
+            SetLevelingProperty(leveling, "MasteryLimitMultiplier", Math.Clamp(request.MasteryLimitMultiplier, 0, 10));
+            SetLevelingProperty(leveling, "MasteryLimitExtra", Math.Clamp(request.MasteryLimitExtra, 0, 255));
 
             WriteAtomic(configPath, root.ToJsonString(JsonOptions));
             return GetLevelingConfig(existingProfile);
@@ -66,6 +68,8 @@ internal static partial class ManagerProfileStore
             LearnMasterySkillsWhenBotStopped = ReadBooleanProperty(leveling, "LearnMasterySkillsWhenBotStopped"),
             SelectedMasteryIds = ReadUIntArray(leveling, "SelectedMasteryIds"),
             MasteryGap = ReadIntProperty(leveling, "MasteryGap", 0),
+            MasteryLimitMultiplier = Math.Clamp(ReadIntProperty(leveling, "MasteryLimitMultiplier", 2), 0, 10),
+            MasteryLimitExtra = Math.Clamp(ReadIntProperty(leveling, "MasteryLimitExtra", 0), 0, 255),
         };
     }
 

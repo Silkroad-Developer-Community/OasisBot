@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using RSBot.Core.Network;
 using RSBot.Core.Objects.Skill;
@@ -13,7 +14,21 @@ public class Skills
     /// <value>
     ///     The masteries.
     /// </value>
+    public const int MaxMasteryLevel = 120;
+    public const int DefaultTotalMasteryLimitMultiplier = 2;
+
     public List<MasteryInfo> Masteries { get; set; }
+
+    public int TotalMasteryLevel => Masteries?.Sum(mastery => (int)mastery.Level) ?? 0;
+
+    public static int GetMasteryLevelLimit(int characterLevel) =>
+        Math.Clamp(characterLevel, 0, MaxMasteryLevel);
+
+    public static int GetTotalMasteryLimit(
+        int characterLevel,
+        int multiplier = DefaultTotalMasteryLimitMultiplier,
+        int extraLimit = 0
+    ) => Math.Max(0, characterLevel) * Math.Max(0, multiplier) + Math.Max(0, extraLimit);
 
     /// <summary>
     ///     Gets or sets the learned skills.

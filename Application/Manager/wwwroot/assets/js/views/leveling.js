@@ -77,6 +77,12 @@ function syncStrengthPercentControls() {
   if (intelligencePercentInput) intelligencePercentInput.value = String(intelligence);
 }
 
+const numberDefaults = {
+  masteryGap: 0,
+  masteryLimitMultiplier: 2,
+  masteryLimitExtra: 0
+};
+
 function normalizeConfig(raw) {
   const source = raw || {};
   const config = { ...source };
@@ -87,8 +93,9 @@ function normalizeConfig(raw) {
   for (const input of numberInputs) {
     const key = input.dataset.levelingNumber;
     if (key === 'strengthPercent' || key === 'intelligencePercent') continue;
-    const value = Number(config[key]);
-    config[key] = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
+    const rawValue = config[key];
+    const value = rawValue === undefined || rawValue === null ? NaN : Number(rawValue);
+    config[key] = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : numberDefaults[key] ?? 0;
   }
   config.strengthPercent = normalizePercentValue(config.strengthPercent ?? 100);
   config.intelligencePercent = normalizePercentValue(100 - config.strengthPercent);
@@ -256,6 +263,25 @@ function getNextTreeLevel(cell, learned) {
 function getMasteryLevel(masteryId) {
   const mastery = (levelingSkillsData?.masteries || []).find((item) => Number(item.id) === Number(masteryId));
   return mastery ? Number(mastery.level) || 0 : 0;
+}
+
+function getMasteryLevelLimit() {
+  return Math.min(Math.max(0, Number(levelingState?.level ?? 0) || 0), 120);
+}
+
+function getTotalMasteryLevel() {
+  return (levelingSkillsData?.masteries || []).reduce((sum, mastery) => sum + (Number(mastery?.level) || 0), 0);
+}
+
+function getTotalMasteryLimit() {
+  const level = Math.max(0, Number(levelingState?.level ?? 0) || 0);
+  const multiplier = Math.max(0, Number(levelingConfig?.masteryLimitMultiplier ?? 2) || 0);
+  const extra = Math.max(0, Number(levelingConfig?.masteryLimitExtra ?? 0) || 0);
+  return level * multiplier + extra;
+}
+
+function getMasteryAllowance() {
+  return Math.max(0, getTotalMasteryLimit() - getTotalMasteryLevel());
 }
 
 function getKnownSkillByGroup(groupId, knownByGroup = null) {
@@ -578,7 +604,7 @@ async function raiseMasteryMax(masteryId) {
   const profile = state.selectedProfile;
   if (!profile || !hasLiveProgressionState()) return;
 
-  const maxTarget = Math.min(Number(levelingState.level ?? 0) || 0, 120);
+  const maxTarget = Math.min(getMasteryLevelLimit(), getMasteryLevel(masteryId) + getMasteryAllowance());
   let currentLevel = getMasteryLevel(masteryId);
   let raisedLevels = 0;
 
@@ -708,9 +734,20 @@ function openRowMenu(event, mastery, row) {
 
 function openMasteryMenu(event, mastery) {
   event.preventDefault();
-  const maxTarget = Math.min(Number(levelingState?.level ?? 0) || 0, 120);
+  const levelLimit = getMasteryLevelLimit();
+  const totalLevel = getTotalMasteryLevel();
+  const totalLimit = getTotalMasteryLimit();
+  const allowance = getMasteryAllowance();
   const currentLevel = getMasteryLevel(mastery.id);
-  const canRaiseMax = hasLiveProgressionState() && currentLevel < maxTarget;
+  const maxTarget = Math.min(levelLimit, currentLevel + allowance);
+  const canRaiseMax = hasLiveProgressionState() && currentLevel < levelLimit && allowance > 0;
+  const raiseLabel = !hasLiveProgressionState()
+    ? 'Start a worker to raise mastery'
+    : currentLevel >= levelLimit
+      ? `Mastery is already at max level (${currentLevel}/${levelLimit})`
+      : allowance <= 0
+        ? `Total mastery limit reached (${totalLevel}/${totalLimit})`
+        : `Raise mastery to max (lv.${maxTarget})`;
   const allCells = getMasteryCells(mastery);
   const upgradedCells = allCells.filter((cell) => Number(getTreeLearnedSkill(cell)?.level || 0) > 0);
   const canMaxUpgraded = hasAvailableSkills(mastery, upgradedCells);
@@ -718,7 +755,7 @@ function openMasteryMenu(event, mastery) {
 
   contextMenu.show(event.clientX, event.clientY, [
     {
-      label: canRaiseMax ? `Raise mastery to max (lv.${maxTarget})` : currentLevel >= maxTarget && hasLiveProgressionState() ? 'Mastery is already at max level' : 'Start a worker to raise mastery',
+      label: raiseLabel,
       icon: 'arrow-up-circle',
       disabled: !canRaiseMax,
       action: () => raiseMasteryMax(mastery.id)
@@ -778,7 +815,8 @@ function renderSkillTree() {
 
   const currentMastery = (levelingSkillsData?.masteries || []).find((item) => Number(item.id) === Number(mastery.id));
   const currentMasteryLevel = currentMastery ? Number(currentMastery.level) || 0 : 0;
-  treeMeta.textContent = sessionRunning ? (currentMastery ? '' : 'Not learned') : 'No running worker';
+  const masteryTotalText = `Mastery total ${getTotalMasteryLevel()}/${getTotalMasteryLimit()}`;
+  treeMeta.textContent = sessionRunning ? (currentMastery ? masteryTotalText : `Not learned · ${masteryTotalText}`) : 'No running worker';
   treeRaiseLabel.textContent = `Mastery Lv. ${currentMasteryLevel}`;
   treeRaiseButton.disabled = false;
   treeStatus.textContent = sessionRunning ? 'Right-click or click a skill cell to learn it or raise its mastery.' : 'Reference skill tree loaded. Start a worker to learn skills or raise masteries.';
