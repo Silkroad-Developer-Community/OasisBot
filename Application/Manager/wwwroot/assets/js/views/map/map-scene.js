@@ -303,42 +303,47 @@ function buildEntityShapes(scene, state, shapes, buckets, player) {
 function buildPlayerShapes(state, shapes, buckets, player) {
   if (!player) return;
   const point = toMapPoint(player.x, player.y);
-  const destination = player.destination ? toMapPoint(player.destination.x, player.destination.y) : null;
-  let angle = 0;
-  if (destination) {
-    angle = Math.atan2(destination.y - point.y, destination.x - point.x);
-  } else if (Number.isFinite(player.angle)) {
-    angle = -Number(player.angle);
-  }
+  // The map Y axis is inverted, so the real world yaw is negated.
+  const angle = Number.isFinite(Number(player.angle)) ? -Number(player.angle) : 0;
   pushShape(shapes, {
     x: point.x,
     y: point.y,
-    radius: 28,
+    radius: 21,
     shape: SHAPE_CIRCLE,
     rotation: 0,
-    fill: COLOR.playerGlow,
+    fill: [COLOR.playerBody[0], COLOR.playerBody[1], COLOR.playerBody[2], 0.1],
     stroke: [0, 0, 0, 0],
     strokeWidth: 0
   });
   pushShape(shapes, {
     x: point.x,
     y: point.y,
-    radius: 10,
+    radius: 12.5,
+    shape: SHAPE_RING,
+    rotation: 0,
+    fill: [0, 0, 0, 0],
+    stroke: [COLOR.playerBody[0], COLOR.playerBody[1], COLOR.playerBody[2], 0.5],
+    strokeWidth: 1.25
+  });
+  pushShape(shapes, {
+    x: point.x,
+    y: point.y,
+    radius: 9,
     shape: SHAPE_CIRCLE,
     rotation: 0,
-    fill: COLOR.playerRingFill,
-    stroke: COLOR.playerRingStroke,
+    fill: [0.043, 0.086, 0.129, 0.94],
+    stroke: [COLOR.playerBody[0], COLOR.playerBody[1], COLOR.playerBody[2], 0.85],
     strokeWidth: 1.5
   });
   pushShape(shapes, {
     x: point.x,
     y: point.y,
-    radius: 10,
+    radius: 7.5,
     shape: SHAPE_ARROW,
     rotation: angle,
     fill: COLOR.playerBody,
     stroke: COLOR.playerStroke,
-    strokeWidth: 1.5
+    strokeWidth: 1.1
   });
   addSpatial(buckets, 64, {
     kind: 'player',

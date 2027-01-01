@@ -32,8 +32,13 @@ internal class InventoryItemUseResponse : IPacketHandler
         var sourceSlot = packet.ReadByte();
         var newAmount = packet.ReadUShort();
 
+        var item = Game.Player?.Inventory?.GetItemAt(sourceSlot);
+        var itemId = item?.ItemId ?? 0;
+        var itemName = item?.Record?.GetRealName() ?? $"Item {itemId}";
+
         Game.Player.Inventory.UpdateItemAmount(sourceSlot, newAmount);
 
         EventManager.FireEvent("OnUseItem", sourceSlot);
+        EventManager.FireEvent("OnPlayerUseItem", itemId, itemName);
     }
 }

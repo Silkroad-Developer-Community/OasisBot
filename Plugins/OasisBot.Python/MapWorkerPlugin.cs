@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -9,6 +9,7 @@ using RSBot.Core;
 using RSBot.Core.Client;
 using RSBot.Core.Client.ReferenceObjects;
 using RSBot.Core.Components;
+using RSBot.Core.Event;
 using RSBot.Core.Extensions;
 using RSBot.Core.Network;
 using RSBot.Core.Objects;
@@ -22,12 +23,87 @@ namespace OasisBot.Python
     public class MapWorkerPlugin : IPlugin, IWorkerCommandHandler
     {
         private const double MaxEntityDistance = 600.0;
+        private const int ActivityDurationMs = 2200;
+        private const int ItemActivityDurationMs = 1600;
+
+        private static readonly object ActivitySync = new();
+        private static readonly Dictionary<uint, (string Text, long ExpiresAt, long Id)> Activities = new();
+        private static long _activitySequence;
 
         public string InternalName => "OasisBot.MapWorker";
 
-        public void Initialize() { }
+        public void Initialize()
+        {
+            EventManager.SubscribeEvent("OnEntitySkillCast", new Action<uint, uint, uint>(OnEntitySkillCast));
+            EventManager.SubscribeEvent("OnPlayerUseItem", new Action<uint, string>(OnPlayerUseItem));
+        }
 
         public void OnLoadCharacter() { }
+
+        private static void OnEntitySkillCast(uint executorId, uint skillId, uint targetId)
+        {
+            if (executorId == 0 || skillId == 0)
+                return;
+
+            var record = Game.ReferenceManager?.GetRefSkill(skillId);
+            var name = record?.GetRealName();
+            if (string.IsNullOrWhiteSpace(name))
+                name = record?.Basic_Code ?? $"Skill {skillId}";
+
+            RecordActivity(executorId, $"Casting {name}", ActivityDurationMs);
+        }
+
+        private static void OnPlayerUseItem(uint itemId, string itemName)
+        {
+            var uid = Game.Player?.UniqueId ?? 0;
+            if (uid == 0)
+                return;
+
+            var name = string.IsNullOrWhiteSpace(itemName) ? $"Item {itemId}" : itemName;
+            RecordActivity(uid, $"Using {name}", ItemActivityDurationMs);
+        }
+
+        private static void RecordActivity(uint uid, string text, int durationMs)
+        {
+            if (uid == 0 || string.IsNullOrWhiteSpace(text))
+                return;
+
+            var now = Environment.TickCount64;
+            var expires = now + durationMs;
+            lock (ActivitySync)
+            {
+                Activities[uid] = (text, expires, ++_activitySequence);
+                if (Activities.Count > 256)
+                {
+                    var stale = Activities.Where(pair => pair.Value.ExpiresAt <= now).Select(pair => pair.Key).ToList();
+                    foreach (var key in stale)
+                        Activities.Remove(key);
+                }
+            }
+        }
+
+        private static (string Text, long Id) GetActivity(uint uid)
+        {
+            if (uid == 0)
+                return (string.Empty, 0);
+
+            var now = Environment.TickCount64;
+            lock (ActivitySync)
+            {
+                if (!Activities.TryGetValue(uid, out var activity))
+                    return (string.Empty, 0);
+                if (activity.ExpiresAt <= now)
+                {
+                    Activities.Remove(uid);
+                    return (string.Empty, 0);
+                }
+                return (activity.Text, activity.Id);
+            }
+        }
+
+        private static string GetActivityText(uint uid) => GetActivity(uid).Text;
+
+        private static long GetActivityId(uint uid) => GetActivity(uid).Id;
 
         public bool CanHandleWorkerCommand(string command)
         {
@@ -123,6 +199,8 @@ namespace OasisBot.Python
                             Uid = monster.UniqueId,
                             Category = "monster",
                             Name = monster.Record.GetRealName(),
+                            Activity = GetActivityText(monster.UniqueId),
+                            ActivityId = GetActivityId(monster.UniqueId),
                             Servername = monster.Record.CodeName,
                             Model = monster.Id,
                             X = monster.Position.X,
@@ -175,6 +253,8 @@ namespace OasisBot.Python
                             Uid = spawnedPlayer.UniqueId,
                             Category = "player",
                             Name = spawnedPlayer.Name ?? spawnedPlayer.Record.GetRealName(),
+                            Activity = GetActivityText(spawnedPlayer.UniqueId),
+                            ActivityId = GetActivityId(spawnedPlayer.UniqueId),
                             Servername = spawnedPlayer.Record.CodeName,
                             Model = spawnedPlayer.Id,
                             X = spawnedPlayer.Position.X,
@@ -224,6 +304,8 @@ namespace OasisBot.Python
                             Uid = npc.UniqueId,
                             Category = isTeleporter ? "teleporter" : "npc",
                             Name = npc.Record.GetRealName(),
+                            Activity = GetActivityText(npc.UniqueId),
+                            ActivityId = GetActivityId(npc.UniqueId),
                             Servername = npc.Record.CodeName,
                             Model = npc.Id,
                             X = npc.Position.X,
@@ -261,6 +343,8 @@ namespace OasisBot.Python
                             Uid = portal.UniqueId,
                             Category = "teleporter",
                             Name = portal.Record.GetRealName(),
+                            Activity = GetActivityText(portal.UniqueId),
+                            ActivityId = GetActivityId(portal.UniqueId),
                             Servername = portal.Record.CodeName,
                             Model = portal.Id,
                             X = portal.Position.X,
@@ -338,7 +422,9 @@ namespace OasisBot.Python
                         {
                             Uid = cos.UniqueId,
                             Category = "cos",
-                            Name = cos.Name ?? cos.Record.GetRealName(),
+                            Name = GetCosName(cos),
+                            Activity = GetActivityText(cos.UniqueId),
+                            ActivityId = GetActivityId(cos.UniqueId),
                             Servername = cos.Record.CodeName,
                             Model = cos.Id,
                             X = cos.Position.X,
@@ -485,6 +571,8 @@ namespace OasisBot.Python
                             IsSelf = isSelf,
                             HpPercent = hpPercent,
                             MpPercent = mpPercent,
+                            Activity = GetActivityText(spawnedMember?.UniqueId ?? 0),
+                            ActivityId = GetActivityId(spawnedMember?.UniqueId ?? 0),
                             Spawned = spawnedMember != null,
                         }
                     );
@@ -500,6 +588,8 @@ namespace OasisBot.Python
                     {
                         player.UniqueId,
                         Name = player.Name ?? string.Empty,
+                        Activity = GetActivityText(player.UniqueId),
+                        ActivityId = GetActivityId(player.UniqueId),
                         X = playerX,
                         Y = playerY,
                         Z = position.ZOffset,
@@ -510,6 +600,8 @@ namespace OasisBot.Python
                         player.Level,
                         Hp = player.Health,
                         MaxHp = player.MaximumHealth,
+                        Mp = player.Mana,
+                        MaxMp = player.MaximumMana,
                         Angle = player.Movement.Angle,
                         InAction = player.InAction,
                         Moving = player.Movement.Moving,
@@ -660,12 +752,31 @@ namespace OasisBot.Python
             };
         }
 
+        private static string GetCosName(SpawnedCos cos)
+        {
+            if (cos == null)
+                return string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(cos.Name))
+                return cos.Name;
+
+            var record = cos.Record;
+            if (record == null)
+                return string.Empty;
+
+            var realName = record.GetRealName();
+            if (!string.IsNullOrWhiteSpace(realName))
+                return realName;
+
+            return record.CodeName ?? string.Empty;
+        }
+
         private static string GetEntityName(SpawnedEntity entity)
         {
             return entity switch
             {
                 SpawnedPlayer player => player.Name ?? player.Record?.GetRealName() ?? string.Empty,
-                SpawnedCos cos => cos.Name ?? cos.Record?.GetRealName() ?? string.Empty,
+                SpawnedCos cos => GetCosName(cos),
                 SpawnedItem item => item.Record?.GetRealName() ?? entity.UniqueId.ToString(),
                 _ => entity.Record?.GetRealName() ?? entity.UniqueId.ToString(),
             };

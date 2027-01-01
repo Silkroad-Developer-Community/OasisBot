@@ -81,6 +81,8 @@ internal class ActionSkillCastResponse : IPacketHandler
 
         var action = Objects.Action.DeserializeBegin(packet);
 
+        EventManager.FireEvent("OnEntitySkillCast", action.ExecutorId, action.SkillId, action.TargetId);
+
         if (action.PlayerIsExecutor)
         {
             //Game.Player.StopMoving();

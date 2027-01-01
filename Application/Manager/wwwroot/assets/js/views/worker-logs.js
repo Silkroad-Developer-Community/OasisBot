@@ -188,21 +188,27 @@ export function initWorkerLogs({ onShutdown }) {
   });
 
   document.getElementById('shutdown-manager').addEventListener('click', async (event) => {
-    if (!window.confirm('Shut down the manager and stop all workers and game clients?')) return;
+    const restart = event.ctrlKey;
+    const message = restart
+      ? 'Restart the manager and stop all workers and game clients?'
+      : 'Shut down the manager and stop all workers and game clients?';
+    if (!window.confirm(message)) return;
 
     const button = event.currentTarget;
     button.disabled = true;
     try {
-      await api('/v1/shutdown', {
+      await api(restart ? '/v1/restart' : '/v1/shutdown', {
         method: 'POST',
         body: JSON.stringify({})
       });
       onShutdown?.();
-      workerLogStatus.textContent = 'Manager shutdown requested.';
-      workerLogOutput.textContent = 'The manager and its workers are shutting down.';
+      workerLogStatus.textContent = restart ? 'Manager restart requested.' : 'Manager shutdown requested.';
+      workerLogOutput.textContent = restart
+        ? 'The manager and its workers are restarting.'
+        : 'The manager and its workers are shutting down.';
     } catch (error) {
       button.disabled = false;
-      workerLogStatus.textContent = 'Manager shutdown failed.';
+      workerLogStatus.textContent = restart ? 'Manager restart failed.' : 'Manager shutdown failed.';
       workerLogOutput.textContent = error.message;
     }
   });

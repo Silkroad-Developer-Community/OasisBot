@@ -35,6 +35,18 @@ internal static class ManagerControlEndpoints
             return response;
         });
 
+        router.MapPost("/v1/restart", context =>
+        {
+            ManagerLog.Info("Manager restart requested.");
+            var response = ManagerApiResponses.Json(HttpStatusCode.OK, new { restarting = true });
+            response.AfterWrite = () =>
+            {
+                ScheduleRestart();
+                context.Services.RequestShutdown();
+            };
+            return response;
+        });
+
         router.MapPost("/v1/cache/delete-and-restart", async context =>
         {
             await context.Services.DisposeAsync().ConfigureAwait(false);

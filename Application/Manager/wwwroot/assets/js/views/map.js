@@ -42,6 +42,7 @@ import { createMapActions, isReturnPointGate } from './map/map-actions.js';
 import { createMapRenderer } from './map/map-renderer-webgl.js';
 
 const POLL_INTERVAL_MS = 1000;
+const POLL_RATE_OPTIONS = [1000, 500, 250, 100];
 const MAP_STATE_STORAGE_KEY = 'oasisbot.manager.mapState';
 const NAVMESH_MIN_ZOOM = 0.3;
 
@@ -87,6 +88,7 @@ const modeButtons = Array.from(document.querySelectorAll('[data-map-mode]'));
 const showLabelsToggle = document.getElementById('map-show-labels');
 const showGridToggle = document.getElementById('map-show-grid');
 const mapLayerSelect = document.getElementById('map-layer-select');
+const pollRateSelect = document.getElementById('map-poll-rate');
 const showNavmeshToggle = document.getElementById('map-show-navmesh');
 const zoomInButton = document.getElementById('map-zoom-in');
 const zoomOutButton = document.getElementById('map-zoom-out');
@@ -145,6 +147,8 @@ let mapStateSaveTimer = null;
 let lastTileKey = '';
 let activeRoute = null;
 let pollTimer = null;
+const savedPollMs = Number(savedMapState.pollMs);
+let pollIntervalMs = POLL_RATE_OPTIONS.includes(savedPollMs) ? savedPollMs : POLL_INTERVAL_MS;
 let requestInFlight = false;
 let actionStatusUntil = 0;
 let lastStatusText = '';
@@ -241,6 +245,7 @@ function persistMapState() {
         grid: showGridToggle ? showGridToggle.checked : true,
         navmesh: showNavmeshToggle ? showNavmeshToggle.checked : false,
         legendOpen: mapLegend ? mapLegend.open : true,
+        pollMs: pollIntervalMs,
         filters: mapFilters
       })
     );
@@ -1949,6 +1954,8 @@ function applyState(rawState) {
     ...rawPlayer,
     uid: Number(rawPlayer.uid || 0),
     name: rawPlayer.name || '',
+    activity: rawPlayer.activity || '',
+    activityId: Number(rawPlayer.activityId || 0),
     x: Number(rawPlayer.x || 0),
     y: Number(rawPlayer.y || 0),
     z: Number(rawPlayer.z || 0),
@@ -1959,6 +1966,8 @@ function applyState(rawState) {
     level: Number(rawPlayer.level || 0),
     hp: Number(rawPlayer.hp || 0),
     maxHp: Number(rawPlayer.maxHp || 0),
+    mp: Number(rawPlayer.mp || 0),
+    maxMp: Number(rawPlayer.maxMp || 0),
     angle: Number(rawPlayer.angle || 0),
     moving: Boolean(rawPlayer.moving),
     inAction: Boolean(rawPlayer.inAction),
@@ -1992,6 +2001,8 @@ function applyState(rawState) {
           regionName: member.regionName || '',
           isLeader: Boolean(member.isLeader),
           isSelf: Boolean(member.isSelf),
+          activity: member.activity || '',
+          activityId: Number(member.activityId || 0),
           hpPercent: Number(member.hpPercent || 0),
           mpPercent: Number(member.mpPercent || 0),
           spawned: Boolean(member.spawned)
@@ -2620,7 +2631,7 @@ function showMapContextMenu(event) {
       player,
       [
         createInfoItem(`You · ${player.name || state.selectedProfile}`, 'user-round'),
-        createInfoItem(`Level: ${player.level} · HP: ${player.hp}/${player.maxHp}`, 'heart-pulse'),
+        createInfoItem(`Level: ${player.level} · HP: ${player.hp}/${player.maxHp} · MP: ${player.mp}/${player.maxMp}`, 'heart-pulse'),
         createInfoItem(`X: ${formatCoord(player.x)} · Y: ${formatCoord(player.y)} · ${formatRegion(player.regionName, player.region)}`, 'map-pin')
       ],
       () => fetchPlayerDetails(state.selectedProfile)
@@ -2955,6 +2966,13 @@ function bindControls() {
   mapLayerSelect?.addEventListener('change', () => {
     selectMapLayerByKey(mapLayerSelect.value, { center: true });
   });
+  pollRateSelect?.addEventListener('change', () => {
+    const next = Number(pollRateSelect.value);
+    if (!POLL_RATE_OPTIONS.includes(next)) return;
+    pollIntervalMs = next;
+    restartPollTimer();
+    persistMapState();
+  });
   centerPlayerCheckbox?.addEventListener('change', () => {
     if (centerPlayerCheckbox.checked) centerOnPlayer();
     persistMapState();
@@ -2983,6 +3001,7 @@ export function initMap() {
   if (showLabelsToggle) showLabelsToggle.checked = savedMapState.labels !== false;
   if (showGridToggle) showGridToggle.checked = savedMapState.grid !== false;
   if (showNavmeshToggle) showNavmeshToggle.checked = Boolean(savedMapState.navmesh);
+  if (pollRateSelect) pollRateSelect.value = String(pollIntervalMs);
   if (mapLegend) mapLegend.open = savedMapState.legendOpen !== false;
   for (const [key, checkbox] of Object.entries(mapFilterToggles)) {
     if (checkbox) checkbox.checked = mapFilters[key] !== false;
@@ -3031,10 +3050,15 @@ export function initMap() {
   });
   updateRegionChip('', DEFAULT_REGION_ID);
   applyViewBox();
+  restartPollTimer();
+}
+
+function restartPollTimer() {
+  if (pollTimer) clearInterval(pollTimer);
   pollTimer = setInterval(() => {
     if (!isPageFocused()) return;
     if (!viewElement || viewElement.hidden) return;
     if (!state.selectedProfile) return;
     void refreshMap();
-  }, POLL_INTERVAL_MS);
+  }, pollIntervalMs);
 }

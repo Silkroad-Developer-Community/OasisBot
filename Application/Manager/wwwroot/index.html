@@ -38,7 +38,7 @@
           <nav id="clients" aria-label="Clients"></nav>
           <div class="sidebar-actions">
             <button id="advanced-settings" type="button" class="icon-button" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-controls="advanced-settings-modal"><i data-lucide="settings"></i></button>
-            <button id="shutdown-manager" type="button" title="Shut down manager" aria-label="Shut down manager"><i data-lucide="power"></i><span class="sidebar-action-label">Shut down manager</span></button>
+            <button id="shutdown-manager" type="button" title="Shut down manager (Ctrl+Click to restart)" aria-label="Shut down manager (Ctrl+Click to restart)"><i data-lucide="power"></i><span class="sidebar-action-label">Shut down manager</span></button>
           </div>
         </div>
       </aside>
@@ -972,6 +972,15 @@
                         <i data-lucide="layers"></i>
                         <select id="map-layer-select" aria-label="Map layer">
                           <option value="world">World</option>
+                        </select>
+                      </label>
+                      <label class="map-layer-select" title="Live refresh rate">
+                        <i data-lucide="timer"></i>
+                        <select id="map-poll-rate" aria-label="Live refresh rate">
+                          <option value="1000">1s refresh</option>
+                          <option value="500">0.5s refresh</option>
+                          <option value="250">0.25s refresh</option>
+                          <option value="100">0.1s refresh</option>
                         </select>
                       </label>
                       <label class="check-row"><input id="map-center-player" type="checkbox" checked /> Center</label>

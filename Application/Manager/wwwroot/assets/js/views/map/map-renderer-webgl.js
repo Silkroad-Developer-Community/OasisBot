@@ -1059,6 +1059,7 @@ class WebGLMapRenderer extends BaseMapRenderer {
 
     // 6. Canvas2D label overlay.
     this.overlay.draw(state);
+    if (this.overlay.isAnimating()) this.scheduleRender();
   }
 
   onDestroy() {
@@ -1273,6 +1274,7 @@ class Canvas2DMapRenderer extends BaseMapRenderer {
     }
 
     this.overlay.draw(state);
+    if (this.overlay.isAnimating()) this.scheduleRender();
   }
 }
 
