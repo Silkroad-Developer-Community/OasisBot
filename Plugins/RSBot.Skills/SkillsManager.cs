@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using RSBot.Core;
@@ -39,18 +39,96 @@ namespace RSBot.Skills
 
         public static void ReloadFromConfig()
         {
-            ApplyAttackSkills();
-            ApplyBuffSkills();
+            var changed = ApplyAttackSkills();
+            changed |= ApplyBuffSkills();
 
             var skills = PlayerConfig.Profile.Skills;
-            SkillManager.ResurrectionSkill =
-                skills.ResurrectionSkillId != 0
-                    ? Game.Player.Skills.GetSkillInfoById(skills.ResurrectionSkillId)
-                    : null;
-            SkillManager.ImbueSkill =
-                skills.ImbueSkillId != 0 ? Game.Player.Skills.GetSkillInfoById(skills.ImbueSkillId) : null;
-            SkillManager.TeleportSkill =
-                skills.TeleportSkillId != 0 ? Game.Player.Skills.GetSkillInfoById(skills.TeleportSkillId) : null;
+
+            SkillManager.ResurrectionSkill = ResolveSpecialSkill(
+                skills.ResurrectionSkillId,
+                out var resolvedResurrectionId
+            );
+            if (
+                SkillManager.ResurrectionSkill != null
+                && resolvedResurrectionId != skills.ResurrectionSkillId
+            )
+            {
+                skills.ResurrectionSkillId = resolvedResurrectionId;
+                changed = true;
+            }
+
+            SkillManager.ImbueSkill = ResolveSpecialSkill(skills.ImbueSkillId, out var resolvedImbueId);
+            if (SkillManager.ImbueSkill != null && resolvedImbueId != skills.ImbueSkillId)
+            {
+                skills.ImbueSkillId = resolvedImbueId;
+                changed = true;
+            }
+
+            SkillManager.TeleportSkill = ResolveSpecialSkill(skills.TeleportSkillId, out var resolvedTeleportId);
+            if (SkillManager.TeleportSkill != null && resolvedTeleportId != skills.TeleportSkillId)
+            {
+                skills.TeleportSkillId = resolvedTeleportId;
+                changed = true;
+            }
+
+            if (changed)
+                PlayerConfig.Save(false);
+        }
+
+        private static SkillInfo ResolveSpecialSkill(uint skillId, out uint resolvedId)
+        {
+            resolvedId = skillId;
+            return skillId == 0 ? null : ResolveSkillInfo(skillId, out resolvedId);
+        }
+
+        /// <summary>
+        ///     Resolves a configured skill id to the currently known skill. When a configured id
+        ///     points at an older level of the same skill line (for example Healing Cycle A_01
+        ///     while the character has learned A_03), the highest learned level in that group is
+        ///     returned and <paramref name="resolvedId"/> carries the new id so the config can be
+        ///     healed.
+        /// </summary>
+        private static SkillInfo ResolveSkillInfo(uint skillId, out uint resolvedId)
+        {
+            resolvedId = skillId;
+            if (skillId == 0 || Game.Player == null)
+                return null;
+
+            var direct = Game.Player.Skills.GetSkillInfoById(skillId);
+            if (direct != null)
+                return direct;
+
+            var record = Game.ReferenceManager?.GetRefSkill(skillId);
+            if (record != null && !string.IsNullOrWhiteSpace(record.Basic_Group))
+            {
+                var known = Game
+                    .Player.Skills.KnownSkills?.Where(skill =>
+                        skill?.Record != null
+                        && string.Equals(
+                            skill.Record.Basic_Group,
+                            record.Basic_Group,
+                            StringComparison.OrdinalIgnoreCase
+                        )
+                    )
+                    .OrderByDescending(skill => skill.Record.Basic_Level)
+                    .ThenByDescending(skill => skill.Id)
+                    .FirstOrDefault();
+
+                if (known != null)
+                {
+                    resolvedId = known.Id;
+                    return known;
+                }
+            }
+
+            if (Game.Player.TryGetAbilitySkills(out var abilitySkills))
+            {
+                var ability = abilitySkills.FirstOrDefault(skill => skill.Id == skillId);
+                if (ability != null)
+                    return ability;
+            }
+
+            return null;
         }
 
         private void OnSkillUpgraded(SkillInfo oldSkill, SkillInfo newSkill)
@@ -78,8 +156,9 @@ namespace RSBot.Skills
         /// <summary>
         ///     Applies the attack skills.
         /// </summary>
-        public static void ApplyAttackSkills()
+        public static bool ApplyAttackSkills()
         {
+            var changed = false;
             foreach (var collection in SkillManager.Skills.Values)
                 collection.Clear();
             SkillManager.MonsterGroupSkills.Clear();
@@ -89,11 +168,18 @@ namespace RSBot.Skills
                 if (!PlayerConfig.Profile.Skills.AttackSkillsByRarity.TryGetValue(i, out var skillIds))
                     continue;
 
-                foreach (var skillId in skillIds)
+                for (var skillIndex = 0; skillIndex < skillIds.Count; skillIndex++)
                 {
-                    var skillInfo = Game.Player.Skills.GetSkillInfoById(skillId);
+                    var skillId = skillIds[skillIndex];
+                    var skillInfo = ResolveSkillInfo(skillId, out var resolvedId);
                     if (skillInfo == null)
                         continue;
+
+                    if (resolvedId != skillId)
+                    {
+                        skillIds[skillIndex] = resolvedId;
+                        changed = true;
+                    }
 
                     switch (i)
                     {
@@ -133,7 +219,7 @@ namespace RSBot.Skills
 
             var groups = PlayerConfig.Profile.Skills.AttackSkillGroups;
             if (groups == null)
-                return;
+                return changed;
 
             foreach (var group in groups)
             {
@@ -141,10 +227,20 @@ namespace RSBot.Skills
                     continue;
 
                 var groupSkills = new List<SkillInfo>();
-                foreach (var skillId in group.SkillIds)
+                for (var skillIndex = 0; skillIndex < group.SkillIds.Count; skillIndex++)
                 {
-                    var skillInfo = Game.Player.Skills.GetSkillInfoById(skillId);
-                    if (skillInfo != null && !groupSkills.Contains(skillInfo))
+                    var skillId = group.SkillIds[skillIndex];
+                    var skillInfo = ResolveSkillInfo(skillId, out var resolvedId);
+                    if (skillInfo == null)
+                        continue;
+
+                    if (resolvedId != skillId)
+                    {
+                        group.SkillIds[skillIndex] = resolvedId;
+                        changed = true;
+                    }
+
+                    if (!groupSkills.Contains(skillInfo))
                         groupSkills.Add(skillInfo);
                 }
 
@@ -160,29 +256,37 @@ namespace RSBot.Skills
                         SkillManager.MonsterGroupSkills[normalized] = groupSkills;
                 }
             }
+
+            return changed;
         }
 
         /// <summary>
         ///     Applies the buff skills.
         /// </summary>
-        public static void ApplyBuffSkills()
+        public static bool ApplyBuffSkills()
         {
+            var changed = false;
             SkillManager.Buffs.Clear();
 
-            Game.Player.TryGetAbilitySkills(out var abilitySkills);
-
-            foreach (var buffId in PlayerConfig.Profile.Skills.BuffSkills)
+            var buffSkills = PlayerConfig.Profile.Skills.BuffSkills;
+            for (var index = 0; index < buffSkills.Count; index++)
             {
-                var skillInfo = Game.Player.Skills.GetSkillInfoById(buffId);
+                var buffId = buffSkills[index];
+                var skillInfo = ResolveSkillInfo(buffId, out var resolvedId);
                 if (skillInfo == null)
+                    continue;
+
+                if (resolvedId != buffId)
                 {
-                    skillInfo = abilitySkills.FirstOrDefault(p => p.Id == buffId);
-                    if (skillInfo == null)
-                        continue;
+                    buffSkills[index] = resolvedId;
+                    changed = true;
                 }
 
-                SkillManager.Buffs.Add(skillInfo);
+                if (!SkillManager.Buffs.Any(existing => existing.Id == skillInfo.Id))
+                    SkillManager.Buffs.Add(skillInfo);
             }
+
+            return changed;
         }
 
         public static void SaveSkills(string monsterType, uint[] skills)

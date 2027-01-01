@@ -9,7 +9,8 @@ namespace RSBot.Training.Bundle.Buff;
 internal class BuffBundle : IBundle
 {
     private bool _invoked;
-    private bool _buffBetweenAttacks { get; set; }
+    private bool _buffBetweenAttacks { get; set; } = true;
+    private bool _buffInBerserk { get; set; } = true;
 
     /// <summary>
     ///     Invokes this instance.
@@ -21,7 +22,9 @@ internal class BuffBundle : IBundle
 
         if ((Game.Player.Untouchable || Game.Player.InAction) && !_buffBetweenAttacks)
             return;
-        if ((Game.Player.Untouchable || Game.Player.Berzerking) && _buffBetweenAttacks)
+        if (Game.Player.Untouchable && _buffBetweenAttacks)
+            return;
+        if (Game.Player.Berzerking && !_buffInBerserk)
             return;
 
         try
@@ -60,25 +63,50 @@ internal class BuffBundle : IBundle
             }
 
             var respectCooldowns = PlayerConfig.Profile.Training.RespectCooldowns;
-            var buffs = SkillManager.Buffs.FindAll(p =>
-                !Game.Player.State.HasActiveBuff(p, out _) && p.CanBeCastedWithCooldownPolicy(respectCooldowns)
-            );
-            if (buffs == null || buffs.Count == 0)
+            var currentWeaponType = Game.Player.Inventory.GetItemAt(6)?.Record.TypeID4 ?? (byte)WeaponType.Any;
+            var buffs = SkillManager
+                .Buffs.Where(p =>
+                    SkillManager.IsSkillAvailable(p)
+                    && !SkillManager.IsBuffOnFailedCooldown(p)
+                    && !Game.Player.State.HasActiveBuff(p, out _)
+                    && p.CanBeCastedWithCooldownPolicy(respectCooldowns)
+                    && !(Game.Player.InAction && !SkillManager.IsSkillWeaponReady(p.Record))
+                )
+                // Cast buffs that work with the current weapon first, then group the rest by
+                // required weapon so each weapon swap covers as many buffs as possible.
+                .OrderBy(p =>
+                    p.Record.ReqCast_Weapon1 == WeaponType.Any
+                    || (byte)p.Record.ReqCast_Weapon1 == currentWeaponType
+                    || (byte)p.Record.ReqCast_Weapon2 == currentWeaponType
+                        ? 0
+                        : 1
+                )
+                .ThenBy(p => (byte)p.Record.ReqCast_Weapon1)
+                .ToList();
+            if (buffs.Count == 0)
                 return;
 
             Log.Status("Buffing");
 
-            foreach (var buff in buffs)
+            SkillManager.BeginCastBatch();
+            try
             {
-                if (Game.Player.State.LifeState != LifeState.Alive || Game.Player.HasActiveVehicle)
-                    break;
+                foreach (var buff in buffs)
+                {
+                    if (Game.Player.State.LifeState != LifeState.Alive || Game.Player.HasActiveVehicle)
+                        break;
 
-                if (Game.Player.State.HasActiveBuff(buff, out _) && !buff.IsOnCooldown(respectCooldowns))
-                    break;
+                    if (Game.Player.State.HasActiveBuff(buff, out _) && !buff.IsOnCooldown(respectCooldowns))
+                        continue;
 
-                Log.Debug($"Trying to cast buff: {buff} {buff.Record.Basic_Code}");
+                    Log.Debug($"Trying to cast buff: {buff} {buff.Record.Basic_Code}");
 
-                buff.Cast(buff: true);
+                    buff.Cast(buff: true);
+                }
+            }
+            finally
+            {
+                SkillManager.EndCastBatch();
             }
         }
         finally
@@ -93,6 +121,7 @@ internal class BuffBundle : IBundle
     public void Refresh()
     {
         _buffBetweenAttacks = PlayerConfig.Profile.Skills.CastBuffsBetweenAttacks;
+        _buffInBerserk = PlayerConfig.Profile.Skills.CastBuffsInBerserk;
         _invoked = false;
     }
 

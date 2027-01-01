@@ -41,6 +41,7 @@ namespace RSBot.Core.PlayerConfigProfile
         public bool UseSkillsInOrder { get; set; } = false;
         public bool UseDefaultAttack { get; set; } = true;
         public bool CastBuffsBetweenAttacks { get; set; } = true;
+        public bool CastBuffsInBerserk { get; set; } = true;
         public bool CastBuffsDuringWalkBack { get; set; } = false;
         public bool CastBuffsInTowns { get; set; } = false;
         public bool UseTeleportSkill { get; set; } = false;

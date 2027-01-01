@@ -1717,6 +1717,10 @@ internal static partial class ManagerProfileStore
         public string Language { get; set; } = ReferenceLanguageDetector.AutoLanguage;
         public bool ConsoleKeyEmulation { get; set; }
         public uint ConsoleKeyCode { get; set; } = 123;
+        public uint SelectCharacterKeyCode { get; set; } = 0;
+        public uint StartBotCurrentAreaKeyCode { get; set; } = 116;
+        public uint StartBotKeyCode { get; set; } = 117;
+        public uint StopBotKeyCode { get; set; } = 118;
         public List<string> Profiles { get; set; } = new();
     }
 

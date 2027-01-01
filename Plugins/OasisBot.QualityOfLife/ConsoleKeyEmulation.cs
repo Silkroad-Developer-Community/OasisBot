@@ -1,8 +1,14 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
+using RSBot.Core;
 using RSBot.Core.Components;
+using RSBot.Core.Event;
 using RSBot.Core.Extensions;
+using RSBot.Core.Network;
+using RSBot.Core.PlayerConfigProfile;
 
 namespace OasisBot.QualityOfLife;
 
@@ -28,6 +34,7 @@ internal static class ConsoleKeyEmulation
     private static IntPtr _hookId = IntPtr.Zero;
     private static bool _started;
     private static uint _emulatedKeyCode;
+    private static readonly HashSet<uint> _pressedBindKeys = new();
 
     public static void Initialize()
     {
@@ -72,15 +79,33 @@ internal static class ConsoleKeyEmulation
                 if (ClientManager.IsForegroundWindow)
                 {
                     var client = ProfileManager.FindClientForProfile(ProfileManager.SelectedProfile);
-                    if (client != null && client.ConsoleKeyEmulation)
+                    if (client != null)
                     {
-                        var keyCode = client.ConsoleKeyCode == 0 ? 123u : client.ConsoleKeyCode;
-                        if (info.VkCode == keyCode && (isDown || isUp))
+                        if (client.ConsoleKeyEmulation)
                         {
-                            if (isDown && _emulatedKeyCode != keyCode)
+                            var keyCode = client.ConsoleKeyCode == 0 ? 123u : client.ConsoleKeyCode;
+                            if (info.VkCode == keyCode && (isDown || isUp))
                             {
-                                _emulatedKeyCode = keyCode;
-                                EmulateConsoleKey();
+                                if (isDown && _emulatedKeyCode != keyCode)
+                                {
+                                    _emulatedKeyCode = keyCode;
+                                    EmulateConsoleKey();
+                                }
+                                return (IntPtr)1;
+                            }
+                        }
+
+                        var bindAction = ResolveBindAction(client, info.VkCode);
+                        if (bindAction != null && (isDown || isUp))
+                        {
+                            if (isDown)
+                            {
+                                if (_pressedBindKeys.Add(info.VkCode))
+                                    Task.Run(() => ExecuteBindAction(bindAction));
+                            }
+                            else
+                            {
+                                _pressedBindKeys.Remove(info.VkCode);
                             }
                             return (IntPtr)1;
                         }
@@ -90,6 +115,107 @@ internal static class ConsoleKeyEmulation
         }
 
         return CallNextHookEx(_hookId, nCode, wParam, lParam);
+    }
+
+
+    private static string ResolveBindAction(ProfileManager.ClientEntry client, uint vkCode)
+    {
+        if (vkCode == 0)
+            return null;
+        if (client.SelectCharacterKeyCode != 0 && vkCode == client.SelectCharacterKeyCode)
+            return "select-character";
+        if (client.StartBotCurrentAreaKeyCode != 0 && vkCode == client.StartBotCurrentAreaKeyCode)
+            return "start-bot-current-area";
+        if (client.StartBotKeyCode != 0 && vkCode == client.StartBotKeyCode)
+            return "start-bot";
+        if (client.StopBotKeyCode != 0 && vkCode == client.StopBotKeyCode)
+            return "stop-bot";
+        return null;
+    }
+
+    private static void ExecuteBindAction(string action)
+    {
+        try
+        {
+            switch (action)
+            {
+                case "select-character":
+                    SelectCharacter();
+                    break;
+
+                case "stop-bot":
+                    if (Kernel.Bot == null || !Kernel.Bot.Running)
+                        return;
+                    Kernel.Bot.Stop();
+                    Log.Notify("[Bind] Stopped bot.");
+                    break;
+
+                case "start-bot":
+                    if (Kernel.Bot == null || Kernel.Bot.Running || !Game.Ready || Game.Player == null)
+                        return;
+                    Kernel.Bot.Start();
+                    Log.Notify("[Bind] Started bot.");
+                    break;
+
+                case "start-bot-current-area":
+                    StartBotInCurrentArea();
+                    break;
+            }
+        }
+        catch (Exception exception)
+        {
+            Log.Error($"Bind action '{action}' failed: {exception.Message}");
+        }
+    }
+
+    private static void SelectCharacter()
+    {
+        if (!Game.Ready || Game.Player == null)
+            return;
+
+        var playerId = Game.Player.UniqueId;
+        if (playerId == 0)
+            return;
+
+        var packet = new Packet(0xB045);
+        packet.WriteByte(1);
+        packet.WriteUInt(playerId);
+        PacketManager.SendPacket(packet, PacketDestination.Client);
+        Log.Debug($"[Bind] Selected character {playerId} in client.");
+    }
+
+    private static void StartBotInCurrentArea()
+    {
+        if (Kernel.Bot == null || !Game.Ready || Game.Player == null)
+            return;
+
+        var position = Game.Player.Position;
+        var areas = PlayerConfig.Profile.Training.Areas;
+        var currentArea = areas.Find(area => area.IsActive);
+        if (currentArea == null)
+        {
+            currentArea = new TrainingAreaConfig
+            {
+                Name = "Custom Area",
+                Radius = 50,
+                IsActive = true,
+            };
+            areas.Add(currentArea);
+        }
+
+        currentArea.Region = position.Region.Id;
+        currentArea.X = position.XOffset;
+        currentArea.Y = position.YOffset;
+        currentArea.Z = position.ZOffset;
+        currentArea.IsActive = true;
+
+        PlayerConfig.Save();
+        EventManager.FireEvent("OnSetTrainingArea");
+        Log.Notify(
+            $"[Bind] Set training area to current position ({position.Region.Id}) and started bot."
+        );
+        if (!Kernel.Bot.Running)
+            Kernel.Bot.Start();
     }
 
     private static void EmulateConsoleKey()

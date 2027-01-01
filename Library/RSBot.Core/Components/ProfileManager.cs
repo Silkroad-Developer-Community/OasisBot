@@ -167,6 +167,12 @@ public class ProfileManager
         _config.Save();
     }
 
+    public static void Reload()
+    {
+        _config.Load();
+        EnsureCatalog();
+    }
+
     /// <summary>
     ///     Get profile config file name
     /// </summary>
@@ -226,6 +232,10 @@ public class ProfileManager
         public string Language { get; set; } = "auto";
         public bool ConsoleKeyEmulation { get; set; }
         public uint ConsoleKeyCode { get; set; } = 123;
+        public uint SelectCharacterKeyCode { get; set; } = 0;
+        public uint StartBotCurrentAreaKeyCode { get; set; } = 116;
+        public uint StartBotKeyCode { get; set; } = 117;
+        public uint StopBotKeyCode { get; set; } = 118;
         public List<string> Profiles { get; set; } = new();
     }
 }

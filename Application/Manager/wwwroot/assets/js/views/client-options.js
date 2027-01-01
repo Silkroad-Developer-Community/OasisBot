@@ -1,4 +1,4 @@
-import { api } from '../api.js';
+﻿import { api } from '../api.js';
 import { setMessage } from '../ui/dom.js';
 
 const modal = document.getElementById('client-options-modal');
@@ -69,8 +69,76 @@ const keyNames = {
   219: '[',
   220: '\\',
   221: ']',
-  222: "'"
+  222: "Quote ('/\")",
+  162: 'Left Ctrl',
+  163: 'Right Ctrl'
 };
+
+const codeToVirtualKey = {
+  Backquote: 192,
+  Minus: 189,
+  Equal: 187,
+  BracketLeft: 219,
+  BracketRight: 221,
+  Backslash: 220,
+  Semicolon: 186,
+  Quote: 222,
+  Comma: 188,
+  Period: 190,
+  Slash: 191,
+  IntlBackslash: 226,
+  IntlRo: 193,
+  IntlYen: 255,
+  Escape: 27,
+  Tab: 9,
+  Enter: 13,
+  NumpadEnter: 13,
+  Space: 32,
+  Backspace: 8,
+  Delete: 46,
+  Insert: 45,
+  Home: 36,
+  End: 35,
+  PageUp: 33,
+  PageDown: 34,
+  ArrowLeft: 37,
+  ArrowUp: 38,
+  ArrowRight: 39,
+  ArrowDown: 40,
+  CapsLock: 20,
+  Pause: 19,
+  PrintScreen: 44,
+  ScrollLock: 145,
+  NumLock: 144,
+  ContextMenu: 93,
+  ShiftLeft: 16,
+  ShiftRight: 16,
+  ControlLeft: 17,
+  ControlRight: 17,
+  AltLeft: 18,
+  AltRight: 18,
+  MetaLeft: 91,
+  MetaRight: 92,
+  NumpadMultiply: 106,
+  NumpadAdd: 107,
+  NumpadSubtract: 109,
+  NumpadDecimal: 110,
+  NumpadDivide: 111,
+  NumpadComma: 194,
+  NumpadEqual: 187
+};
+
+function getVirtualKey(event) {
+  const code = event.code;
+  if (code) {
+    if (codeToVirtualKey[code]) return codeToVirtualKey[code];
+    if (/^Key[A-Z]$/.test(code)) return code.charCodeAt(3);
+    if (/^Digit[0-9]$/.test(code)) return 48 + Number(code.slice(5));
+    if (/^Numpad[0-9]$/.test(code)) return 96 + Number(code.slice(6));
+    if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) return 111 + Number(code.slice(1));
+  }
+  return event.keyCode || event.which;
+}
 
 function formatKeyName(code) {
   const value = Number(code) >>> 0;
@@ -97,10 +165,15 @@ function finishKeyCapture() {
   capturingKeyButton = null;
 }
 
+function isCustomHookButton(button) {
+  return Boolean(button?.classList.contains('client-console-key-button') || button?.classList.contains('client-bind-key-button'));
+}
+
 function clearDuplicateKeyBinding(value, exceptButton) {
   if (!value || value === '0') return;
-  const consoleButton = exceptButton?.classList.contains('client-console-key-button');
-  const selector = consoleButton ? '.client-console-key-button' : '.client-keycode-button:not(.client-console-key-button)';
+  const selector = isCustomHookButton(exceptButton)
+    ? '.client-console-key-button, .client-bind-key-button'
+    : '.client-keycode-button:not(.client-console-key-button):not(.client-bind-key-button)';
   for (const button of content.querySelectorAll(selector)) {
     if (button === exceptButton || button.dataset.value !== String(value)) continue;
     button.dataset.value = '0';
@@ -112,7 +185,7 @@ function handleCaptureKey(event) {
   if (!capturingKeyButton) return;
   event.preventDefault();
   event.stopPropagation();
-  const code = event.keyCode || event.which;
+  const code = getVirtualKey(event);
   if (!code) return;
   const value = event.key === 'Escape' || code === 27 ? '0' : String(code);
   clearDuplicateKeyBinding(value, capturingKeyButton);
@@ -282,6 +355,25 @@ function createConsoleGroup(response) {
   return createGroup('Console key', [createCustomRow('Emulate ~ on another key', 'Toggle GM console', 'bool', enabledCheckbox), createCustomRow('Console key', 'Emulated key', 'uint (KeyCode)', keyButton)]);
 }
 
+function createGameBindsGroup(response) {
+  const createBindButton = (property, fallback) => {
+    const raw = response?.[property];
+    const numeric = Number(raw);
+    const code = raw !== undefined && raw !== null && Number.isFinite(numeric) ? numeric : fallback;
+    const button = createKeyButton(code);
+    button.classList.add('client-bind-key-button');
+    button.dataset.bindKey = property;
+    return button;
+  };
+
+  return createGroup('Bot binds', [
+    createCustomRow('Select character', 'In-game key bind', 'uint (KeyCode)', createBindButton('selectCharacterKeyCode', 0)),
+    createCustomRow('Start bot in current area', 'In-game key bind', 'uint (KeyCode)', createBindButton('startBotCurrentAreaKeyCode', 116)),
+    createCustomRow('Start bot', 'In-game key bind', 'uint (KeyCode)', createBindButton('startBotKeyCode', 117)),
+    createCustomRow('Stop bot', 'In-game key bind', 'uint (KeyCode)', createBindButton('stopBotKeyCode', 118))
+  ]);
+}
+
 function renderOptions(response) {
   currentOptions = response?.options || [];
   content.replaceChildren();
@@ -295,6 +387,7 @@ function renderOptions(response) {
   const tabs = [...groupOrder.filter((tab) => grouped.has(tab)), ...[...grouped.keys()].filter((tab) => !groupOrder.includes(tab)).sort()];
 
   content.append(createConsoleGroup(response));
+  content.append(createGameBindsGroup(response));
   for (const tab of tabs) {
     const rows = grouped.get(tab).map((option) => createRow(option));
     content.append(createGroup(tab, rows));
@@ -344,6 +437,20 @@ function collectConsoleOptions() {
   };
 }
 
+function collectGameBindOptions() {
+  const readBind = (property, fallback) => {
+    const button = content.querySelector(`[data-bind-key="${property}"]`);
+    const keyCode = Number(button?.dataset.value);
+    return Number.isFinite(keyCode) && keyCode >= 0 ? keyCode : fallback;
+  };
+  return {
+    selectCharacterKeyCode: readBind('selectCharacterKeyCode', 0),
+    startBotCurrentAreaKeyCode: readBind('startBotCurrentAreaKeyCode', 116),
+    startBotKeyCode: readBind('startBotKeyCode', 117),
+    stopBotKeyCode: readBind('stopBotKeyCode', 118)
+  };
+}
+
 export async function openClientOptions(clientName) {
   if (!clientName || !modal) return;
   activeClient = clientName;
@@ -370,12 +477,14 @@ async function saveOptions() {
   setStatus('Saving...');
   try {
     const consoleOptions = collectConsoleOptions();
+    const bindOptions = collectGameBindOptions();
     const response = await api(`/v1/clients/${encodeURIComponent(activeClient)}/options`, {
       method: 'PUT',
       body: JSON.stringify({
         options: collectUpdates(),
         consoleKeyEmulation: consoleOptions.consoleKeyEmulation,
-        consoleKeyCode: consoleOptions.consoleKeyCode
+        consoleKeyCode: consoleOptions.consoleKeyCode,
+        ...bindOptions
       })
     });
     renderOptions(response);

@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq;
 using System.Net;
+using System.Threading.Tasks;
 
 namespace RSBot.Manager;
 
@@ -48,10 +49,15 @@ internal static class ClientEndpoints
             var console = ManagerProfileStore.GetClientConsoleKeyOptions(name);
             response.ConsoleKeyEmulation = console.Enabled;
             response.ConsoleKeyCode = console.KeyCode;
+            var binds = ManagerProfileStore.GetClientBotBindOptions(name);
+            response.SelectCharacterKeyCode = binds.SelectCharacter;
+            response.StartBotCurrentAreaKeyCode = binds.StartBotCurrentArea;
+            response.StartBotKeyCode = binds.StartBot;
+            response.StopBotKeyCode = binds.StopBot;
             return ManagerApiResponses.Json(HttpStatusCode.OK, response);
         });
 
-        router.MapPut("/v1/clients/{name}/options", context =>
+        router.MapPut("/v1/clients/{name}/options", async context =>
         {
             string name = context.RouteValue("name");
             var request = context.ReadJson<SROptionSetUpdateRequest>();
@@ -69,6 +75,47 @@ internal static class ClientEndpoints
                 );
                 updated.ConsoleKeyEmulation = console.Enabled;
                 updated.ConsoleKeyCode = console.KeyCode;
+            }
+            if (
+                request.SelectCharacterKeyCode.HasValue
+                || request.StartBotCurrentAreaKeyCode.HasValue
+                || request.StartBotKeyCode.HasValue
+                || request.StopBotKeyCode.HasValue
+            )
+            {
+                var binds = ManagerProfileStore.SaveClientBotBindOptions(
+                    name,
+                    request.SelectCharacterKeyCode,
+                    request.StartBotCurrentAreaKeyCode,
+                    request.StartBotKeyCode,
+                    request.StopBotKeyCode
+                );
+                updated.SelectCharacterKeyCode = binds.SelectCharacter;
+                updated.StartBotCurrentAreaKeyCode = binds.StartBotCurrentArea;
+                updated.StartBotKeyCode = binds.StartBot;
+                updated.StopBotKeyCode = binds.StopBot;
+            }
+            var clientProfiles = ManagerProfileStore
+                .GetClientProfiles(name)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            foreach (
+                var session in context
+                    .Services.List()
+                    .Where(item => item.Running && clientProfiles.Contains(item.Profile))
+            )
+            {
+                try
+                {
+                    await context
+                        .Services.SendAsync(session.Id, "reload-profile-catalog")
+                        .ConfigureAwait(false);
+                }
+                catch (Exception exception)
+                {
+                    ManagerLog.Error(
+                        $"Could not reload client bindings in worker '{session.Id}': {exception.Message}"
+                    );
+                }
             }
             ManagerLog.Info($"Updated SROptionSet.dat for client '{name}'.");
             return ManagerApiResponses.Json(HttpStatusCode.OK, updated);

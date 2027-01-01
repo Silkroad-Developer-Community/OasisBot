@@ -43,4 +43,72 @@ internal static partial class ManagerProfileStore
             return (client.ConsoleKeyEmulation, client.ConsoleKeyCode);
         }
     }
+
+    public static (uint SelectCharacter, uint StartBotCurrentArea, uint StartBot, uint StopBot) GetClientBotBindOptions(
+        string clientName
+    )
+    {
+        var name = ValidateClientName(clientName);
+        lock (SyncRoot)
+        {
+            var client = ReadCatalog()
+                .Clients.Find(existing => string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase))
+                ?? throw new KeyNotFoundException($"Client '{name}' was not found.");
+            return (
+                client.SelectCharacterKeyCode,
+                client.StartBotCurrentAreaKeyCode,
+                client.StartBotKeyCode,
+                client.StopBotKeyCode
+            );
+        }
+    }
+
+    public static (uint SelectCharacter, uint StartBotCurrentArea, uint StartBot, uint StopBot) SaveClientBotBindOptions(
+        string clientName,
+        uint? selectCharacterKeyCode,
+        uint? startBotCurrentAreaKeyCode,
+        uint? startBotKeyCode,
+        uint? stopBotKeyCode
+    )
+    {
+        var name = ValidateClientName(clientName);
+        foreach (
+            var keyCode in new[]
+            {
+                selectCharacterKeyCode,
+                startBotCurrentAreaKeyCode,
+                startBotKeyCode,
+                stopBotKeyCode,
+            }
+        )
+        {
+            if (keyCode.HasValue && keyCode.Value > byte.MaxValue)
+                throw new ArgumentException("Bind key code must be between 0 and 255.");
+        }
+
+        lock (SyncRoot)
+        {
+            var catalog = ReadCatalog();
+            var client = catalog.Clients.Find(existing =>
+                string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase)
+            ) ?? throw new KeyNotFoundException($"Client '{name}' was not found.");
+
+            if (selectCharacterKeyCode.HasValue)
+                client.SelectCharacterKeyCode = selectCharacterKeyCode.Value;
+            if (startBotCurrentAreaKeyCode.HasValue)
+                client.StartBotCurrentAreaKeyCode = startBotCurrentAreaKeyCode.Value;
+            if (startBotKeyCode.HasValue)
+                client.StartBotKeyCode = startBotKeyCode.Value;
+            if (stopBotKeyCode.HasValue)
+                client.StopBotKeyCode = stopBotKeyCode.Value;
+
+            WriteCatalog(catalog);
+            return (
+                client.SelectCharacterKeyCode,
+                client.StartBotCurrentAreaKeyCode,
+                client.StartBotKeyCode,
+                client.StopBotKeyCode
+            );
+        }
+    }
 }

@@ -38,7 +38,7 @@ public static class PlayerConfig
     ///     Saves the specified file.
     /// </summary>
     /// <param name="file">The file.</param>
-    public static void Save()
+    public static void Save(bool fireEvent = true)
     {
         if (_config == null)
             return;
@@ -46,7 +46,8 @@ public static class PlayerConfig
         _config.Save();
 
         Log.Notify("[Player] have been saved!");
-        EventManager.FireEvent("OnSavePlayerConfig");
+        if (fireEvent)
+            EventManager.FireEvent("OnSavePlayerConfig");
     }
 
     public class PlayerConfigProfile

@@ -122,46 +122,51 @@ public class CharacterInventory : InventoryItemCollection
     /// <param name="destinationSlot">The destination slot.</param>
     /// <param name="amount">The amount.</param>
     /// <returns><c>true</c> if successfully moved; otherwise, <c>false</c>.</returns>
+    private static readonly object MoveSync = new();
+
     public bool MoveItem(byte sourceSlot, byte destinationSlot, ushort amount = 0)
     {
-        var itemAtSource = GetItemAt(sourceSlot);
-        if (itemAtSource == null)
-            return false;
+        lock (MoveSync)
+        {
+            var itemAtSource = GetItemAt(sourceSlot);
+            if (itemAtSource == null)
+                return false;
 
-        if (amount == 0)
-            amount = itemAtSource.Amount;
+            if (amount == 0)
+                amount = itemAtSource.Amount;
 
-        var packet = new Packet(0x7034);
-        packet.WriteByte(0); //kinda flag
-        packet.WriteByte(sourceSlot);
-        packet.WriteByte(destinationSlot);
-        packet.WriteUShort(amount);
+            var packet = new Packet(0x7034);
+            packet.WriteByte(0); //kinda flag
+            packet.WriteByte(sourceSlot);
+            packet.WriteByte(destinationSlot);
+            packet.WriteUShort(amount);
 
-        var asyncResult = new AwaitCallback(
-            response =>
-            {
-                var result = response.ReadByte();
-                if (result == 0x01)
+            var asyncResult = new AwaitCallback(
+                response =>
                 {
-                    var operation = response.ReadByte();
-                    if (operation != 0)
-                        return AwaitCallbackResult.ConditionFailed;
+                    var result = response.ReadByte();
+                    if (result == 0x01)
+                    {
+                        var operation = response.ReadByte();
+                        if (operation != 0)
+                            return AwaitCallbackResult.ConditionFailed;
 
-                    var source = response.ReadByte();
-                    var destination = response.ReadByte();
-                    if (source == sourceSlot && destination == destinationSlot)
-                        return AwaitCallbackResult.Success;
-                }
+                        var source = response.ReadByte();
+                        var destination = response.ReadByte();
+                        if (source == sourceSlot && destination == destinationSlot)
+                            return AwaitCallbackResult.Success;
+                    }
 
-                return AwaitCallbackResult.Fail;
-            },
-            0xB034
-        );
+                    return AwaitCallbackResult.Fail;
+                },
+                0xB034
+            );
 
-        PacketManager.SendPacket(packet, PacketDestination.Server, asyncResult);
-        asyncResult.AwaitResponse(500);
+            PacketManager.SendPacket(packet, PacketDestination.Server, asyncResult);
+            asyncResult.AwaitResponse(500);
 
-        return asyncResult.IsCompleted;
+            return asyncResult.IsCompleted;
+        }
     }
 
     public void Sort()

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using RSBot.Core;
 using RSBot.Core.Client.ReferenceObjects;
 using RSBot.Core.Components;
@@ -36,6 +36,7 @@ internal static class SkillRecoveryAbuse
     private static float _lastWasdX;
     private static float _lastWasdY;
     private static Packet _queuedMove;
+    private static uint _targetUniqueId;
 
     private static bool Enabled => GlobalConfig.Profile?.QualityOfLife?.AbuseSkillRecoveryTimeframe == true;
 
@@ -187,7 +188,10 @@ internal static class SkillRecoveryAbuse
     public static void Reset()
     {
         lock (Sync)
+        {
             ClearState();
+            _targetUniqueId = 0;
+        }
     }
 
     private static void TrySendWasdMove()
@@ -308,19 +312,45 @@ internal static class SkillRecoveryAbuse
         relativeX = directionX;
         relativeY = directionY;
 
-        var target = Game.SelectedEntity;
         var player = Game.Player;
-        if (target == null || player == null)
+        if (player == null)
             return false;
 
-        var toTargetX = target.Position.X - player.Position.X;
-        var toTargetY = target.Position.Y - player.Position.Y;
-        var length = MathF.Sqrt(toTargetX * toTargetX + toTargetY * toTargetY);
+        // Remember the selected target so the reference survives the death state clearing
+        // Game.SelectedEntity, and is only dropped once the entity actually despawns.
+        // Selecting ourselves (or any non-entity target) must keep plain world-axis WASD.
+        var selected = Game.SelectedEntity;
+        if (selected != null)
+            _targetUniqueId = selected.UniqueId == player.UniqueId ? 0 : selected.UniqueId;
+
+        if (_targetUniqueId == 0)
+            return false;
+
+        if (!SpawnManager.TryGetEntityIncludingMe(_targetUniqueId, out var target) || target == null)
+        {
+            Log.Debug($"Skill recovery abuse: target {_targetUniqueId} despawned, using world axes.");
+            _targetUniqueId = 0;
+            return false;
+        }
+
+        if (target.UniqueId == player.UniqueId)
+        {
+            _targetUniqueId = 0;
+            return false;
+        }
+
+        if (!target.Movement.HasDestination && !target.Movement.HasAngle)
+            return false;
+
+        if (!target.Movement.TryGetDirection(out var forwardX, out var forwardY))
+            return false;
+
+        var length = MathF.Sqrt(forwardX * forwardX + forwardY * forwardY);
         if (length <= 0.0001f)
             return false;
 
-        var forwardX = toTargetX / length;
-        var forwardY = toTargetY / length;
+        forwardX /= length;
+        forwardY /= length;
         var rightX = forwardY;
         var rightY = -forwardX;
 

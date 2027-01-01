@@ -13,6 +13,8 @@ public class QualityOfLifeManager
 
     public static void Initialize()
     {
+        TeleportMovementContinuation.Initialize();
+        ShieldEquipAbuse.Initialize();
         ConsoleKeyEmulation.Initialize();
 
         if (Game.ClientType != GameClientType.RuSro)
@@ -45,28 +47,8 @@ public class QualityOfLifeManager
     public static void OnTick()
     {
         SkillRecoveryAbuse.OnTick();
-
-        if (!Kernel.Bot.Running || !Game.Ready || Game.Player == null)
-            return;
-
-        if (!GlobalConfig.Profile.QualityOfLife.WeaponSwitching)
-            return;
-
-        if (Game.Player.InAction || Game.Player.HasActiveVehicle)
-            return;
-
-        if (Game.SelectedEntity != null)
-            return;
-
-        if (ScriptManager.Running || PickupManager.RunningPlayerPickup)
-            return;
-
-        if (!string.Equals(Kernel.Bot.Botbase?.Name, "RSBot.Training", StringComparison.OrdinalIgnoreCase))
-            return;
-
-        if (!PlayerConfig.Profile.Skills.UseSkillsInOrder)
-            return;
-
-        SkillManager.PrepareNextAttackWeapon();
+        ShieldEquipAbuse.OnTick();
+        // Weapon switching is performed on demand by SkillManager when a skill is actually cast;
+        // proactive swapping here fought with buff casting and caused item-operation spam.
     }
 }

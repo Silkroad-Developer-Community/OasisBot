@@ -234,22 +234,24 @@ public class InventoryItem
     /// <param name="slot">The slot</param>
     public bool Equip(byte slot)
     {
+        if (Slot == slot)
+            return true;
+
         using (InventoryAutoSortGuard.Suppress())
         {
-            var attempt = 0;
-            while (
-                !Game.Player.Inventory.MoveItem(Slot, slot)
-                && Kernel.Bot.Running
-                && Game.Player.State.ScrollState == ScrollState.Cancel
-            )
+            for (var attempt = 0; attempt < 3; attempt++)
             {
-                if (attempt++ > 5)
-                    return false;
+                if (Game.Player.Inventory.MoveItem(Slot, slot))
+                    return true;
 
-                Thread.Sleep(250);
+                if (Slot == slot)
+                    return true;
+
+                if (attempt < 2)
+                    Thread.Sleep(150);
             }
 
-            return true;
+            return false;
         }
     }
 

@@ -32,6 +32,7 @@ internal static partial class ManagerProfileStore
                 UseSkillsInOrder = ReadBooleanProperty(skills, "UseSkillsInOrder"),
                 UseDefaultAttack = ReadBooleanProperty(skills, "UseDefaultAttack", true),
                 CastBuffsBetweenAttacks = ReadBooleanProperty(skills, "CastBuffsBetweenAttacks", true),
+                CastBuffsInBerserk = ReadBooleanProperty(skills, "CastBuffsInBerserk", true),
                 CastBuffsDuringWalkBack = ReadBooleanProperty(skills, "CastBuffsDuringWalkBack"),
                 CastBuffsInTowns = ReadBooleanProperty(skills, "CastBuffsInTowns"),
                 UseTeleportSkill = ReadBooleanProperty(skills, "UseTeleportSkill"),
@@ -156,6 +157,7 @@ internal static partial class ManagerProfileStore
             SetProperty(skills, "UseSkillsInOrder", JsonValue.Create(request.UseSkillsInOrder));
             SetProperty(skills, "UseDefaultAttack", JsonValue.Create(request.UseDefaultAttack));
             SetProperty(skills, "CastBuffsBetweenAttacks", JsonValue.Create(request.CastBuffsBetweenAttacks));
+            SetProperty(skills, "CastBuffsInBerserk", JsonValue.Create(request.CastBuffsInBerserk));
             SetProperty(skills, "CastBuffsDuringWalkBack", JsonValue.Create(request.CastBuffsDuringWalkBack));
             SetProperty(skills, "CastBuffsInTowns", JsonValue.Create(request.CastBuffsInTowns));
             SetProperty(skills, "UseTeleportSkill", JsonValue.Create(request.UseTeleportSkill));

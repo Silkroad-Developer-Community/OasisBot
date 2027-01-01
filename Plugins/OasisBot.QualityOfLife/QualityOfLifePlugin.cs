@@ -20,5 +20,6 @@ public class QualityOfLifePlugin : IPlugin
     public void OnLoadCharacter()
     {
         SkillRecoveryAbuse.Reset();
+        ShieldEquipAbuse.Reset();
     }
 }

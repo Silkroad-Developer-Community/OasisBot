@@ -180,11 +180,15 @@ internal sealed class CustomCssRequest
 
 internal sealed class QualityOfLifeConfigResponse
 {
-    public bool WeaponSwitching { get; set; } = true;
-    public bool HideFrostSecurityUpdateWindow { get; set; } = true;
+    public bool WeaponSwitching { get; set; }
+    public bool HideFrostSecurityUpdateWindow { get; set; }
     public bool AbuseSkillRecoveryTimeframe { get; set; }
     public bool WasdTargetReference { get; set; }
     public float WasdMoveDistance { get; set; } = 5f;
+    public bool ContinueMovementAfterTeleport { get; set; }
+    public float TeleportMoveDistance { get; set; } = 10f;
+    public bool AutoSelfCastBuffs { get; set; }
+    public bool AbuseShieldEquipRecoveryTimeframe { get; set; }
     public bool IsRuSro { get; set; }
 }
 
@@ -220,6 +224,10 @@ internal sealed class ClientOptionsResponse
     public SROptionResponse[] Options { get; set; } = Array.Empty<SROptionResponse>();
     public bool ConsoleKeyEmulation { get; set; }
     public uint ConsoleKeyCode { get; set; } = 123;
+    public uint SelectCharacterKeyCode { get; set; } = 0;
+    public uint StartBotCurrentAreaKeyCode { get; set; } = 116;
+    public uint StartBotKeyCode { get; set; } = 117;
+    public uint StopBotKeyCode { get; set; } = 118;
 }
 
 internal sealed class SROptionResponse
@@ -237,6 +245,10 @@ internal sealed class SROptionSetUpdateRequest
     public SROptionUpdate[] Options { get; set; } = Array.Empty<SROptionUpdate>();
     public bool? ConsoleKeyEmulation { get; set; }
     public uint? ConsoleKeyCode { get; set; }
+    public uint? SelectCharacterKeyCode { get; set; }
+    public uint? StartBotCurrentAreaKeyCode { get; set; }
+    public uint? StartBotKeyCode { get; set; }
+    public uint? StopBotKeyCode { get; set; }
 }
 
 internal sealed class SROptionUpdate
@@ -412,6 +424,7 @@ internal sealed class SkillsConfigResponse
     public bool UseSkillsInOrder { get; set; }
     public bool UseDefaultAttack { get; set; } = true;
     public bool CastBuffsBetweenAttacks { get; set; } = true;
+    public bool CastBuffsInBerserk { get; set; } = true;
     public bool CastBuffsDuringWalkBack { get; set; }
     public bool CastBuffsInTowns { get; set; }
     public bool UseTeleportSkill { get; set; }

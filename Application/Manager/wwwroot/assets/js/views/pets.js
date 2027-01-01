@@ -1,5 +1,5 @@
-﻿import { api } from '../api.js';
-import { state } from '../state.js';
+﻿import { api, getProfileSyncTargets } from '../api.js';
+import { state, findSessionForProfile } from '../state.js';
 import { createTextElement, refreshIcons, setMessage, setViewStatus } from '../ui/dom.js';
 import { createInitials } from '../ui/format.js';
 import { renderLazyList } from '../ui/lazy-list.js';
@@ -35,21 +35,75 @@ function createActionButton(label, action, { danger = false, disabled = false, t
   return button;
 }
 
-async function runPetAction(action, uid, targetUid = 0) {
+function findMatchingPet(pets, sourcePet) {
+  if (!Array.isArray(pets) || !sourcePet) return null;
+  return (
+    pets.find((pet) => pet.uid === sourcePet.uid) ||
+    pets.find((pet) => pet.kind === sourcePet.kind && pet.model === sourcePet.model && pet.name === sourcePet.name) ||
+    pets.find((pet) => pet.kind === sourcePet.kind && pet.model === sourcePet.model) ||
+    pets.find((pet) => pet.kind === sourcePet.kind) ||
+    null
+  );
+}
+
+async function runPetAction(action, pet, targetUid = 0) {
   const profile = state.selectedProfile;
-  if (!profile || actionInFlight) return;
+  if (!profile || !pet || actionInFlight) return;
+  const targets = getProfileSyncTargets(profile).filter(
+    (target) => target.toLowerCase() === profile.toLowerCase() || findSessionForProfile(target)
+  );
+  if (!targets.length) targets.push(profile);
+
   actionInFlight = true;
   renderPets();
   try {
-    await api(`/v1/profiles/${encodeURIComponent(profile)}/pets/action`, {
-      method: 'POST',
-      body: JSON.stringify({ action, uid, targetUid })
-    });
-    setMessage(`Pet action sent: ${action}`);
-    await refreshPets();
-  } catch (error) {
-    setMessage(error.message);
-    setViewStatus('pets', error.message);
+    let applied = 0;
+    const errors = [];
+    for (const target of targets) {
+      try {
+        let targetPetUid = pet.uid;
+        let targetActionUid = targetUid;
+        if (target.toLowerCase() !== profile.toLowerCase()) {
+          const data = await api(`/v1/profiles/${encodeURIComponent(target)}/pets`);
+          if (!data?.sessionRunning) {
+            errors.push(`${target}: no running worker`);
+            continue;
+          }
+          if (data?.error) {
+            errors.push(`${target}: ${data.error}`);
+            continue;
+          }
+          const snapshot = data.state || {};
+          const match = findMatchingPet(Array.isArray(snapshot.pets) ? snapshot.pets : [], pet);
+          if (!match) {
+            errors.push(`${target}: matching pet is not active`);
+            continue;
+          }
+          targetPetUid = match.uid;
+          if (action === 'attack-target' || action === 'attack-selected') {
+            targetActionUid = snapshot.selectedTarget?.uid || 0;
+          }
+        }
+        await api(`/v1/profiles/${encodeURIComponent(target)}/pets/action`, {
+          method: 'POST',
+          body: JSON.stringify({ action, uid: targetPetUid, targetUid: targetActionUid })
+        });
+        applied += 1;
+      } catch (error) {
+        errors.push(`${target}: ${error.message}`);
+      }
+    }
+
+    if (errors.length) {
+      const message = `Pet action sent to ${applied} profile${applied === 1 ? '' : 's'}; failed for ${errors.join('; ')}`;
+      setMessage(message);
+      setViewStatus('pets', message);
+    } else {
+      const message = targets.length > 1 ? `Pet action sent: ${action} (${applied} profiles)` : `Pet action sent: ${action}`;
+      setMessage(message);
+      await refreshPets();
+    }
+    if (applied > 0 && errors.length) await refreshPets();
   } finally {
     actionInFlight = false;
     renderPets();
@@ -109,21 +163,21 @@ function renderPetCard(pet, selectedTarget) {
   const actions = document.createElement('div');
   actions.className = 'pet-card-actions';
   actions.append(
-    createActionButton(pet.mounted ? 'Dismount' : 'Mount', () => runPetAction('mount', pet.uid), { disabled: actionInFlight, title: pet.mounted ? 'Dismount pet' : 'Mount pet' }),
-    createActionButton('Follow', () => runPetAction('follow', pet.uid), {
+    createActionButton(pet.mounted ? 'Dismount' : 'Mount', () => runPetAction('mount', pet), { disabled: actionInFlight, title: pet.mounted ? 'Dismount pet' : 'Mount pet' }),
+    createActionButton('Follow', () => runPetAction('follow', pet), {
       disabled: actionInFlight,
       title: 'Tell this pet to follow you / return to follow mode'
     }),
-    createActionButton('Terminate', () => runPetAction('terminate', pet.uid), {
+    createActionButton('Terminate', () => runPetAction('terminate', pet), {
       danger: true,
       disabled: actionInFlight,
       title: 'Terminate / unsummon this pet'
     }),
-    createActionButton(pet.attackMode ? 'Toggle Defensive' : 'Toggle Aggressive', () => runPetAction('attack-toggle', pet.uid), {
+    createActionButton(pet.attackMode ? 'Toggle Defensive' : 'Toggle Aggressive', () => runPetAction('attack-toggle', pet), {
       disabled: actionInFlight || !pet.attackCapable,
       title: pet.attackCapable ? 'Toggle counter-attack / attack mode' : 'This pet cannot attack'
     }),
-    createActionButton(selectedTarget ? `Attack target: ${selectedTarget.name}` : 'Attack selected target', () => runPetAction('attack-target', pet.uid, selectedTarget?.uid || 0), {
+    createActionButton(selectedTarget ? `Attack target: ${selectedTarget.name}` : 'Attack selected target', () => runPetAction('attack-target', pet, selectedTarget?.uid || 0), {
       disabled: actionInFlight || !pet.attackCapable || !selectedTarget,
       title: selectedTarget ? 'Command this pet to attack the selected target' : 'Select a target first'
     })

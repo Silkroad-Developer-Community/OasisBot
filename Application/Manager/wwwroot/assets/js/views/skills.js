@@ -113,6 +113,7 @@ function normalizeConfig(raw) {
     useSkillsInOrder: Boolean(source.useSkillsInOrder),
     useDefaultAttack: source.useDefaultAttack !== false,
     castBuffsBetweenAttacks: source.castBuffsBetweenAttacks !== false,
+    castBuffsInBerserk: source.castBuffsInBerserk !== false,
     castBuffsDuringWalkBack: Boolean(source.castBuffsDuringWalkBack),
     castBuffsInTowns: Boolean(source.castBuffsInTowns),
     useTeleportSkill: Boolean(source.useTeleportSkill),

@@ -197,6 +197,18 @@ public class AwaitCallback
     }
 
     /// <summary>
+    ///     Aborts a pending wait without waiting for the timeout.
+    /// </summary>
+    public void Abort()
+    {
+        lock (_lock)
+        {
+            _succeeded = false;
+            _invoked = true;
+        }
+    }
+
+    /// <summary>
     ///     Waits for the first response.<br />
     ///     If you call it one more time, then it does nothing.
     /// </summary>

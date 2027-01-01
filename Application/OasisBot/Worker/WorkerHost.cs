@@ -813,6 +813,10 @@ internal static class WorkerHost
                 EventManager.FireEvent("OnSaveGlobalConfig");
                 return Success(request);
 
+            case "reload-profile-catalog":
+                ProfileManager.Reload();
+                return Success(request);
+
             case "training-position":
                 if (!Game.Ready || Game.Player == null)
                     return Failure(request, "The session is not connected to a character.");

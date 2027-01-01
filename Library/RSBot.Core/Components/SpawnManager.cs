@@ -27,7 +27,7 @@ public static class SpawnManager
     public static T GetEntity<T>(uint uniqueId)
         where T : SpawnedEntity
     {
-        return (T)_entities.Find(p => p != null && p.UniqueId == uniqueId);
+        return _entities.Find(p => p != null && p.UniqueId == uniqueId && p is T) as T;
     }
 
     /// <summary>

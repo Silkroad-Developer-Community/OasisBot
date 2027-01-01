@@ -1,4 +1,4 @@
-<!doctype html>
+﻿<!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -276,6 +276,21 @@
               </div>
               <div class="skills-config-grid">
                 <fieldset class="training-section">
+                  <legend>Attack settings</legend>
+                  <label class="check-row"><input type="checkbox" data-skills-option="useSkillsInOrder" /> Use skills in order</label>
+                  <label class="check-row"><input type="checkbox" data-skills-option="useDefaultAttack" /> Use default attack</label>
+                  <label class="check-row"><input type="checkbox" data-skills-option="doNotAttack" /> Do not attack</label>
+                  <label class="check-row"><input type="checkbox" data-skills-option="warlockMode" /> Warlock mode</label>
+                  <label class="check-row"><input type="checkbox" data-skills-option="useTeleportSkill" /> Use teleport skill</label>
+                </fieldset>
+                <fieldset class="training-section">
+                  <legend>Buff settings</legend>
+                  <label class="check-row"><input type="checkbox" data-skills-option="castBuffsBetweenAttacks" /> Cast buffs between attacks</label>
+                  <label class="check-row"><input type="checkbox" data-skills-option="castBuffsInBerserk" /> Cast buffs in berserk</label>
+                  <label class="check-row"><input type="checkbox" data-skills-option="castBuffsDuringWalkBack" /> Cast buffs during walk back</label>
+                  <label class="check-row"><input type="checkbox" data-skills-option="castBuffsInTowns" /> Cast buffs in towns</label>
+                </fieldset>
+                <fieldset class="training-section">
                   <legend>Special skills</legend>
                   <div class="skills-special-field">
                     <label
@@ -295,20 +310,6 @@
                       <div id="skills-resurrection-select" class="icon-select-host"></div
                     ></label>
                   </div>
-                </fieldset>
-                <fieldset class="training-section">
-                  <legend>Attack settings</legend>
-                  <label class="check-row"><input type="checkbox" data-skills-option="useSkillsInOrder" /> Use skills in order</label>
-                  <label class="check-row"><input type="checkbox" data-skills-option="useDefaultAttack" /> Use default attack</label>
-                  <label class="check-row"><input type="checkbox" data-skills-option="doNotAttack" /> Do not attack</label>
-                  <label class="check-row"><input type="checkbox" data-skills-option="warlockMode" /> Warlock mode</label>
-                  <label class="check-row"><input type="checkbox" data-skills-option="useTeleportSkill" /> Use teleport skill</label>
-                </fieldset>
-                <fieldset class="training-section">
-                  <legend>Buff settings</legend>
-                  <label class="check-row"><input type="checkbox" data-skills-option="castBuffsBetweenAttacks" /> Cast buffs between attacks</label>
-                  <label class="check-row"><input type="checkbox" data-skills-option="castBuffsDuringWalkBack" /> Cast buffs during walk back</label>
-                  <label class="check-row"><input type="checkbox" data-skills-option="castBuffsInTowns" /> Cast buffs in towns</label>
                 </fieldset>
                 <fieldset class="training-section">
                   <legend>Resurrection</legend>
@@ -1065,17 +1066,37 @@
                 <input id="quality-of-life-hide-frost-window" type="checkbox" />
                 <span>Hide FrostSecurity update window</span>
               </label>
-              <label class="check-row quality-of-life-toggle">
-                <input id="quality-of-life-abuse-skill-recovery" type="checkbox" />
-                <span>Abuse skill recovery window</span>
-              </label>
+              <div class="quality-of-life-toggle quality-of-life-toggle-row">
+                <label class="check-row">
+                  <input id="quality-of-life-abuse-skill-recovery" type="checkbox" />
+                  <span>Abuse skill recovery window</span>
+                </label>
+                <label class="quality-of-life-inline-number">
+                  <input id="quality-of-life-wasd-distance" type="number" min="0.5" max="100" step="0.5" />
+                  <span>m</span>
+                </label>
+              </div>
               <label class="check-row quality-of-life-toggle">
                 <input id="quality-of-life-wasd-target-reference" type="checkbox" />
                 <span>Use current target as WASD reference</span>
               </label>
-              <label class="quality-of-life-number">
-                <span>WASD move distance (m)</span>
-                <input id="quality-of-life-wasd-distance" type="number" min="0.5" max="100" step="0.5" />
+              <div class="quality-of-life-toggle quality-of-life-toggle-row">
+                <label class="check-row">
+                  <input id="quality-of-life-continue-after-teleport" type="checkbox" />
+                  <span>Continue movement after teleport</span>
+                </label>
+                <label class="quality-of-life-inline-number">
+                  <input id="quality-of-life-teleport-distance" type="number" min="0.5" max="100" step="0.5" />
+                  <span>m</span>
+                </label>
+              </div>
+              <label class="check-row quality-of-life-toggle">
+                <input id="quality-of-life-auto-self-cast-buffs" type="checkbox" />
+                <span>Auto self-cast buffs with invalid target</span>
+              </label>
+              <label class="check-row quality-of-life-toggle">
+                <input id="quality-of-life-abuse-shield-equip" type="checkbox" />
+                <span>Abuse shield equip during recovery window</span>
               </label>
             </section>
           </section>
@@ -1314,7 +1335,7 @@
           </button>
         </div>
         <div class="item-info-modal-body client-modal-body">
-          <p class="muted">Settings are written to <code>setting/SROptionSet.dat</code> and applied the next time the game client starts. Console key emulation is saved with the client profile.</p>
+          <p class="muted">Settings are written to <code>setting/SROptionSet.dat</code> and applied the next time the game client starts. Console key emulation and bot binds are saved with the client profile.</p>
           <p id="client-options-status" class="muted" role="status" aria-live="polite"></p>
           <div id="client-options-content" class="client-options-content"></div>
           <div class="form-actions">

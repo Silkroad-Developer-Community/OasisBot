@@ -22,6 +22,41 @@ public static class SkillManager
     private static readonly ConcurrentDictionary<int, InventoryItem> WeaponCache = new();
 
     /// <summary>
+    ///     Serializes equipment changes across threads (bot casts, weapon preparation, hooks).
+    /// </summary>
+    private static readonly object EquipmentSync = new();
+
+    /// <summary>
+    ///     Number of skill casts currently in flight (including equipment changes and response awaits).
+    /// </summary>
+    private static int _castInProgress;
+
+    private static int _castBatchInProgress;
+
+    /// <summary>
+    ///     Gets whether a skill cast is currently being prepared or awaited.
+    /// </summary>
+    public static bool IsCastInProgress => Volatile.Read(ref _castInProgress) != 0;
+
+    /// <summary>
+    ///     Marks the start of a group of consecutive casts (for example a buff pass) so other
+    ///     threads do not swap equipment between the individual casts.
+    /// </summary>
+    public static void BeginCastBatch() => Interlocked.Increment(ref _castBatchInProgress);
+
+    public static void EndCastBatch() => Interlocked.Decrement(ref _castBatchInProgress);
+
+    public static bool IsCastBatchInProgress => Volatile.Read(ref _castBatchInProgress) != 0;
+
+    /// <summary>
+    ///     Tracks when a failed buff cast may be retried (absolute tick count).
+    /// </summary>
+    private static readonly ConcurrentDictionary<uint, int> FailedBuffUntilTicks = new();
+
+    private const int FailedBuffRetryDelayMs = 5000;
+    private const int ServerRejectedBuffRetryDelayMs = 30000;
+
+    /// <summary>
     ///     The last casted skill id
     /// </summary>
     public static uint LastCastedSkillId;
@@ -130,6 +165,31 @@ public static class SkillManager
             return;
 
         Skills[monsterRarity] = skills;
+    }
+
+    /// <summary>
+    ///     Returns whether a recently failed buff is still inside its retry cooldown.
+    /// </summary>
+    public static bool IsBuffOnFailedCooldown(SkillInfo skill)
+    {
+        return skill != null
+            && FailedBuffUntilTicks.TryGetValue(skill.Id, out var untilTick)
+            && Kernel.TickCount < untilTick;
+    }
+
+    /// <summary>
+    ///     Checks whether a skill is currently known or granted by an equipped ability item.
+    /// </summary>
+    public static bool IsSkillAvailable(SkillInfo skill)
+    {
+        if (skill == null || Game.Player == null)
+            return false;
+
+        if (Game.Player.Skills.HasSkill(skill.Id))
+            return true;
+
+        return Game.Player.TryGetAbilitySkills(out var abilitySkills)
+            && abilitySkills.Any(p => p.Id == skill.Id);
     }
 
     /// <summary>
@@ -285,13 +345,50 @@ public static class SkillManager
         if (Game.Player == null || Game.Player.InAction || Game.Player.HasActiveVehicle || !Game.Ready)
             return false;
 
-        var skill = PeekNextSkill(rarity);
-        return skill != null && CheckSkillRequired(skill.Record);
+        if (IsCastInProgress || IsCastBatchInProgress)
+            return false;
+
+        lock (EquipmentSync)
+        {
+            if (Game.Player.InAction || IsCastInProgress || IsCastBatchInProgress)
+                return false;
+
+            var skill = PeekNextSkill(rarity);
+            return skill != null && CheckSkillRequired(skill.Record);
+        }
     }
 
     private static bool IsCachedWeaponValid(InventoryItem item)
     {
         return item != null && ReferenceEquals(Game.Player?.Inventory?.GetItemAt(item.Slot), item);
+    }
+
+    /// <summary>
+    ///     Attempts to equip a shield during a skill recovery window: when the current action
+    ///     prevents casting, swap to the shield defensively. A two-handed weapon is intentionally
+    ///     allowed to be displaced into the inventory and swapped back on the next cast.
+    /// </summary>
+    public static bool TryEquipShieldDuringRecovery()
+    {
+        lock (EquipmentSync)
+        {
+            var player = Game.Player;
+            if (player == null || player.HasActiveVehicle || player.State.LifeState == LifeState.Dead)
+                return false;
+
+            var equipped = player.Inventory.GetItemAt(7);
+            if (equipped?.Record.IsShield == true)
+                return true;
+
+            var shield = player.Inventory.GetItem(item =>
+                item.Record.IsShield && item.CanBeEquipped() && item.Slot != 7
+            );
+            if (shield == null)
+                return false;
+
+            using (InventoryAutoSortGuard.Suppress())
+                return player.Inventory.MoveItem(shield.Slot, 7);
+        }
     }
 
     private static InventoryItem FindBestWeaponForSkill(RefSkill skill)
@@ -398,13 +495,23 @@ public static class SkillManager
     /// <param name="skill">The using skill</param>
     public static bool CheckSkillRequired(RefSkill skill)
     {
-        if (skill.ReqCommon_Mastery1 == 1)
-            return true;
+        lock (EquipmentSync)
+        {
+            if (skill == null || Game.Player == null)
+                return false;
 
-        InventoryItem requiredItem = null;
-        TypeIdFilter filter = null;
+            if (skill.ReqCommon_Mastery1 == 1)
+                return true;
 
-        var currentWeapon = Game.Player.Inventory.GetItemAt(6);
+            // Equipment changes are rejected by the server while an action is running and cause
+            // item desyncs when attempted. Only allow a swap once the current action has ended.
+            if (Game.Player.InAction && !IsSkillWeaponReady(skill))
+                return false;
+
+            InventoryItem requiredItem = null;
+            TypeIdFilter filter = null;
+
+            var currentWeapon = Game.Player.Inventory.GetItemAt(6);
         if (skill.ReqCast_Weapon1 == WeaponType.Any)
         {
             var list = new List<TypeIdFilter>(8);
@@ -443,22 +550,21 @@ public static class SkillManager
         if (requiredItem == null)
             return false;
 
-        var movingSlot = (byte)(requiredItem.Record.TypeID3 == 6 ? 6 : 7);
-        if (requiredItem.Slot == movingSlot)
+            var movingSlot = (byte)(requiredItem.Record.TypeID3 == 6 ? 6 : 7);
+            if (requiredItem.Slot != movingSlot && !requiredItem.Equip(movingSlot))
+                return false;
+
+            if (movingSlot == 6 && requiredItem.Record.TwoHanded == 0)
+            {
+                // find and equip the shield item automatically
+                filter = new TypeIdFilter(3, 1, 4, (byte)(Game.Player.Race == ObjectCountry.Chinese ? 1 : 2));
+                var shieldItem = Game.Player.Inventory.GetItemBest(filter);
+                if (shieldItem != null && shieldItem.Slot != 7)
+                    shieldItem.Equip(7);
+            }
+
             return true;
-
-        var result = requiredItem.Equip(movingSlot);
-
-        if (movingSlot == 6 && requiredItem.Record.TwoHanded == 0)
-        {
-            // find and equip the shield item automatically
-            filter = new TypeIdFilter(3, 1, 4, (byte)(Game.Player.Race == ObjectCountry.Chinese ? 1 : 2));
-            var shieldItem = Game.Player.Inventory.GetItemBest(filter);
-            if (shieldItem != null && shieldItem.Slot != 7)
-                shieldItem.Equip(7);
         }
-
-        return result;
     }
 
     public static bool CastSkill(SkillInfo skill, uint targetId = 0)
@@ -472,29 +578,37 @@ public static class SkillManager
         if (entity.State.LifeState == LifeState.Dead)
             return false;
 
-        if (!CheckSkillRequired(skill.Record))
-            return false;
+        Interlocked.Increment(ref _castInProgress);
+        try
+        {
+            if (!CheckSkillRequired(skill.Record))
+                return false;
 
-        var packet = new Packet(0x7074);
-        packet.WriteByte(ActionCommandType.Execute); //Execute
-        packet.WriteByte(ActionType.Cast); //Use Skill
-        packet.WriteUInt(skill.Id);
-        packet.WriteByte(ActionTarget.Entity);
+            var packet = new Packet(0x7074);
+            packet.WriteByte(ActionCommandType.Execute); //Execute
+            packet.WriteByte(ActionType.Cast); //Use Skill
+            packet.WriteUInt(skill.Id);
+            packet.WriteByte(ActionTarget.Entity);
 
-        // unknown byte
-        if (Game.ClientType < GameClientType.Thailand)
-            packet.WriteByte(1);
+            // unknown byte
+            if (Game.ClientType < GameClientType.Thailand)
+                packet.WriteByte(1);
 
-        packet.WriteUInt(targetId);
+            packet.WriteUInt(targetId);
 
-        Log.Debug(
-            $"Skill Attacking to: {targetId} State: {entity.State.LifeState} Health: {entity.Health} HasHealth: {entity.HasHealth} Dst: {Math.Round(entity.DistanceToPlayer, 1)}"
-        );
+            Log.Debug(
+                $"Skill Attacking to: {targetId} State: {entity.State.LifeState} Health: {entity.Health} HasHealth: {entity.HasHealth} Dst: {Math.Round(entity.DistanceToPlayer, 1)}"
+            );
 
-        LastRequestedSkillId = skill.Id;
-        PacketManager.SendPacket(packet, PacketDestination.Server);
+            LastRequestedSkillId = skill.Id;
+            PacketManager.SendPacket(packet, PacketDestination.Server);
 
-        return true;
+            return true;
+        }
+        finally
+        {
+            Interlocked.Decrement(ref _castInProgress);
+        }
     }
 
     /// <summary>
@@ -610,86 +724,123 @@ public static class SkillManager
         if (!Game.Player.Skills.HasSkill(skill.Id))
             return;
         */
-        if (!CheckSkillRequired(skill.Record))
+        if (!IsSkillAvailable(skill))
             return;
 
-        Log.Notify($"Casting skill (self-buff) [{skill.Record.GetRealName()}]");
+        if (IsBuffOnFailedCooldown(skill))
+            return;
 
-        var packet = new Packet(0x7074);
-        packet.WriteByte(1); //Execute
-        packet.WriteByte(4); //Use Skill
-        packet.WriteUInt(skill.Id);
+        // Do not attempt equipment swaps while an action is running; retry once it ends.
+        if (Game.Player.InAction && !IsSkillWeaponReady(skill.Record))
+            return;
 
-        if (skill.Record.TargetGroup_Self || skill.Record.TargetGroup_Party)
+        Interlocked.Increment(ref _castInProgress);
+        try
         {
-            packet.WriteByte(ActionTarget.Entity);
-            packet.WriteUInt(target == 0 ? Game.Player.UniqueId : target);
-        }
-        else
-        {
-            packet.WriteByte(ActionTarget.None);
-        }
-
-        var castCallback = new AwaitCallback(
-            response =>
+            if (!CheckSkillRequired(skill.Record) || !IsSkillWeaponReady(skill.Record))
             {
-                var result = response.ReadByte();
+                if (!Game.Player.InAction)
+                    FailedBuffUntilTicks[skill.Id] = Kernel.TickCount + 500;
 
-                if (result != 0x01)
-                    return AwaitCallbackResult.Fail;
+                return;
+            }
 
-                var action = Objects.Action.DeserializeBegin(response);
+            Log.Notify($"Casting skill (self-buff) [{skill.Record.GetRealName()}]");
 
-                return action.PlayerIsExecutor && action.SkillId == skill.Id
-                    ? AwaitCallbackResult.Success
-                    : AwaitCallbackResult.ConditionFailed;
-            },
-            0xB070
-        );
+            var packet = new Packet(0x7074);
+            packet.WriteByte(1); //Execute
+            packet.WriteByte(4); //Use Skill
+            packet.WriteUInt(skill.Id);
 
-        var actionStateCallback = new AwaitCallback(
-            response =>
+            if (skill.Record.TargetGroup_Self || skill.Record.TargetGroup_Party)
             {
-                var state = response.ReadByte();
-                var recurring = response.ReadByte();
+                packet.WriteByte(ActionTarget.Entity);
+                packet.WriteUInt(target == 0 ? Game.Player.UniqueId : target);
+            }
+            else
+            {
+                packet.WriteByte(ActionTarget.None);
+            }
 
-                if (state == 0x02 && recurring == 0x00)
-                    return AwaitCallbackResult.Success;
+            var castCallback = new AwaitCallback(
+                response =>
+                {
+                    var result = response.ReadByte();
 
-                if (state == 0x03)
-                    return AwaitCallbackResult.Fail;
+                    if (result != 0x01)
+                        return AwaitCallbackResult.Fail;
 
-                return AwaitCallbackResult.ConditionFailed;
-            },
-            0xB074
-        );
+                    var action = Objects.Action.DeserializeBegin(response);
 
-        LastRequestedSkillId = skill.Id;
+                    return action.PlayerIsExecutor && action.SkillId == skill.Id
+                        ? AwaitCallbackResult.Success
+                        : AwaitCallbackResult.ConditionFailed;
+                },
+                0xB070
+            );
 
-        if (!awaitBuffResponse)
-        {
-            PacketManager.SendPacket(packet, PacketDestination.Server);
-            return;
+            var serverRejected = false;
+            var actionStateCallback = new AwaitCallback(
+                response =>
+                {
+                    var state = response.ReadByte();
+                    var recurring = response.ReadByte();
+
+                    if (state == 0x02 && recurring == 0x00)
+                        return AwaitCallbackResult.Success;
+
+                    if (state == 0x03)
+                    {
+                        serverRejected = true;
+                        castCallback.Abort();
+                        return AwaitCallbackResult.Fail;
+                    }
+
+                    return AwaitCallbackResult.ConditionFailed;
+                },
+                0xB074
+            );
+
+            LastRequestedSkillId = skill.Id;
+
+            if (!awaitBuffResponse)
+            {
+                PacketManager.SendPacket(packet, PacketDestination.Server);
+                return;
+            }
+
+            if (skill.Record.Basic_Activity != 1)
+                PacketManager.SendPacket(packet, PacketDestination.Server, castCallback, actionStateCallback);
+            else
+                PacketManager.SendPacket(packet, PacketDestination.Server, castCallback);
+
+            var timeout =
+                skill.Record.Action_CastingTime
+                + skill.Record.Action_ActionDuration
+                + skill.Record.Action_PreparingTime
+                + 1500;
+
+            castCallback.AwaitResponse(timeout);
+
+            if (!castCallback.IsCompleted)
+            {
+                if (LastRequestedSkillId == skill.Id)
+                    LastRequestedSkillId = 0;
+
+                var retryDelay = serverRejected ? ServerRejectedBuffRetryDelayMs : FailedBuffRetryDelayMs;
+                FailedBuffUntilTicks[skill.Id] = Kernel.TickCount + retryDelay;
+                return;
+            }
+
+            if (skill.Record.Basic_Activity != 1)
+                actionStateCallback.AwaitResponse(timeout);
+
+            FailedBuffUntilTicks.TryRemove(skill.Id, out _);
         }
-
-        if (skill.Record.Basic_Activity != 1)
-            PacketManager.SendPacket(packet, PacketDestination.Server, castCallback, actionStateCallback);
-        else
-            PacketManager.SendPacket(packet, PacketDestination.Server, castCallback);
-
-        var timeout =
-            skill.Record.Action_CastingTime
-            + skill.Record.Action_ActionDuration
-            + skill.Record.Action_PreparingTime
-            + 1500;
-
-        castCallback.AwaitResponse(timeout);
-
-        if (!castCallback.IsCompleted)
-            return;
-
-        if (skill.Record.Basic_Activity != 1)
-            actionStateCallback.AwaitResponse(timeout);
+        finally
+        {
+            Interlocked.Decrement(ref _castInProgress);
+        }
     }
 
     /// <summary>

@@ -50,6 +50,29 @@ public struct Movement
     internal TimeSpan RemainingTime;
 
     /// <summary>
+    ///     Gets the normalized direction of the current movement.
+    /// </summary>
+    public bool TryGetDirection(out float directionX, out float directionY)
+    {
+        if (HasDestination)
+        {
+            var dx = Destination.X - Source.X;
+            var dy = Destination.Y - Source.Y;
+            var length = MathF.Sqrt(dx * dx + dy * dy);
+            if (length > 0.0001f)
+            {
+                directionX = dx / length;
+                directionY = dy / length;
+                return true;
+            }
+        }
+
+        directionX = MathF.Cos(Angle);
+        directionY = MathF.Sin(Angle);
+        return !(float.IsNaN(directionX) || float.IsNaN(directionY));
+    }
+
+    /// <summary>
     ///     Motion from packet.
     /// </summary>
     /// <param name="packet">The packet.</param>

@@ -219,12 +219,37 @@ public class Action
             }
         }
 
-        if (Flag.HasFlag(ActionStateFlag.Teleport))
+        if (Flag.HasFlag(ActionStateFlag.Teleport) || Flag.HasFlag(ActionStateFlag.TeleportLegacy))
         {
             var position = Position.FromPacketInt(packet);
             if (PlayerIsExecutor)
             {
+                var oldPosition = Game.Player.Position;
+                var wasMoving = Game.Player.Movement.Moving;
+                var hasMovementDirection = Game.Player.Movement.TryGetDirection(out var moveX, out var moveY);
+                var hasTeleportDirection = false;
+                var teleportX = 0f;
+                var teleportY = 0f;
+
+                if (oldPosition.Region.Id == position.Region.Id)
+                {
+                    var dx = position.X - oldPosition.X;
+                    var dy = position.Y - oldPosition.Y;
+                    var length = MathF.Sqrt(dx * dx + dy * dy);
+                    if (length > 0.0001f)
+                    {
+                        teleportX = dx / length;
+                        teleportY = dy / length;
+                        hasTeleportDirection = true;
+                    }
+                }
+
                 Game.Player.StopMoving(position);
+
+                if (hasTeleportDirection)
+                    EventManager.FireEvent("OnPlayerTeleport", teleportX, teleportY);
+                else if (wasMoving && hasMovementDirection)
+                    EventManager.FireEvent("OnPlayerTeleport", moveX, moveY);
             }
             else
             {
