@@ -188,8 +188,7 @@ public static class SkillManager
         if (Game.Player.Skills.HasSkill(skill.Id))
             return true;
 
-        return Game.Player.TryGetAbilitySkills(out var abilitySkills)
-            && abilitySkills.Any(p => p.Id == skill.Id);
+        return Game.Player.TryGetAbilitySkills(out var abilitySkills) && abilitySkills.Any(p => p.Id == skill.Id);
     }
 
     /// <summary>
@@ -512,43 +511,43 @@ public static class SkillManager
             TypeIdFilter filter = null;
 
             var currentWeapon = Game.Player.Inventory.GetItemAt(6);
-        if (skill.ReqCast_Weapon1 == WeaponType.Any)
-        {
-            var list = new List<TypeIdFilter>(8);
-
-            for (var i = 0; i < skill.Params.Count; i++)
+            if (skill.ReqCast_Weapon1 == WeaponType.Any)
             {
-                var param = skill.Params[i];
-                if (param != RefSkill.REQUIRED_ITEM)
-                    continue;
+                var list = new List<TypeIdFilter>(8);
 
-                var paramTypeId3 = (byte)skill.Params[++i];
-                var paramTypeId4 = (byte)skill.Params[++i];
-                list.Add(new TypeIdFilter(3, 1, paramTypeId3, paramTypeId4));
+                for (var i = 0; i < skill.Params.Count; i++)
+                {
+                    var param = skill.Params[i];
+                    if (param != RefSkill.REQUIRED_ITEM)
+                        continue;
+
+                    var paramTypeId3 = (byte)skill.Params[++i];
+                    var paramTypeId4 = (byte)skill.Params[++i];
+                    list.Add(new TypeIdFilter(3, 1, paramTypeId3, paramTypeId4));
+                }
+
+                if (list.Count == 0)
+                    return true;
+
+                filter = list.FirstOrDefault(p =>
+                    p.TypeID3 == currentWeapon?.Record.TypeID3 && p.TypeID4 == currentWeapon?.Record.TypeID4
+                );
+                if (filter != null)
+                    return true;
+
+                filter = list.FirstOrDefault();
+            }
+            else
+            {
+                requiredItem = FindBestWeaponForSkill(skill);
+                if (requiredItem == null)
+                    return false;
             }
 
-            if (list.Count == 0)
-                return true;
-
-            filter = list.FirstOrDefault(p =>
-                p.TypeID3 == currentWeapon?.Record.TypeID3 && p.TypeID4 == currentWeapon?.Record.TypeID4
-            );
-            if (filter != null)
-                return true;
-
-            filter = list.FirstOrDefault();
-        }
-        else
-        {
-            requiredItem = FindBestWeaponForSkill(skill);
+            if (requiredItem == null)
+                requiredItem = Game.Player.Inventory.GetItemBest(filter);
             if (requiredItem == null)
                 return false;
-        }
-
-        if (requiredItem == null)
-            requiredItem = Game.Player.Inventory.GetItemBest(filter);
-        if (requiredItem == null)
-            return false;
 
             var movingSlot = (byte)(requiredItem.Record.TypeID3 == 6 ? 6 : 7);
             if (requiredItem.Slot != movingSlot && !requiredItem.Equip(movingSlot))

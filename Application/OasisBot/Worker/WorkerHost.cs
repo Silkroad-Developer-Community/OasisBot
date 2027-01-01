@@ -504,10 +504,7 @@ internal static class WorkerHost
                     return Failure(request, $"Mastery limit reached ({mastery.Level}/{masteryLevelLimit}).");
                 var totalMasteryLevel = Game.Player.Skills.TotalMasteryLevel;
                 if (totalMasteryLevel >= totalLevelLimit)
-                    return Failure(
-                        request,
-                        $"Total mastery limit reached ({totalMasteryLevel}/{totalLevelLimit})."
-                    );
+                    return Failure(request, $"Total mastery limit reached ({totalMasteryLevel}/{totalLevelLimit}).");
                 if (!SkillProgression.RaiseMastery(masteryId, 1, out var errorCode))
                     return Failure(request, FormatSkillError(errorCode));
             }

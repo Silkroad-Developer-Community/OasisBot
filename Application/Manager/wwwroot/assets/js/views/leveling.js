@@ -95,7 +95,7 @@ function normalizeConfig(raw) {
     if (key === 'strengthPercent' || key === 'intelligencePercent') continue;
     const rawValue = config[key];
     const value = rawValue === undefined || rawValue === null ? NaN : Number(rawValue);
-    config[key] = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : numberDefaults[key] ?? 0;
+    config[key] = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : (numberDefaults[key] ?? 0);
   }
   config.strengthPercent = normalizePercentValue(config.strengthPercent ?? 100);
   config.intelligencePercent = normalizePercentValue(100 - config.strengthPercent);

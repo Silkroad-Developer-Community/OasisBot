@@ -26,8 +26,7 @@ internal static class ShieldEquipAbuse
     private static bool _completed;
     private static bool _attemptInProgress;
 
-    private static bool Enabled =>
-        GlobalConfig.Profile?.QualityOfLife?.AbuseShieldEquipRecoveryTimeframe == true;
+    private static bool Enabled => GlobalConfig.Profile?.QualityOfLife?.AbuseShieldEquipRecoveryTimeframe == true;
 
     public static void Initialize()
     {
@@ -39,9 +38,7 @@ internal static class ShieldEquipAbuse
         if (!Enabled || skillId == 0 || Game.Player == null)
             return;
 
-        var record =
-            Game.Player.Skills.GetSkillInfoById(skillId)?.Record
-            ?? Game.ReferenceManager.GetRefSkill(skillId);
+        var record = Game.Player.Skills.GetSkillInfoById(skillId)?.Record ?? Game.ReferenceManager.GetRefSkill(skillId);
         if (record == null)
             return;
 

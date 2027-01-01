@@ -117,7 +117,6 @@ internal static class ConsoleKeyEmulation
         return CallNextHookEx(_hookId, nCode, wParam, lParam);
     }
 
-
     private static string ResolveBindAction(ProfileManager.ClientEntry client, uint vkCode)
     {
         if (vkCode == 0)
@@ -211,9 +210,7 @@ internal static class ConsoleKeyEmulation
 
         PlayerConfig.Save();
         EventManager.FireEvent("OnSetTrainingArea");
-        Log.Notify(
-            $"[Bind] Set training area to current position ({position.Region.Id}) and started bot."
-        );
+        Log.Notify($"[Bind] Set training area to current position ({position.Region.Id}) and started bot.");
         if (!Kernel.Bot.Running)
             Kernel.Bot.Start();
     }

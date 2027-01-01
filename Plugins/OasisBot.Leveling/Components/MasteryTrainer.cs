@@ -168,7 +168,11 @@ internal sealed class MasteryTrainer
         foreach (var masteryId in selectedIds)
         {
             var mastery = player.Skills.GetMasteryInfoById(masteryId);
-            if (mastery == null || mastery.Level >= targetLevel || mastery.Level >= Skills.GetMasteryLevelLimit(player.Level))
+            if (
+                mastery == null
+                || mastery.Level >= targetLevel
+                || mastery.Level >= Skills.GetMasteryLevelLimit(player.Level)
+            )
                 continue;
 
             var nextLevelNumber = mastery.Level + 1;

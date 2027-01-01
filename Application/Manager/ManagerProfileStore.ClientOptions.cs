@@ -63,7 +63,12 @@ internal static partial class ManagerProfileStore
         }
     }
 
-    public static (uint SelectCharacter, uint StartBotCurrentArea, uint StartBot, uint StopBot) SaveClientBotBindOptions(
+    public static (
+        uint SelectCharacter,
+        uint StartBotCurrentArea,
+        uint StartBot,
+        uint StopBot
+    ) SaveClientBotBindOptions(
         string clientName,
         uint? selectCharacterKeyCode,
         uint? startBotCurrentAreaKeyCode,
@@ -73,13 +78,7 @@ internal static partial class ManagerProfileStore
     {
         var name = ValidateClientName(clientName);
         foreach (
-            var keyCode in new[]
-            {
-                selectCharacterKeyCode,
-                startBotCurrentAreaKeyCode,
-                startBotKeyCode,
-                stopBotKeyCode,
-            }
+            var keyCode in new[] { selectCharacterKeyCode, startBotCurrentAreaKeyCode, startBotKeyCode, stopBotKeyCode }
         )
         {
             if (keyCode.HasValue && keyCode.Value > byte.MaxValue)

@@ -61,11 +61,7 @@ internal static partial class ManagerProfileStore
                 ? Math.Clamp(request.WasdMoveDistance, 0.5f, 100f)
                 : 5f;
             SetProperty(qol, "WasdMoveDistance", JsonValue.Create(wasdMoveDistance));
-            SetProperty(
-                qol,
-                "ContinueMovementAfterTeleport",
-                JsonValue.Create(request.ContinueMovementAfterTeleport)
-            );
+            SetProperty(qol, "ContinueMovementAfterTeleport", JsonValue.Create(request.ContinueMovementAfterTeleport));
             var teleportMoveDistance = float.IsFinite(request.TeleportMoveDistance)
                 ? Math.Clamp(request.TeleportMoveDistance, 0.5f, 100f)
                 : 10f;

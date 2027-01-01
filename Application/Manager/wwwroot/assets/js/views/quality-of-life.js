@@ -132,7 +132,17 @@ async function saveConfig() {
 }
 
 export function initQualityOfLife() {
-  for (const control of [weaponCheckbox, frostWindowCheckbox, abuseSkillRecoveryCheckbox, wasdTargetReferenceCheckbox, continueAfterTeleportCheckbox, teleportDistanceInput, autoSelfCastBuffsCheckbox, abuseShieldEquipCheckbox, wasdDistanceInput]) {
+  for (const control of [
+    weaponCheckbox,
+    frostWindowCheckbox,
+    abuseSkillRecoveryCheckbox,
+    wasdTargetReferenceCheckbox,
+    continueAfterTeleportCheckbox,
+    teleportDistanceInput,
+    autoSelfCastBuffsCheckbox,
+    abuseShieldEquipCheckbox,
+    wasdDistanceInput
+  ]) {
     control?.addEventListener('change', () => void saveConfig());
   }
   refreshQualityOfLife();

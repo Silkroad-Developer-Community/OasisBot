@@ -21,8 +21,7 @@ public class Skills
 
     public int TotalMasteryLevel => Masteries?.Sum(mastery => (int)mastery.Level) ?? 0;
 
-    public static int GetMasteryLevelLimit(int characterLevel) =>
-        Math.Clamp(characterLevel, 0, MaxMasteryLevel);
+    public static int GetMasteryLevelLimit(int characterLevel) => Math.Clamp(characterLevel, 0, MaxMasteryLevel);
 
     public static int GetTotalMasteryLimit(
         int characterLevel,

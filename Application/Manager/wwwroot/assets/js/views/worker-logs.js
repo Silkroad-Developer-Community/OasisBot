@@ -189,9 +189,7 @@ export function initWorkerLogs({ onShutdown }) {
 
   document.getElementById('shutdown-manager').addEventListener('click', async (event) => {
     const restart = event.ctrlKey;
-    const message = restart
-      ? 'Restart the manager and stop all workers and game clients?'
-      : 'Shut down the manager and stop all workers and game clients?';
+    const message = restart ? 'Restart the manager and stop all workers and game clients?' : 'Shut down the manager and stop all workers and game clients?';
     if (!window.confirm(message)) return;
 
     const button = event.currentTarget;
@@ -203,9 +201,7 @@ export function initWorkerLogs({ onShutdown }) {
       });
       onShutdown?.();
       workerLogStatus.textContent = restart ? 'Manager restart requested.' : 'Manager shutdown requested.';
-      workerLogOutput.textContent = restart
-        ? 'The manager and its workers are restarting.'
-        : 'The manager and its workers are shutting down.';
+      workerLogOutput.textContent = restart ? 'The manager and its workers are restarting.' : 'The manager and its workers are shutting down.';
     } catch (error) {
       button.disabled = false;
       workerLogStatus.textContent = restart ? 'Manager restart failed.' : 'Manager shutdown failed.';

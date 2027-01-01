@@ -49,9 +49,7 @@ function findMatchingPet(pets, sourcePet) {
 async function runPetAction(action, pet, targetUid = 0) {
   const profile = state.selectedProfile;
   if (!profile || !pet || actionInFlight) return;
-  const targets = getProfileSyncTargets(profile).filter(
-    (target) => target.toLowerCase() === profile.toLowerCase() || findSessionForProfile(target)
-  );
+  const targets = getProfileSyncTargets(profile).filter((target) => target.toLowerCase() === profile.toLowerCase() || findSessionForProfile(target));
   if (!targets.length) targets.push(profile);
 
   actionInFlight = true;

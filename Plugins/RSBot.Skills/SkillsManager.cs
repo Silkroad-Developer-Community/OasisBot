@@ -48,10 +48,7 @@ namespace RSBot.Skills
                 skills.ResurrectionSkillId,
                 out var resolvedResurrectionId
             );
-            if (
-                SkillManager.ResurrectionSkill != null
-                && resolvedResurrectionId != skills.ResurrectionSkillId
-            )
+            if (SkillManager.ResurrectionSkill != null && resolvedResurrectionId != skills.ResurrectionSkillId)
             {
                 skills.ResurrectionSkillId = resolvedResurrectionId;
                 changed = true;

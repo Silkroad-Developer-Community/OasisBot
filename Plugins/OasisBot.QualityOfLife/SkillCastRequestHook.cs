@@ -119,9 +119,7 @@ public class SkillCastRequestHook : IPacketHook
 
             var rewritten = (byte[])bytes.Clone();
             WriteUInt32(rewritten, targetIdOffset, playerId);
-            Log.Debug(
-                $"Redirected self-castable buff [{record.Basic_Code}] from invalid target {targetId} to self."
-            );
+            Log.Debug($"Redirected self-castable buff [{record.Basic_Code}] from invalid target {targetId} to self.");
             return CreatePacket(packet, rewritten);
         }
 
@@ -211,12 +209,7 @@ public class SkillCastRequestHook : IPacketHook
 
     private static uint ReadUInt32(byte[] bytes, int offset)
     {
-        return (uint)(
-            bytes[offset]
-            | (bytes[offset + 1] << 8)
-            | (bytes[offset + 2] << 16)
-            | (bytes[offset + 3] << 24)
-        );
+        return (uint)(bytes[offset] | (bytes[offset + 1] << 8) | (bytes[offset + 2] << 16) | (bytes[offset + 3] << 24));
     }
 
     private static void WriteUInt32(byte[] bytes, int offset, uint value)

@@ -106,15 +106,11 @@ internal static class ClientEndpoints
             {
                 try
                 {
-                    await context
-                        .Services.SendAsync(session.Id, "reload-profile-catalog")
-                        .ConfigureAwait(false);
+                    await context.Services.SendAsync(session.Id, "reload-profile-catalog").ConfigureAwait(false);
                 }
                 catch (Exception exception)
                 {
-                    ManagerLog.Error(
-                        $"Could not reload client bindings in worker '{session.Id}': {exception.Message}"
-                    );
+                    ManagerLog.Error($"Could not reload client bindings in worker '{session.Id}': {exception.Message}");
                 }
             }
             ManagerLog.Info($"Updated SROptionSet.dat for client '{name}'.");

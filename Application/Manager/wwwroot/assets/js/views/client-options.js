@@ -69,7 +69,7 @@ const keyNames = {
   219: '[',
   220: '\\',
   221: ']',
-  222: "Quote ('/\")",
+  222: 'Quote (\'/")',
   162: 'Left Ctrl',
   163: 'Right Ctrl'
 };
@@ -171,9 +171,7 @@ function isCustomHookButton(button) {
 
 function clearDuplicateKeyBinding(value, exceptButton) {
   if (!value || value === '0') return;
-  const selector = isCustomHookButton(exceptButton)
-    ? '.client-console-key-button, .client-bind-key-button'
-    : '.client-keycode-button:not(.client-console-key-button):not(.client-bind-key-button)';
+  const selector = isCustomHookButton(exceptButton) ? '.client-console-key-button, .client-bind-key-button' : '.client-keycode-button:not(.client-console-key-button):not(.client-bind-key-button)';
   for (const button of content.querySelectorAll(selector)) {
     if (button === exceptButton || button.dataset.value !== String(value)) continue;
     button.dataset.value = '0';

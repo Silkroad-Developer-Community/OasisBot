@@ -22,6 +22,7 @@ This branch introduces many breaking features, breaks the previous usage flow, p
 - Skill ID fixes
 - Custom mob groups
 - Dynamic town paths
+- Training keybinds
 
 ## What's fixed
 
