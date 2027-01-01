@@ -364,6 +364,10 @@ body.peek-view-active #view-nav {
   body.split-view-active #view-panes {
     grid-template-columns: minmax(0, 1fr);
   }
+  body.split-view-active #view-panes > .view.split-pane-secondary,
+  .view-peek-backdrop {
+    display: none !important;
+  }
   body.map-view-active.split-view-active #view-panes {
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
     padding: 8px;

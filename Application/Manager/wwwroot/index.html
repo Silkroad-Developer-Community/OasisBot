@@ -37,7 +37,7 @@
         <div class="sidebar-body">
           <nav id="clients" aria-label="Clients"></nav>
           <div class="sidebar-actions">
-            <button id="advanced-settings" type="button" class="icon-button" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-controls="advanced-settings-modal"><i data-lucide="settings"></i></button>
+            <button id="settings" type="button" class="icon-button" title="Settings" aria-label="Settings" aria-haspopup="dialog" aria-controls="settings-modal"><i data-lucide="settings"></i></button>
             <button id="shutdown-manager" type="button" title="Shut down manager (Ctrl+Click to restart)" aria-label="Shut down manager (Ctrl+Click to restart)">
               <i data-lucide="power"></i><span class="sidebar-action-label">Shut down manager</span>
             </button>
@@ -1438,27 +1438,36 @@
         <div id="skill-info-body" class="item-info-modal-body"></div>
       </div>
     </div>
-    <div id="advanced-settings-modal" class="modal-backdrop" hidden>
-      <div class="item-info-modal-card advanced-settings-card" role="dialog" aria-modal="true" aria-labelledby="advanced-settings-title">
+    <div id="settings-modal" class="modal-backdrop" hidden>
+      <div class="item-info-modal-card settings-card" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <div class="item-info-modal-header">
           <div class="item-info-heading">
             <span class="item-info-icon-wrap"><i data-lucide="settings"></i></span>
             <div class="item-info-heading-text">
-              <h3 id="advanced-settings-title">Settings</h3>
+              <h3 id="settings-title">Settings</h3>
               <code>Manager appearance, customization, and maintenance</code>
             </div>
           </div>
-          <button id="advanced-settings-close" type="button" class="icon-button" title="Close" aria-label="Close">
+          <button id="settings-close" type="button" class="icon-button" title="Close" aria-label="Close">
             <i data-lucide="x"></i>
           </button>
         </div>
-        <div class="item-info-modal-body advanced-settings-body">
-          <section class="advanced-settings-section">
-            <div class="advanced-settings-section-head">
+        <div class="item-info-modal-body settings-body">
+          <section class="settings-section">
+            <div class="settings-section-head">
+              <h4>Streamer mode</h4>
+              <span class="muted">Hide account IDs in the dashboard</span>
+            </div>
+            <p class="muted">Replaces account IDs and profile names with anonymous aliases across the Manager, logs, and OBS overlay.</p>
+            <label class="check-row"><input id="streamer-mode-toggle" type="checkbox" /> Enable streamer mode</label>
+            <p id="streamer-mode-status" class="settings-status" role="status" aria-live="polite"></p>
+          </section>
+          <section class="settings-section">
+            <div class="settings-section-head">
               <h4>Custom CSS</h4>
               <span class="muted">Stored in Profiles.json</span>
             </div>
-            <label class="advanced-settings-field"
+            <label class="settings-field"
               >Stylesheet
               <textarea
                 id="custom-css-input"
@@ -1468,33 +1477,33 @@
 :root { --accent: #7c5cff; }"
               ></textarea>
             </label>
-            <p id="custom-css-status" class="advanced-settings-status" role="status" aria-live="polite"></p>
+            <p id="custom-css-status" class="settings-status" role="status" aria-live="polite"></p>
           </section>
-          <div class="form-actions advanced-settings-actions">
+          <div class="form-actions settings-actions">
             <button id="custom-css-apply" type="button"><i data-lucide="check"></i> Apply</button>
             <button id="custom-css-reset" type="button"><i data-lucide="rotate-ccw"></i> Reset</button>
           </div>
-          <section class="advanced-settings-section">
-            <div class="advanced-settings-section-head">
+          <section class="settings-section">
+            <div class="settings-section-head">
               <h4>NavMesh</h4>
               <span class="muted">Active profile client</span>
             </div>
             <p class="muted">Precomputes and caches all terrain, object, and dungeon NavMesh data for the selected profile's client.</p>
-            <div class="form-actions advanced-settings-actions">
+            <div class="form-actions settings-actions">
               <button id="generate-navmesh-cache" type="button"><i data-lucide="layers"></i> Generate all NavMesh</button>
             </div>
-            <p id="navmesh-generation-status" class="advanced-settings-status" role="status" aria-live="polite"></p>
+            <p id="navmesh-generation-status" class="settings-status" role="status" aria-live="polite"></p>
           </section>
-          <section class="advanced-settings-section">
-            <div class="advanced-settings-section-head">
+          <section class="settings-section">
+            <div class="settings-section-head">
               <h4>Cache</h4>
               <span class="muted">Map tiles, navmesh, icons, and reference databases</span>
             </div>
             <p class="muted">Stops all workers and game clients, deletes all cached data, and restarts the manager.</p>
-            <div class="form-actions advanced-settings-actions">
+            <div class="form-actions settings-actions">
               <button id="delete-cache-restart" type="button" class="danger-action"><i data-lucide="trash-2"></i> Delete all cache &amp; restart</button>
             </div>
-            <p id="cache-maintenance-status" class="advanced-settings-status" role="status" aria-live="polite"></p>
+            <p id="cache-maintenance-status" class="settings-status" role="status" aria-live="polite"></p>
           </section>
         </div>
       </div>

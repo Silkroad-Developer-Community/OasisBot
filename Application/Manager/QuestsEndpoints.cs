@@ -17,6 +17,7 @@ internal sealed class QuestsViewResponse
 internal sealed class QuestTalkRequest
 {
     public string NpcCode { get; set; }
+    public uint[] QuestIds { get; set; }
 }
 
 internal sealed class QuestSelectRequest
@@ -112,9 +113,11 @@ internal static class QuestsEndpoints
             if (session == null)
                 return ManagerApiResponses.Error(HttpStatusCode.Conflict, "Start a worker to talk to NPCs.");
 
-            var workerResponse = await context
-                .Services.SendAsync(session.Id, $"quest-npc-accept-all {request.NpcCode.Trim()}")
-                .ConfigureAwait(false);
+            var questIds = (request.QuestIds ?? Array.Empty<uint>()).Where(id => id != 0).Distinct().ToArray();
+            var command = $"quest-npc-accept-all {request.NpcCode.Trim()}";
+            if (questIds.Length > 0)
+                command += " " + string.Join(",", questIds);
+            var workerResponse = await context.Services.SendAsync(session.Id, command).ConfigureAwait(false);
             return ManagerApiResponses.Worker(workerResponse);
         });
 

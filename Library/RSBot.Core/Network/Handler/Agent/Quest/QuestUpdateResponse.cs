@@ -53,11 +53,13 @@ internal class QuestUpdateResponse : IPacketHandler
             Log.Notify($"Remove quest [{quest.GetTranslatedName()}");
 
             Game.Player.QuestLog.ActiveQuests.Remove(questId);
+            Game.Player.QuestLog.MarkQuestCompleted(questId);
         }
 
         if (type == QuestUpdateType.Add)
         {
             var activeQuest = QuestLog.ParseActiveQuest(packet, questId);
+            Game.Player.QuestLog.MarkQuestActive(questId);
             Game.Player.QuestLog.ActiveQuests.TryAdd(questId, activeQuest);
 
             Log.Notify($"Added quest [{activeQuest.Quest.GetTranslatedName()}");

@@ -442,6 +442,7 @@ namespace OasisBot.Python
                             Role = "COS",
                             OwnerName = cos.OwnerName ?? string.Empty,
                             OwnerUniqueId = cos.OwnerUniqueId,
+                            IsMount = IsMountedCos(cos),
                             GuildName = cos.GuildName ?? string.Empty,
                             TargetId = cos.TargetId,
                             BadEffect = cos.BadEffect.ToString(),
@@ -750,6 +751,25 @@ namespace OasisBot.Python
                 SpawnedNpc => "npc",
                 _ => "entity",
             };
+        }
+
+        private static bool IsMountedCos(SpawnedCos cos)
+        {
+            if (cos == null || cos.OwnerUniqueId == 0)
+                return false;
+
+            if (Game.Player != null && Game.Player.Vehicle?.UniqueId == cos.UniqueId)
+                return true;
+
+            if (
+                SpawnManager.TryGetEntity<SpawnedPlayer>(cos.OwnerUniqueId, out var owner)
+                && owner != null
+                && owner.OnTransport
+                && owner.TransportUniqueId == cos.UniqueId
+            )
+                return true;
+
+            return false;
         }
 
         private static string GetCosName(SpawnedCos cos)

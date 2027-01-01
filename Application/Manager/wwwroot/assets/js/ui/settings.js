@@ -1,11 +1,12 @@
 import { api } from '../api.js';
 import { state } from '../state.js';
+import { getStreamerModeEnabled, saveStreamerMode } from './streamer-mode.js';
 
 const STYLE_ELEMENT_ID = 'custom-css-style';
 
-const modal = document.getElementById('advanced-settings-modal');
-const openButton = document.getElementById('advanced-settings');
-const closeButton = document.getElementById('advanced-settings-close');
+const modal = document.getElementById('settings-modal');
+const openButton = document.getElementById('settings');
+const closeButton = document.getElementById('settings-close');
 const input = document.getElementById('custom-css-input');
 const applyButton = document.getElementById('custom-css-apply');
 const resetButton = document.getElementById('custom-css-reset');
@@ -14,6 +15,8 @@ const deleteCacheButton = document.getElementById('delete-cache-restart');
 const cacheStatus = document.getElementById('cache-maintenance-status');
 const generateNavmeshButton = document.getElementById('generate-navmesh-cache');
 const navmeshStatus = document.getElementById('navmesh-generation-status');
+const streamerModeToggle = document.getElementById('streamer-mode-toggle');
+const streamerModeStatus = document.getElementById('streamer-mode-status');
 
 let savedCss = '';
 let initialized = false;
@@ -62,9 +65,15 @@ async function initializeCss() {
   }
 }
 
+function setStreamerModeStatus(message) {
+  if (streamerModeStatus) streamerModeStatus.textContent = message;
+}
+
 function openModal() {
   input.value = savedCss;
   setStatus('');
+  if (streamerModeToggle) streamerModeToggle.checked = getStreamerModeEnabled();
+  setStreamerModeStatus('');
   void pollNavmeshStatus();
   modal.hidden = false;
   requestAnimationFrame(() => input.focus());
@@ -205,12 +214,28 @@ async function generateAllNavmesh() {
   }
 }
 
-export function initAdvancedSettings() {
+export function initSettings() {
   void initializeCss();
   void pollNavmeshStatus();
 
   openButton.addEventListener('click', openModal);
   closeButton.addEventListener('click', closeModal);
+  streamerModeToggle?.addEventListener('change', async () => {
+    const next = streamerModeToggle.checked;
+    const wasEnabled = getStreamerModeEnabled();
+    streamerModeToggle.disabled = true;
+    setStreamerModeStatus('Saving...');
+    try {
+      await saveStreamerMode(next);
+      setStreamerModeStatus(next ? 'Streamer mode enabled. Account IDs are hidden.' : 'Streamer mode disabled.');
+      if (!next && wasEnabled) setTimeout(() => window.location.reload(), 150);
+    } catch (error) {
+      streamerModeToggle.checked = wasEnabled;
+      setStreamerModeStatus(`Could not save streamer mode: ${error.message}`);
+    } finally {
+      streamerModeToggle.disabled = false;
+    }
+  });
   deleteCacheButton.addEventListener('click', () => void deleteAllCacheAndRestart());
   generateNavmeshButton.addEventListener('click', () => void generateAllNavmesh());
 

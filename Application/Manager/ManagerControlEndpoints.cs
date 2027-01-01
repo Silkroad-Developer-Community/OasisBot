@@ -27,6 +27,30 @@ internal static class ManagerControlEndpoints
             return ManagerApiResponses.Json(HttpStatusCode.OK, new { css });
         });
 
+        router.MapGet("/v1/settings/streamer-mode", _ =>
+            ManagerApiResponses.Json(
+                HttpStatusCode.OK,
+                new
+                {
+                    enabled = ManagerProfileStore.GetStreamerMode(),
+                    accountIds = ManagerProfileStore.GetStreamerAccountIds(),
+                }
+            )
+        );
+
+        router.MapPut("/v1/settings/streamer-mode", context =>
+        {
+            var request = context.ReadJson<StreamerModeRequest>();
+            if (request == null)
+                return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "Streamer mode details are required.");
+            var enabled = ManagerProfileStore.SaveStreamerMode(request.Enabled);
+            ManagerLog.Info($"Streamer mode {(enabled ? "enabled" : "disabled")}.");
+            return ManagerApiResponses.Json(
+                HttpStatusCode.OK,
+                new { enabled, accountIds = ManagerProfileStore.GetStreamerAccountIds() }
+            );
+        });
+
         router.MapPost("/v1/shutdown", context =>
         {
             ManagerLog.Info("Manager shutdown requested.");

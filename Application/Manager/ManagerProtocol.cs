@@ -178,6 +178,11 @@ internal sealed class CustomCssRequest
     public string Css { get; set; }
 }
 
+internal sealed class StreamerModeRequest
+{
+    public bool Enabled { get; set; }
+}
+
 internal sealed class QualityOfLifeConfigResponse
 {
     public bool WeaponSwitching { get; set; }

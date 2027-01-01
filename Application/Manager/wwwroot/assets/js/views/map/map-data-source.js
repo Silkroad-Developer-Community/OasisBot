@@ -77,6 +77,7 @@ export function normalizeEntities(rawEntities, currentPlayer, getNpcServicesForC
         maxHp: Number(entity.maxHp || 0),
         rarity: entity.rarity || '',
         isUnique: Boolean(entity.isUnique),
+        isMount: Boolean(entity.isMount),
         role: entity.role || '',
         targetId: Number(entity.targetId || 0),
         attackingPlayer: Boolean(entity.attackingPlayer),

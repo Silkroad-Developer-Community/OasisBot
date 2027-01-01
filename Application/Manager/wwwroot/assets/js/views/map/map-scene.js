@@ -1,4 +1,4 @@
-import { SECTOR_SIZE, getSectorOrigins, toMapPoint, getVisibleWorldBounds, getViewportRect } from './map-camera.js';
+import { SECTOR_SIZE, getSectorOrigins, toMapPoint, getVisibleWorldBounds, getViewportRect, getPixelsPerMapUnit } from './map-camera.js';
 import { getEntityKey } from './map-data-source.js';
 
 export const SHAPE_CIRCLE = 0;
@@ -212,7 +212,31 @@ function buildPartyAndLocalShapes(scene, state, shapes, buckets, player) {
   return partyNames;
 }
 
-function buildEntityShapes(scene, state, shapes, buckets, player) {
+function findMountOwnerPoint(ownerUid, state, player) {
+  if (!ownerUid) return null;
+  if (player && Number(player.uid) === Number(ownerUid)) return toMapPoint(player.x, player.y);
+  for (const entity of state.entities || []) {
+    if (entity && entity.category === 'player' && Number(entity.uid) === Number(ownerUid)) return toMapPoint(entity.x, entity.y);
+  }
+  for (const member of state.partyMembers || []) {
+    if (member && Number(member.uniqueId) === Number(ownerUid)) return toMapPoint(member.x, member.y);
+  }
+  for (const local of state.localPlayers || []) {
+    if (local && Number(local.uniqueId) === Number(ownerUid)) return toMapPoint(local.x, local.y);
+  }
+  return null;
+}
+
+export function getEntityRenderPoint(entity, state, pxPerMap, player = state?.player) {
+  const point = toMapPoint(entity.x, entity.y);
+  if (!entity?.isMount || !entity.ownerUniqueId) return point;
+  const owner = findMountOwnerPoint(entity.ownerUniqueId, state, player);
+  if (!owner) return point;
+  const offset = 14 / Math.max(pxPerMap || 1, 0.0001);
+  return { x: owner.x + offset, y: owner.y };
+}
+
+function buildEntityShapes(scene, state, shapes, buckets, player, pxPerMap) {
   const filters = state.filters || {};
   const bucketSize = 64;
   const trackedPlayerNames = new Set([player?.name, ...(state.partyMembers || []).map((member) => member?.name), ...(state.localPlayers || []).map((local) => local?.name)].filter(Boolean).map((name) => String(name).toLowerCase()));
@@ -223,7 +247,7 @@ function buildEntityShapes(scene, state, shapes, buckets, player) {
     const key = getEntityKey(entity);
     const selected = state.selectedEntity === key;
     const targeted = isTargeted(player, entity.uid);
-    const point = toMapPoint(entity.x, entity.y);
+    const point = getEntityRenderPoint(entity, state, pxPerMap, player);
     const unique = entity.category === 'monster' && entity.isUnique;
     const ringRadius = entity.category === 'teleporter' || entity.category === 'unique-spawn' || entity.category === 'return-point' ? 13 : unique ? 13 : 10;
 
@@ -444,11 +468,12 @@ function destinationMarkers(state) {
   return markers;
 }
 
-export function buildMapScene(state) {
+export function buildMapScene(state, viewport) {
   const shapes = [];
   const lines = [];
   const buckets = new Map();
   const player = state.player;
+  const pxPerMap = state.view ? getPixelsPerMapUnit(state.view, viewport) : 1;
 
   // Route destination markers live below entity markers.
   for (const marker of destinationMarkers(state)) {
@@ -479,7 +504,7 @@ export function buildMapScene(state) {
   }
 
   buildPartyAndLocalShapes(null, state, shapes, buckets, player);
-  buildEntityShapes(null, state, shapes, buckets, player);
+  buildEntityShapes(null, state, shapes, buckets, player, pxPerMap);
   buildPlayerShapes(state, shapes, buckets, player);
   buildLines(state, lines);
 

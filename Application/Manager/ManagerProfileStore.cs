@@ -977,6 +977,59 @@ internal static partial class ManagerProfileStore
         }
     }
 
+    public static bool GetStreamerMode()
+    {
+        lock (SyncRoot)
+        {
+            return ReadCatalog().StreamerMode;
+        }
+    }
+
+    public static bool SaveStreamerMode(bool enabled)
+    {
+        lock (SyncRoot)
+        {
+            var catalog = ReadCatalog();
+            catalog.StreamerMode = enabled;
+            WriteCatalog(catalog);
+            return enabled;
+        }
+    }
+
+    public static string[] GetStreamerAccountIds()
+    {
+        lock (SyncRoot)
+        {
+            var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var catalog = ReadCatalog();
+            foreach (var profile in catalog.Clients.SelectMany(client => client.Profiles ?? new List<string>()))
+            {
+                if (!string.IsNullOrWhiteSpace(profile))
+                    result.Add(profile.Trim());
+            }
+
+            if (Directory.Exists(UserDirectory))
+            {
+                foreach (
+                    var path in Directory.EnumerateFiles(UserDirectory, "#autologin.json", SearchOption.AllDirectories)
+                )
+                {
+                    foreach (var account in ReadAccounts(path))
+                    {
+                        if (!string.IsNullOrWhiteSpace(account?.Username))
+                            result.Add(account.Username.Trim());
+                    }
+                }
+            }
+
+            return result
+                .Where(value => value.Length >= 3)
+                .OrderByDescending(value => value.Length)
+                .ThenBy(value => value, StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+        }
+    }
+
     private static string UserDirectory => Path.Combine(AppContext.BaseDirectory, "User");
 
     private static ProfileCatalog ReadCatalog()
@@ -1705,6 +1758,7 @@ internal static partial class ManagerProfileStore
     private sealed class ProfileCatalog
     {
         public string CustomCss { get; set; } = string.Empty;
+        public bool StreamerMode { get; set; }
         public List<ClientEntry> Clients { get; set; } = new();
     }
 

@@ -327,8 +327,31 @@ internal static class WorkerHost
 
         if (commandText.StartsWith("quest-npc-accept-all ", StringComparison.OrdinalIgnoreCase))
         {
-            var npcCode = commandText.Substring("quest-npc-accept-all ".Length).Trim();
-            return QuestInteraction.TryAcceptAll(npcCode, out var acceptAllData, out var acceptAllError)
+            var parts = commandText
+                .Substring("quest-npc-accept-all ".Length)
+                .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0)
+                return Failure(request, "An NPC code is required.");
+            var npcCode = parts[0];
+            List<uint> allowedQuestIds = null;
+            if (parts.Length > 1)
+            {
+                allowedQuestIds = new List<uint>();
+                foreach (var token in parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries))
+                {
+                    if (
+                        uint.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out var questId)
+                        && questId != 0
+                    )
+                        allowedQuestIds.Add(questId);
+                }
+            }
+            return QuestInteraction.TryAcceptAll(
+                npcCode,
+                allowedQuestIds,
+                out var acceptAllData,
+                out var acceptAllError
+            )
                 ? new WorkerResponse
                 {
                     Id = request.Id,

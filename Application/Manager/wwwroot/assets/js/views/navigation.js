@@ -23,6 +23,10 @@ function resolveView(view) {
   return { view, target };
 }
 
+function isCompactViewport() {
+  return window.matchMedia('(max-width: 900px)').matches;
+}
+
 function ensureActiveViewVisible() {
   if (viewNav.scrollWidth <= viewNav.clientWidth) return;
   const active = viewNav.querySelector('button[data-view].active');
@@ -31,15 +35,23 @@ function ensureActiveViewVisible() {
 }
 
 function applyViewState() {
+  const compact = isCompactViewport();
+  if (compact && state.peekView) {
+    restorePeekElement(state.peekView);
+    state.peekView = '';
+    if (viewPeekBackdrop) viewPeekBackdrop.hidden = true;
+    if (viewPeekBody) viewPeekBody.replaceChildren();
+  }
   const active = state.activeView;
-  const secondary = state.secondaryView && state.secondaryView !== active ? state.secondaryView : '';
-  state.secondaryView = secondary;
+  const secondary = !compact && state.secondaryView && state.secondaryView !== active ? state.secondaryView : '';
+  if (!compact) state.secondaryView = secondary;
+  const peek = compact ? '' : state.peekView;
 
   document.body.classList.toggle('split-view-active', Boolean(secondary));
-  document.body.classList.toggle('peek-view-active', Boolean(state.peekView));
+  document.body.classList.toggle('peek-view-active', Boolean(peek));
   document.body.classList.toggle('map-view-active', active === 'map' || secondary === 'map');
 
-  const visibleViews = new Set([active, secondary, state.peekView].filter(Boolean));
+  const visibleViews = new Set([active, secondary, peek].filter(Boolean));
   for (const item of getViews()) {
     const id = item.id.startsWith('view-') ? item.id.slice(5) : '';
     item.hidden = !visibleViews.has(id);
@@ -51,7 +63,7 @@ function applyViewState() {
     const id = button.dataset.view;
     const isActive = id === active;
     const isSecondary = id === secondary;
-    const isPeek = id === state.peekView;
+    const isPeek = id === peek;
     button.classList.toggle('active', isActive);
     button.classList.toggle('split', isSecondary);
     button.classList.toggle('peek', isPeek);
@@ -98,6 +110,7 @@ export function closePeek() {
 }
 
 export function togglePeekView(view) {
+  if (isCompactViewport()) return;
   if (state.peekView === view) {
     closePeek();
     return;
@@ -135,6 +148,7 @@ export function switchView(view, callbacks = {}) {
 }
 
 export function splitView(view) {
+  if (isCompactViewport()) return switchView(view);
   const target = getViews().find((item) => item.id === `view-${view}`);
   if (!target) return;
   if (state.peekView) closePeek();
@@ -181,7 +195,7 @@ export function initNavigation({
   viewNav.addEventListener('click', (event) => {
     const button = event.target.closest('button[data-view]');
     if (!button) return;
-    if (event.ctrlKey || event.metaKey) {
+    if ((event.ctrlKey || event.metaKey) && !isCompactViewport()) {
       event.preventDefault();
       splitView(button.dataset.view);
       return;
@@ -203,7 +217,7 @@ export function initNavigation({
     if (event.button === 1 && event.target.closest('button[data-view]')) event.preventDefault();
   });
   viewNav.addEventListener('auxclick', (event) => {
-    if (event.button !== 1) return;
+    if (event.button !== 1 || isCompactViewport()) return;
     const button = event.target.closest('button[data-view]');
     if (!button) return;
     event.preventDefault();
@@ -261,8 +275,9 @@ export function initNavigation({
   }
   saveUiState();
   applyViewState();
+  window.addEventListener('resize', () => applyViewState());
   if (state.selectedProfile) {
     callViewHandler(state.activeView);
-    if (state.secondaryView) callViewHandler(state.secondaryView);
+    if (state.secondaryView && !isCompactViewport()) callViewHandler(state.secondaryView);
   }
 }

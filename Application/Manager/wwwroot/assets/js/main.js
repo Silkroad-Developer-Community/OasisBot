@@ -26,10 +26,11 @@ import { initParty, refreshParty } from './views/party.js';
 import { initItemInfo } from './ui/item-info.js';
 import { initManagerPlugins, refreshPluginView } from './plugins.js';
 import { initSkillInfo } from './ui/skill-info.js';
-import { initAdvancedSettings } from './ui/advanced-settings.js';
+import { initSettings } from './ui/settings.js';
 import { initClickTolerance } from './ui/click-tolerance.js';
 import { initAuthPrompt } from './ui/auth-prompt.js';
 import { initClientOptions } from './views/client-options.js';
+import { initStreamerMode } from './ui/streamer-mode.js';
 
 const statusText = document.getElementById('status');
 const autologinSection = document.getElementById('autologin-section');
@@ -144,6 +145,7 @@ async function refreshSessionStates() {
 }
 
 async function initialize() {
+  await initStreamerMode();
   initClickTolerance();
   initAuthPrompt();
   initClientOptions();
@@ -167,7 +169,7 @@ async function initialize() {
   initQualityOfLife();
   initItemInfo();
   initSkillInfo();
-  initAdvancedSettings();
+  initSettings();
   initWorkerLogs({ onShutdown: () => clearInterval(logRefreshTimer) });
   initConsole({
     onStatusActivated: refreshProfileState,

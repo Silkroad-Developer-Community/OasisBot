@@ -1,5 +1,5 @@
 import { mapToScreen, getPixelsPerMapUnit, getViewportRect, toMapPoint } from './map-camera.js';
-import { isEntityFilterEnabled } from './map-scene.js';
+import { getEntityRenderPoint, isEntityFilterEnabled } from './map-scene.js';
 
 const LABEL_COLORS = {
   entity: '#e8eef6',
@@ -66,6 +66,7 @@ export class MapLabelOverlay {
     const seenActivityKeys = new Set();
 
     const view = state.view;
+    const pxPerMap = getPixelsPerMapUnit(view, this.viewport);
     const project = (mapX, mapY) => {
       const screen = mapToScreen(mapX, mapY, view, this.viewport);
       return { x: screen.x - rect.left, y: screen.y - rect.top };
@@ -197,7 +198,7 @@ export class MapLabelOverlay {
 
       for (const entity of state.entities || []) {
         if (!isEntityFilterEnabled(entity, filters)) continue;
-        const mapped = toMapPoint(entity.x, entity.y);
+        const mapped = getEntityRenderPoint(entity, state, pxPerMap, player);
         const point = project(mapped.x, mapped.y);
         let barHeight = 0;
         if (Number(entity.maxHp) > 0) {

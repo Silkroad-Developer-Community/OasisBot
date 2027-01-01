@@ -40,6 +40,30 @@ public class QuestLog
         }
     }
 
+    public void MarkQuestCompleted(uint questId)
+    {
+        var completed = CompletedQuests ?? System.Array.Empty<uint>();
+        if (System.Array.IndexOf(completed, questId) >= 0)
+            return;
+        var list = new System.Collections.Generic.List<uint>(completed) { questId };
+        CompletedQuests = list.ToArray();
+    }
+
+    public void UnmarkQuestCompleted(uint questId)
+    {
+        var completed = CompletedQuests;
+        if (completed == null || System.Array.IndexOf(completed, questId) < 0)
+            return;
+        var list = new System.Collections.Generic.List<uint>(completed);
+        list.Remove(questId);
+        CompletedQuests = list.ToArray();
+    }
+
+    public void MarkQuestActive(uint questId)
+    {
+        UnmarkQuestCompleted(questId);
+    }
+
     public void AbandonQuest(uint questId)
     {
         if (!ActiveQuests.ContainsKey(questId))

@@ -547,7 +547,7 @@ class BaseMapRenderer {
       this.onClientChanged?.();
     }
     this.state = state;
-    this.scene = buildMapScene(state);
+    this.scene = buildMapScene(state, this.viewport);
     this.onStateChanged?.();
     this.scheduleRender();
   }

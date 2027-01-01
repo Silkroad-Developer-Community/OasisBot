@@ -247,8 +247,18 @@ internal static class QuestInteraction
 
     public static bool TryAcceptAll(string npcCode, out object result, out string error)
     {
+        return TryAcceptAll(npcCode, null, out result, out error);
+    }
+
+    public static bool TryAcceptAll(
+        string npcCode,
+        IReadOnlyCollection<uint> allowedQuestIds,
+        out object result,
+        out string error
+    )
+    {
         result = null;
-        if (!TryAcceptAllFromNpc(npcCode, out var acceptedCount, out var accepted, out error))
+        if (!TryAcceptAllFromNpc(npcCode, allowedQuestIds, out var acceptedCount, out var accepted, out error))
             return false;
 
         result = new { Accepted = acceptedCount, Quests = accepted };
@@ -353,7 +363,13 @@ internal static class QuestInteraction
 
                 if (
                     npcError == null
-                    && !TryAcceptAllFromNpc(target.Code, out accepted, out acceptedQuests, out var npcTalkError)
+                    && !TryAcceptAllFromNpc(
+                        target.Code,
+                        target.QuestIds,
+                        out accepted,
+                        out acceptedQuests,
+                        out var npcTalkError
+                    )
                 )
                     npcError = npcTalkError;
                 else if (npcError == null)
@@ -400,11 +416,13 @@ internal static class QuestInteraction
 
     private static bool TryAcceptAllFromNpc(
         string npcCode,
+        IReadOnlyCollection<uint> allowedQuestIds,
         out int acceptedCount,
         out List<object> accepted,
         out string error
     )
     {
+        var allowedIds = allowedQuestIds != null ? new HashSet<uint>(allowedQuestIds) : null;
         acceptedCount = 0;
         accepted = new List<object>();
         error = null;
@@ -450,7 +468,7 @@ internal static class QuestInteraction
             if (dialog?.Options == null || dialog.Options.Length == 0)
                 break;
 
-            var option = FindAvailableQuestOption(dialog, questsByCode, attempted);
+            var option = FindAvailableQuestOption(dialog, questsByCode, attempted, allowedIds);
             if (option == null)
                 break;
 
@@ -639,12 +657,7 @@ internal static class QuestInteraction
             ?? Enumerable.Empty<RSBot.Core.Objects.Quests.ActiveQuest>();
         foreach (var activeQuest in activeQuests)
         {
-            if (
-                activeQuest.Status == RSBot.Core.Objects.Quests.QuestStatus.Cancelled
-                || activeQuest.Status == RSBot.Core.Objects.Quests.QuestStatus.Completed
-                || activeQuest.Status == RSBot.Core.Objects.Quests.QuestStatus.CompletedXTimes
-                || activeQuest.Status == RSBot.Core.Objects.Quests.QuestStatus.Unavailable
-            )
+            if (!IsReadyForDelivery(activeQuest.Status))
                 continue;
 
             var questCode = activeQuest.Quest?.CodeName ?? string.Empty;
@@ -922,17 +935,17 @@ internal static class QuestInteraction
                 continue;
 
             var activeQuest = GetActiveQuest(reference.ID);
-            if (
-                activeQuest == null
-                || activeQuest.Value.Status == RSBot.Core.Objects.Quests.QuestStatus.Cancelled
-                || activeQuest.Value.Status == RSBot.Core.Objects.Quests.QuestStatus.Completed
-                || activeQuest.Value.Status == RSBot.Core.Objects.Quests.QuestStatus.CompletedXTimes
-                || activeQuest.Value.Status == RSBot.Core.Objects.Quests.QuestStatus.Unavailable
-            )
+            if (activeQuest == null || !IsReadyForDelivery(activeQuest.Value.Status))
                 continue;
             return option;
         }
         return null;
+    }
+
+    private static bool IsReadyForDelivery(RSBot.Core.Objects.Quests.QuestStatus status)
+    {
+        return status == RSBot.Core.Objects.Quests.QuestStatus.CompletedButNotSupplied
+            || status == RSBot.Core.Objects.Quests.QuestStatus.CompletedByUserButNotSupplied;
     }
 
     private static RSBot.Core.Objects.Quests.ActiveQuest? GetActiveQuest(uint questId)
@@ -999,7 +1012,8 @@ internal static class QuestInteraction
     private static QuestDialogOption FindAvailableQuestOption(
         QuestDialogSnapshot dialog,
         IReadOnlyDictionary<string, RSBot.Core.Client.ReferenceObjects.RefQuest> questsByCode,
-        HashSet<string> attempted
+        HashSet<string> attempted,
+        HashSet<uint> allowedQuestIds
     )
     {
         foreach (var option in dialog.Options)
@@ -1011,6 +1025,8 @@ internal static class QuestInteraction
                 ? option.Key.Substring(3)
                 : option.Key;
             if (!questsByCode.TryGetValue(code, out var reference) || reference == null)
+                continue;
+            if (allowedQuestIds != null && !allowedQuestIds.Contains(reference.ID))
                 continue;
             if (IsQuestActiveOrCompleted(reference.ID))
                 continue;

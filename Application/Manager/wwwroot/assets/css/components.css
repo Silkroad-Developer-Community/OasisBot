@@ -320,23 +320,23 @@
 
 /* Advanced settings */
 .sidebar-actions { display: flex; align-items: stretch; gap: 8px; }
-.sidebar-actions #advanced-settings { width: 34px; flex: 0 0 34px; padding: 0; }
+.sidebar-actions #settings { width: 34px; flex: 0 0 34px; padding: 0; }
 .sidebar-actions #shutdown-manager { flex: 1 1 auto; min-width: 0; }
 #profile-sidebar.collapsed .sidebar-actions { flex-direction: column; }
-#profile-sidebar.collapsed .sidebar-actions #advanced-settings { width: 100%; flex-basis: auto; }
-.advanced-settings-card { width: min(760px, 100%); }
-.advanced-settings-body { gap: 16px; }
-.advanced-settings-section { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
-.advanced-settings-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.advanced-settings-section-head h4 { margin: 0; }
-.advanced-settings-section-head .muted { font-size: 11px; }
-.advanced-settings-field { gap: 7px; }
-.advanced-settings-field textarea { width: 100%; min-height: 340px; padding: 12px; resize: vertical; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: 12px/1.55 ui-monospace, monospace; tab-size: 2; }
-.advanced-settings-field textarea:focus-visible { outline: 2px solid var(--accent-border); outline-offset: 1px; }
-.advanced-settings-status { min-height: 1.4em; margin: 0; color: var(--muted); font-size: 12px; }
-.advanced-settings-actions { margin-top: 0; justify-content: flex-end; }
+#profile-sidebar.collapsed .sidebar-actions #settings { width: 100%; flex-basis: auto; }
+.settings-card { width: min(760px, 100%); }
+.settings-body { gap: 16px; }
+.settings-section { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-2); }
+.settings-section-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.settings-section-head h4 { margin: 0; }
+.settings-section-head .muted { font-size: 11px; }
+.settings-field { gap: 7px; }
+.settings-field textarea { width: 100%; min-height: 340px; padding: 12px; resize: vertical; border: 1px solid var(--border-strong); border-radius: var(--radius-sm); background: var(--surface); color: var(--text); font: 12px/1.55 ui-monospace, monospace; tab-size: 2; }
+.settings-field textarea:focus-visible { outline: 2px solid var(--accent-border); outline-offset: 1px; }
+.settings-status { min-height: 1.4em; margin: 0; color: var(--muted); font-size: 12px; }
+.settings-actions { margin-top: 0; justify-content: flex-end; }
 @media (max-width: 700px) {
-  .advanced-settings-field textarea { min-height: 240px; }
+  .settings-field textarea { min-height: 240px; }
 }
 
 .item-hover-tooltip { position: fixed; z-index: 5000; width: min(380px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: hidden; display: grid; gap: 8px; padding: 10px 11px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); color: var(--text); box-shadow: var(--shadow); font-size: 11px; line-height: 1.45; pointer-events: none; }
@@ -388,7 +388,7 @@
 .item-info-modal-body { min-width: 0; }
 .context-menu { min-width: min(195px, calc(100vw - 16px)); max-width: calc(100vw - 16px); }
 .icon-select-menu { min-width: min(220px, calc(100vw - 24px)); max-width: calc(100vw - 16px); }
-.item-info-skill-properties, .map-info-grid, .advanced-settings-section { min-width: 0; }
+.item-info-skill-properties, .map-info-grid, .settings-section { min-width: 0; }
 .setup-form, .listbox, .listbox-items { min-width: 0; max-width: 100%; }
 
 @media (max-width: 700px) {
@@ -400,8 +400,8 @@
   .client-options-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 10px; padding: 8px 0; }
   .client-options-name, .client-options-scope { grid-column: 1 / -1; }
   .client-options-type { white-space: normal; }
-  .advanced-settings-actions { justify-content: stretch; }
-  .advanced-settings-actions button { flex: 1 1 auto; }
+  .settings-actions { justify-content: stretch; }
+  .settings-actions button { flex: 1 1 auto; }
 }
 
 @media (max-width: 480px) {

@@ -334,11 +334,7 @@ function isReadyForDelivery(quest) {
 }
 
 function isTurnInCandidate(quest) {
-  if (isReadyForDelivery(quest)) return true;
-  const target = quest?.npcTarget;
-  if (!target?.hasPosition) return false;
-  const distance = Number(target.distance);
-  return Number.isFinite(distance) && distance <= 30;
+  return isReadyForDelivery(quest);
 }
 
 function updateCompleteAllButton(quests) {
@@ -389,7 +385,8 @@ async function takeAllAvailable() {
   for (const quest of quests) {
     const target = quest?.npcTarget;
     if (!target?.code || !target.hasPosition) continue;
-    if (!groups.has(target.code)) groups.set(target.code, target);
+    if (!groups.has(target.code)) groups.set(target.code, { target, questIds: [] });
+    if (Number(quest?.id) > 0) groups.get(target.code).questIds.push(Number(quest.id));
   }
   if (!groups.size) {
     setMessage('No available quest NPCs in this region.');
@@ -402,7 +399,8 @@ async function takeAllAvailable() {
   const errors = [];
   try {
     let index = 0;
-    for (const [code, target] of groups) {
+    for (const [code, group] of groups) {
+      const target = group.target;
       index++;
       const name = target.name || code;
       try {
@@ -411,7 +409,7 @@ async function takeAllAvailable() {
         setMessage(`Take all: talking to ${name}...`);
         const response = await api(`/v1/profiles/${encodeURIComponent(profile)}/quests/accept-all`, {
           method: 'POST',
-          body: JSON.stringify({ npcCode: code })
+          body: JSON.stringify({ npcCode: code, questIds: group.questIds })
         });
         const accepted = Number(response?.data?.accepted || 0);
         acceptedTotal += accepted;
