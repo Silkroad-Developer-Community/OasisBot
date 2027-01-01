@@ -488,6 +488,30 @@ function createShopProductCard(item, selectedGroup) {
   shopCodeElement.title = shopCodeText;
   info.append(shopCodeElement);
 
+  const prices = Array.isArray(item.prices) ? item.prices : [];
+  if (prices.length) {
+    const priceList = document.createElement('div');
+    priceList.className = 'items-shop-prices';
+    for (const price of prices) {
+      const amount = Number(price.amount) || 0;
+      const currency = price.currency || `Currency ${price.paymentType || ''}`.trim();
+      const label = `${amount.toLocaleString()} ${currency}`;
+      const priceElement = createTextElement('span', 'items-shop-price', label);
+      priceElement.title = `Price: ${label}`;
+      if (price.paymentType) {
+        const priceIcon = document.createElement('img');
+        priceIcon.className = 'items-shop-price-icon';
+        priceIcon.alt = '';
+        priceIcon.loading = 'lazy';
+        priceIcon.src = `/v1/profiles/${encodeURIComponent(state.selectedProfile)}/items/currency-icon/${price.paymentType}`;
+        priceIcon.addEventListener('error', () => priceIcon.remove());
+        priceElement.prepend(priceIcon);
+      }
+      priceList.append(priceElement);
+    }
+    info.append(priceList);
+  }
+
   const maxStack = Math.max(1, Math.trunc(Number(item.maxStack) || 1));
   const remainderMax = maxStack > 1 ? maxStack - 1 : 0;
   const split = splitQuantity(getShoppingQuantity(item.packageCodeName), maxStack);

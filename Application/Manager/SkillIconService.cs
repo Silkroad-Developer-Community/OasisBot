@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
@@ -64,7 +64,10 @@ internal static class SkillIconService
         if (normalized.Length == 0 || normalized.Contains("..", StringComparison.Ordinal) || normalized.Contains(':'))
             return null;
 
-        if (!normalized.StartsWith("icon\\", StringComparison.OrdinalIgnoreCase))
+        if (
+            !normalized.StartsWith("icon\\", StringComparison.OrdinalIgnoreCase)
+            && !normalized.StartsWith("interface\\", StringComparison.OrdinalIgnoreCase)
+        )
             normalized = "icon\\" + normalized;
 
         return normalized;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
@@ -283,6 +283,59 @@ internal static class ShopCatalogService
             Rarity = rarity,
             ItemType = itemType ?? string.Empty,
             SlotIndex = item.SlotIndex,
+            Prices = item
+                .Prices.OrderBy(price => price.PaymentType)
+                .Select(price => new ShopCatalogPrice
+                {
+                    PaymentType = price.PaymentType,
+                    Currency = GetCurrencyName(price.PaymentType),
+                    Amount = price.Amount,
+                })
+                .ToArray(),
+        };
+    }
+
+    public static string GetCurrencyIconFile(int paymentType)
+    {
+        return paymentType switch
+        {
+            1 => "item\\etc\\etc_gold.ddj",
+            2 => "interface\\Mall\\Mall_silk_icon.ddj",
+            8 => "item\\etc\\GUILD_CREST_USER.ddj",
+            32 => "interface\\Guild\\gil_honor_medals.ddj",
+            64 => "item\\etc\\sd_token_copper.ddj",
+            128 => "item\\etc\\sd_token_steel.ddj",
+            256 => "item\\etc\\sd_token_silver.ddj",
+            512 => "item\\etc\\sd_token_gold.ddj",
+            1024 => "item\\etc\\honor_medals.ddj",
+            8192 => "item\\etc\\level_token_01.ddj",
+            16384 => "item\\etc\\level_token_02.ddj",
+            32768 => "item\\etc\\level_token_03.ddj",
+            65536 => "item\\etc\\survival_arena_pt_coin.ddj",
+            131072 => "item\\etc\\survival_arena_sl_coin.ddj",
+            _ => null,
+        };
+    }
+
+    private static string GetCurrencyName(int paymentType)
+    {
+        return paymentType switch
+        {
+            1 => "Gold",
+            2 => "Silk",
+            8 => "Guild Points",
+            32 => "Honor Points",
+            64 => "Copper Coin",
+            128 => "Iron Coin",
+            256 => "Silver Coin",
+            512 => "Gold Coin",
+            1024 => "Arena Coin",
+            8192 => "Monk's Token",
+            16384 => "Soldier's Token",
+            32768 => "General's Token",
+            65536 => "Survival Arena Coin",
+            131072 => "Survival Arena Coin",
+            _ => $"Currency {paymentType}",
         };
     }
 
@@ -310,6 +363,7 @@ internal static class ShopCatalogService
         var mappingTabRows = ReadRows(fileSystem, "RefMappingShopWithTab.txt");
         var scrapRows = ReadRows(fileSystem, "RefScrapOfPackageItem.txt");
         var goodsRows = ReadRows(fileSystem, "RefShopGoods.txt");
+        var priceRows = ReadRows(fileSystem, "RefPricePolicyOfItem.txt");
 
         var groups = new List<RawGroup>();
         foreach (var row in groupRows)
@@ -409,6 +463,21 @@ internal static class ShopCatalogService
             };
         }
 
+        var pricesByPackage = new Dictionary<string, List<RawPrice>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in priceRows)
+        {
+            if (!IsActiveRow(row))
+                continue;
+            var package = GetString(row, 2);
+            if (string.IsNullOrWhiteSpace(package) || !TryGetLong(row, 5, out var price) || price <= 0)
+                continue;
+            var paymentType = GetInt(row, 3);
+            if (!pricesByPackage.TryGetValue(package, out var list))
+                pricesByPackage[package] = list = new List<RawPrice>();
+            if (list.All(item => item.PaymentType != paymentType))
+                list.Add(new RawPrice { PaymentType = paymentType, Amount = price });
+        }
+
         var goodsByTab = new Dictionary<string, List<RawGood>>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in goodsRows)
         {
@@ -422,12 +491,14 @@ internal static class ShopCatalogService
                 continue;
             if (!goodsByTab.TryGetValue(tabCode, out var list))
                 goodsByTab[tabCode] = list = new List<RawGood>();
+            pricesByPackage.TryGetValue(package, out var prices);
             list.Add(
                 new RawGood
                 {
                     PackageCodeName = package,
                     ItemCodeName = scrap.ItemCodeName,
                     SlotIndex = GetInt(row, 4),
+                    Prices = prices ?? new List<RawPrice>(),
                 }
             );
         }
@@ -602,6 +673,11 @@ internal static class ShopCatalogService
         return int.TryParse(GetString(row, index), out var value) ? value : 0;
     }
 
+    private static bool TryGetLong(string[] row, int index, out long value)
+    {
+        return long.TryParse(GetString(row, index), out value);
+    }
+
     private sealed class CategoryAggregate
     {
         public string Category { get; set; }
@@ -658,10 +734,17 @@ internal static class ShopCatalogService
         public byte OptLevel { get; set; }
     }
 
+    private sealed class RawPrice
+    {
+        public int PaymentType { get; set; }
+        public long Amount { get; set; }
+    }
+
     private sealed class RawGood
     {
         public string PackageCodeName { get; set; }
         public string ItemCodeName { get; set; }
         public int SlotIndex { get; set; }
+        public List<RawPrice> Prices { get; set; } = new();
     }
 }

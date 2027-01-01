@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Net;
 
@@ -49,6 +49,23 @@ internal static class ItemsEndpoints
         {
             var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
             return ManagerApiResponses.Json(HttpStatusCode.OK, ShopCatalogService.GetCatalog(profile));
+        });
+
+        router.MapGet("/v1/profiles/{profile}/items/currency-icon/{paymentType}", context =>
+        {
+            var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            if (!int.TryParse(context.RouteValue("paymentType"), out var paymentType))
+                return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Currency icon was not found.");
+
+            var iconFile = ShopCatalogService.GetCurrencyIconFile(paymentType);
+            if (string.IsNullOrWhiteSpace(iconFile))
+                return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Currency icon was not found.");
+
+            var bytes = SkillIconService.GetIconWebPByPath(profile, iconFile);
+            if (bytes == null || bytes.Length == 0)
+                return ManagerApiResponses.Error(HttpStatusCode.NotFound, "Currency icon is unavailable.");
+
+            return ManagerApiResponses.Bytes(bytes, "image/webp");
         });
 
         router.MapGet("/v1/profiles/{profile}/items/info/{itemId}", context =>

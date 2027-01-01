@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Text.Json;
 
@@ -175,6 +175,14 @@ internal sealed class ShopCatalogItem
     public int Rarity { get; set; }
     public string ItemType { get; set; }
     public int SlotIndex { get; set; }
+    public ShopCatalogPrice[] Prices { get; set; } = Array.Empty<ShopCatalogPrice>();
+}
+
+internal sealed class ShopCatalogPrice
+{
+    public int PaymentType { get; set; }
+    public string Currency { get; set; }
+    public long Amount { get; set; }
 }
 
 internal sealed class NpcShopResponse
