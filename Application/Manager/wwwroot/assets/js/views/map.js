@@ -1,5 +1,5 @@
 import { api, saveProfileConfig } from '../api.js';
-import { state, findClientForProfile, findSessionForProfile } from '../state.js';
+import { state, findClientForProfile, findSessionForProfile, isNavMeshEnabledForProfile } from '../state.js';
 import { createContextMenu } from '../ui/context-menu.js';
 import { renderSm2Text } from '../ui/sm2.js';
 import { attachItemTooltip } from '../ui/item-tooltip.js';
@@ -75,6 +75,12 @@ const npcPanelSubtitle = document.getElementById('map-npc-panel-subtitle');
 const npcPanelStatus = document.getElementById('map-npc-panel-status');
 const npcPanelContent = document.getElementById('map-npc-panel-content');
 const npcPanelCloseButton = document.getElementById('map-npc-panel-close');
+const pathPanel = document.getElementById('map-path-panel');
+const pathPanelTitle = document.getElementById('map-path-panel-title');
+const pathPanelSubtitle = document.getElementById('map-path-panel-subtitle');
+const pathPanelStatus = document.getElementById('map-path-panel-status');
+const pathPanelContent = document.getElementById('map-path-panel-content');
+const pathPanelCloseButton = document.getElementById('map-path-panel-close');
 const inspectorPanel = document.getElementById('map-inspector-panel');
 const inspectorTitle = document.getElementById('map-inspector-title');
 const inspectorSubtitle = document.getElementById('map-inspector-subtitle');
@@ -174,6 +180,14 @@ let inspectorData = null;
 let inspectorRequestId = 0;
 let inspectorProfile = '';
 let inspectorLoader = null;
+let pathfinderEnabled = false;
+let pathfinderActiveNode = 'a';
+let pathfinderNodes = { a: null, b: null };
+let pathfinderMode = 'navmesh';
+let pathfinderResult = null;
+let pathfinderError = '';
+let pathfinderLoading = false;
+let pathfinderRequestId = 0;
 
 let renderer = null;
 let dataSource = createHttpMapDataSource();
@@ -976,6 +990,7 @@ export function openPlayerInspector(title, subtitle, loader, profile = state.sel
 async function openInspector(title, subtitle, dataOrLoader, profile = state.selectedProfile) {
   if (!inspectorPanel) return;
   closeNpcPanel();
+  closePathPanel();
   const requestId = ++inspectorRequestId;
   inspectorProfile = profile || state.selectedProfile || '';
   const loader = typeof dataOrLoader === 'function' ? dataOrLoader : null;
@@ -1573,6 +1588,7 @@ function createNpcItemIcon(itemId) {
 function showNpcPanel(code, service, name) {
   if (!npcPanel) return;
   closeInspector();
+  closePathPanel();
   activeNpcPanel = { code, service, name: name || code };
   npcPanel.hidden = false;
   if (mapLayout) mapLayout.classList.add('has-npc-panel');
@@ -2124,6 +2140,7 @@ async function fetchMapState() {
 
 export async function refreshMap() {
   if (!mapSection) return;
+  syncNavmeshControls();
   const profile = state.selectedProfile || '';
   void loadStaticPoints(profile);
   void loadDungeonLayers(profile);
@@ -2155,6 +2172,7 @@ export async function refreshMap() {
     hasLoadedState = false;
     selectedEntity = null;
     clearRoute();
+    resetPathfinderState();
     refreshRendererState();
     return;
   }
@@ -2188,6 +2206,7 @@ export async function refreshMap() {
     hasLoadedState = false;
     selectedEntity = null;
     clearRoute();
+    resetPathfinderState();
     view = getStoredMapView(profile) || previousView || defaultMapView();
     if (previousView) view.zoom = previousView.zoom;
     updateMapLayerChip();
@@ -2251,6 +2270,7 @@ function buildRendererState() {
     activeRoute: liveMatches ? activeRoute : null,
     navmeshObjects,
     navmeshEdges,
+    pathfinder: buildPathfinderRenderState(),
     showLabels: showLabelsToggle ? showLabelsToggle.checked : true,
     showGrid: showGridToggle ? showGridToggle.checked : true,
     showNavmesh: Boolean(showNavmeshToggle?.checked),
@@ -2290,8 +2310,22 @@ function clearNavmesh() {
   refreshRendererState();
 }
 
+function syncNavmeshControls() {
+  const enabled = Boolean(state.selectedProfile) && isNavMeshEnabledForProfile(state.selectedProfile);
+  if (showNavmeshToggle) {
+    showNavmeshToggle.disabled = !enabled;
+    showNavmeshToggle.title = enabled ? '' : 'Enable NavMesh generation for this client in client settings';
+    if (!enabled) showNavmeshToggle.checked = false;
+  }
+  if (!enabled) {
+    clearTimeout(navmeshTimer);
+    navmeshTimer = null;
+    if (navmeshObjects.length || navmeshEdges.length || navmeshKey) clearNavmesh();
+  }
+}
+
 function scheduleNavmeshRefresh() {
-  if (!showNavmeshToggle?.checked) return;
+  if (!showNavmeshToggle?.checked || !isNavMeshEnabledForProfile(state.selectedProfile)) return;
   clearTimeout(navmeshTimer);
   if (view.zoom < NAVMESH_MIN_ZOOM) {
     if (navmeshObjects.length || navmeshEdges.length || navmeshKey) clearNavmesh();
@@ -2304,7 +2338,12 @@ function scheduleNavmeshRefresh() {
 }
 
 async function refreshNavmesh() {
-  if (!showNavmeshToggle?.checked || !state.selectedProfile || view.zoom < NAVMESH_MIN_ZOOM) {
+  if (
+    !showNavmeshToggle?.checked ||
+    !state.selectedProfile ||
+    !isNavMeshEnabledForProfile(state.selectedProfile) ||
+    view.zoom < NAVMESH_MIN_ZOOM
+  ) {
     clearNavmesh();
     return;
   }
@@ -2362,6 +2401,460 @@ function clearSelection() {
   refreshRendererState();
 }
 
+function closePathPanel() {
+  if (pathPanel) pathPanel.hidden = true;
+  if (mapLayout) mapLayout.classList.remove('has-path-panel');
+}
+
+function describePathNode(point) {
+  return point ? `(${formatCoord(point.x)}, ${formatCoord(point.y)} · R${point.region})` : 'not set';
+}
+
+function getPathfinderSubtitle() {
+  return `A ${describePathNode(pathfinderNodes.a)} → B ${describePathNode(pathfinderNodes.b)}`;
+}
+
+function getPathfinderModeLabel(mode = pathfinderMode) {
+  return mode === 'navlink' ? 'NavLink' : 'NavMesh';
+}
+
+function renderPathPanel() {
+  if (!pathPanel || pathPanel.hidden) return;
+  const modeLabel = getPathfinderModeLabel();
+  if (pathPanelTitle) pathPanelTitle.textContent = `Pathfinder · ${modeLabel}`;
+  if (pathPanelSubtitle) pathPanelSubtitle.textContent = getPathfinderSubtitle();
+
+  const steps = Array.isArray(pathfinderResult?.steps) ? pathfinderResult.steps : [];
+  const commands = Array.isArray(pathfinderResult?.commands) ? pathfinderResult.commands : [];
+  const distance = Number(pathfinderResult?.distance || 0);
+  const bothNodes = Boolean(pathfinderNodes.a && pathfinderNodes.b);
+
+  let statusText = '';
+  if (pathfinderError) statusText = pathfinderError;
+  else if (pathfinderLoading) statusText = `Calculating ${modeLabel} path...`;
+  else if (!bothNodes) statusText = `Select node ${!pathfinderNodes.a ? 'A' : 'B'} (press ${!pathfinderNodes.a ? 'A' : 'B'}, then click the map)`;
+  else statusText = `${commands.length} navigation command${commands.length === 1 ? '' : 's'}${distance > 0 ? ` · ${Math.round(distance / 10)} m` : ''}`;
+  if (pathPanelStatus) pathPanelStatus.textContent = statusText;
+
+  if (!pathPanelContent) return;
+  pathPanelContent.replaceChildren();
+
+  const summary = createElement('div', 'map-path-summary');
+  const addSummaryRow = (label, value) => {
+    const row = createElement('div', 'map-path-summary-row');
+    row.append(createElement('span', 'map-path-summary-label', label), createElement('span', '', value));
+    summary.append(row);
+  };
+  addSummaryRow('Routing', modeLabel);
+  addSummaryRow('Node A', describePathNode(pathfinderNodes.a));
+  addSummaryRow('Node B', describePathNode(pathfinderNodes.b));
+  if (pathfinderResult) {
+    addSummaryRow('Points', String(steps.length));
+    addSummaryRow('Commands', String(commands.length));
+  }
+  pathPanelContent.append(summary);
+
+  if (pathfinderError) {
+    pathPanelContent.append(createElement('div', 'map-path-empty', pathfinderError));
+    return;
+  }
+  if (!bothNodes) {
+    pathPanelContent.append(createElement('div', 'map-path-empty', 'Press A to select node A or B to select node B, then click the map to place it. Press C to clear both nodes. Press V to switch routing mode.'));
+    return;
+  }
+  if (pathfinderLoading && !pathfinderResult) {
+    pathPanelContent.append(createElement('div', 'map-path-empty', `Calculating ${modeLabel} path...`));
+    return;
+  }
+
+  pathPanelContent.append(createElement('div', 'map-path-section-title', `Navigation commands (${commands.length})`));
+  if (!commands.length) {
+    pathPanelContent.append(createElement('div', 'map-path-empty', 'No navigation commands were returned for this path.'));
+  } else {
+    const list = createElement('div', 'map-path-list');
+    commands.forEach((command, index) => {
+      const text = String(command || '');
+      const isTeleport = text.toLowerCase().startsWith('teleport ');
+      const row = createElement('div', `map-path-step map-path-command${isTeleport ? ' is-teleport' : ''}`);
+      row.append(createElement('span', 'map-path-step-index', String(index + 1)), createElement('span', 'map-path-step-coords map-path-step-code', text), createElement('span', 'map-path-step-meta', isTeleport ? 'teleport' : 'move'));
+      list.append(row);
+    });
+    pathPanelContent.append(list);
+  }
+
+  if (steps.length) {
+    const details = document.createElement('details');
+    details.className = 'map-path-points';
+    const summaryElement = document.createElement('summary');
+    summaryElement.textContent = `Route points (${steps.length})`;
+    details.append(summaryElement);
+    const list = createElement('div', 'map-path-list');
+    steps.forEach((step, index) => {
+      if (!step) return;
+      const x = Number(step.x);
+      const y = Number(step.y);
+      const z = Number(step.z || 0);
+      const region = Number(step.region || 0);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+      const isTeleport = String(step.type || '').toLowerCase() === 'teleport';
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = `map-path-step${isTeleport ? ' is-teleport' : ''}`;
+      row.title = 'Center map on this point';
+      row.addEventListener('click', () => {
+        const point = toMapPoint(x, y);
+        centerOnPoint(point.x, point.y);
+      });
+      const badge = createElement('span', 'map-path-step-index', isTeleport ? 'TP' : index === 0 ? 'A' : index === steps.length - 1 ? 'B' : String(index));
+      const coords = createElement('span', 'map-path-step-coords');
+      coords.append(
+        createElement('div', '', `${formatCoord(x)}, ${formatCoord(y)} · ${formatCoord(z)}`),
+        createElement('div', 'map-path-step-meta', `Region ${region}${isTeleport && step.npc ? ` · ${step.npc}${step.dest ? ` → ${step.dest}` : ''}` : ''}`)
+      );
+      row.append(badge, coords, createElement('span', 'map-path-step-meta', isTeleport ? 'teleport' : ''));
+      list.append(row);
+    });
+    details.append(list);
+    pathPanelContent.append(details);
+  }
+}
+
+function showPathPanel() {
+  if (!pathPanel) return;
+  closeNpcPanel();
+  closeInspector();
+  pathPanel.hidden = false;
+  if (mapLayout) mapLayout.classList.add('has-path-panel');
+  renderPathPanel();
+}
+
+function updatePathfinderStatus() {
+  if (!pathfinderEnabled) return;
+  const activeLabel = pathfinderActiveNode === 'a' ? 'A' : 'B';
+  const aSet = pathfinderNodes.a ? 'set' : 'empty';
+  const bSet = pathfinderNodes.b ? 'set' : 'empty';
+  let info = '';
+  const modeLabel = getPathfinderModeLabel();
+  if (pathfinderLoading) info = ' · calculating...';
+  else if (pathfinderError) info = ` · ${pathfinderError}`;
+  else if (pathfinderResult) {
+    const count = Array.isArray(pathfinderResult.commands) ? pathfinderResult.commands.length : 0;
+    const distance = Number(pathfinderResult.distance || 0);
+    info = ` · ${count} command${count === 1 ? '' : 's'}${distance > 0 ? ` · ${Math.round(distance / 10)} m` : ''}`;
+  }
+  setStatus(`Pathfinder (${modeLabel}) · node ${activeLabel} selected · A:${aSet} B:${bSet}${info} · click map to place · A/B select · C clear · V switch mode`, true);
+}
+
+function getPathfinderRenderGeometry() {
+  const geometry = { walkSegments: [], teleportSegments: [] };
+  const steps = Array.isArray(pathfinderResult?.steps) ? pathfinderResult.steps : [];
+  let current = [];
+  let lastPoint = null;
+  const flush = () => {
+    if (current.length >= 2) geometry.walkSegments.push(current);
+    current = [];
+  };
+  for (const step of steps) {
+    if (!step) continue;
+    const x = Number(step.x);
+    const y = Number(step.y);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    const point = toMapPoint(x, y);
+    const isTeleport = String(step.type || '').toLowerCase() === 'teleport';
+    if (isTeleport) {
+      flush();
+      const hasSource = step.sourceX !== undefined && step.sourceX !== null && step.sourceY !== undefined && step.sourceY !== null;
+      const from = hasSource ? toMapPoint(Number(step.sourceX), Number(step.sourceY)) : lastPoint;
+      if (from && Number.isFinite(from.x) && Number.isFinite(from.y)) {
+        geometry.teleportSegments.push({ from, to: point });
+      }
+      lastPoint = point;
+      continue;
+    }
+    if (current.length) {
+      const previous = current[current.length - 1];
+      if (Math.hypot(previous.x - point.x, previous.y - point.y) < 0.01) {
+        lastPoint = point;
+        continue;
+      }
+    }
+    current.push(point);
+    lastPoint = point;
+  }
+  flush();
+
+  if (!geometry.walkSegments.length && !geometry.teleportSegments.length && Array.isArray(pathfinderResult?.points)) {
+    const points = pathfinderResult.points
+      .map((point) => ({ x: Number(point?.x), y: Number(point?.y) }))
+      .filter((point) => Number.isFinite(point.x) && Number.isFinite(point.y))
+      .map((point) => toMapPoint(point.x, point.y));
+    if (points.length >= 2) geometry.walkSegments.push(points);
+  }
+  return geometry;
+}
+
+function buildPathfinderRenderState() {
+  return {
+    enabled: pathfinderEnabled,
+    activeNode: pathfinderActiveNode,
+    a: pathfinderNodes.a,
+    b: pathfinderNodes.b,
+    ...getPathfinderRenderGeometry()
+  };
+}
+
+function resetPathfinderState() {
+  pathfinderEnabled = false;
+  pathfinderActiveNode = 'a';
+  pathfinderNodes = { a: null, b: null };
+  pathfinderResult = null;
+  pathfinderError = '';
+  pathfinderLoading = false;
+  pathfinderRequestId++;
+  closePathPanel();
+}
+
+function normalizeNavLinkSteps(rawSteps) {
+  return (Array.isArray(rawSteps) ? rawSteps : [])
+    .map((step) => ({
+      ...step,
+      type: String(step?.type || step?.edgeType || 'walk').toLowerCase(),
+      x: Number(step?.x),
+      y: Number(step?.y),
+      z: Number(step?.z || 0),
+      region: Number(step?.region || 0),
+      npc: step?.npc || '',
+      dest: Number(step?.dest || 0)
+    }))
+    .filter((step) => Number.isFinite(step.x) && Number.isFinite(step.y));
+}
+
+function buildNavLinkCommands(steps, start, target) {
+  const commands = [];
+  let last = start
+    ? {
+        x: Number(start.x) || 0,
+        y: Number(start.y) || 0,
+        z: Number(start.z) || 0,
+        region: Number(start.region) || 0
+      }
+    : null;
+  let distance = 0;
+  const addMove = (point) => {
+    if (!last) {
+      last = point;
+      return;
+    }
+    const segment = Math.hypot(point.x - last.x, point.y - last.y);
+    distance += segment;
+    if (segment >= 1) {
+      const regionX = point.region & 0xff;
+      const regionY = (point.region >> 8) & 0xff;
+      commands.push(`move ${point.x} ${point.y} ${point.z || 0} ${regionX} ${regionY}`);
+    }
+    last = point;
+  };
+
+  for (const step of steps) {
+    if (step.type === 'teleport') {
+      if (step.dest > 0 && step.npc) commands.push(`teleport ${step.npc} ${step.dest}`);
+      last = { x: step.x, y: step.y, z: step.z, region: step.region };
+      continue;
+    }
+    addMove(step);
+  }
+  if (target) {
+    addMove({
+      x: Number(target.x) || 0,
+      y: Number(target.y) || 0,
+      z: Number(target.z) || 0,
+      region: Number(target.region) || 0
+    });
+  }
+  return { commands, distance };
+}
+
+function setPathfinderNode(slot, point) {
+  pathfinderNodes[slot] = {
+    x: Number(point.x),
+    y: Number(point.y),
+    region: Number(point.region) || 0
+  };
+  pathfinderResult = null;
+  pathfinderError = '';
+  pathfinderLoading = false;
+  pathfinderRequestId++;
+  refreshRendererState();
+  showPathPanel();
+  updatePathfinderStatus();
+  if (pathfinderNodes.a && pathfinderNodes.b) void calculatePathfinderPath();
+}
+
+async function calculatePathfinderPath() {
+  if (!pathfinderNodes.a || !pathfinderNodes.b || !state.selectedProfile) return;
+  if (pathfinderMode === 'navmesh' && !isNavMeshEnabledForProfile(state.selectedProfile)) {
+    pathfinderResult = null;
+    pathfinderError = 'NavMesh is disabled for this client. Press V to switch to NavLink pathing.';
+    pathfinderLoading = false;
+    refreshRendererState();
+    renderPathPanel();
+    updatePathfinderStatus();
+    return;
+  }
+  const requestId = ++pathfinderRequestId;
+  pathfinderLoading = true;
+  pathfinderError = '';
+  pathfinderResult = null;
+  renderPathPanel();
+  updatePathfinderStatus();
+  refreshRendererState();
+  try {
+    if (pathfinderMode === 'navlink') {
+      const response = await dataSource.requestNavigationPath(
+        pathfinderNodes.a,
+        pathfinderNodes.b,
+        state.selectedProfile
+      );
+      if (requestId !== pathfinderRequestId) return;
+      const data = response?.data ?? response;
+      if (data?.success === false) {
+        throw new Error(data.error || 'No NavLink path was found between A and B.');
+      }
+      const steps = normalizeNavLinkSteps(data?.steps);
+      if (!steps.length) {
+        pathfinderResult = null;
+        pathfinderError = 'No NavLink path was found between A and B.';
+      } else {
+        const start = {
+          x: Number(pathfinderNodes.a.x) || 0,
+          y: Number(pathfinderNodes.a.y) || 0,
+          z: Number(pathfinderNodes.a.z) || 0,
+          region: Number(pathfinderNodes.a.region) || 0
+        };
+        const first = steps[0];
+        if (!first || Math.hypot(first.x - start.x, first.y - start.y) >= 1) {
+          steps.unshift({
+            type: 'walk',
+            x: start.x,
+            y: start.y,
+            z: start.z,
+            region: start.region,
+            npc: '',
+            dest: 0
+          });
+        }
+        const target = {
+          x: Number(pathfinderNodes.b.x) || 0,
+          y: Number(pathfinderNodes.b.y) || 0,
+          z: Number(pathfinderNodes.b.z) || 0,
+          region: Number(pathfinderNodes.b.region) || 0
+        };
+        const last = steps[steps.length - 1];
+        if (!last || Math.hypot(last.x - target.x, last.y - target.y) >= 1) {
+          steps.push({
+            type: 'walk',
+            x: target.x,
+            y: target.y,
+            z: target.z,
+            region: target.region,
+            npc: '',
+            dest: 0
+          });
+        }
+        const { commands, distance } = buildNavLinkCommands(
+          steps,
+          pathfinderNodes.a,
+          pathfinderNodes.b
+        );
+        pathfinderResult = { points: steps, steps, commands, distance };
+      }
+    } else {
+      const response = await dataSource.requestNavPath(
+        pathfinderNodes.b,
+        state.selectedProfile,
+        pathfinderNodes.a
+      );
+      if (requestId !== pathfinderRequestId) return;
+      const data = response?.data ?? response;
+      const steps = Array.isArray(data?.steps) ? data.steps : [];
+      const points = Array.isArray(data?.points) ? data.points : steps;
+      const commands = Array.isArray(data?.commands) ? data.commands : [];
+      const distance = Number(data?.distance || 0);
+      if (!points.length && !steps.length) {
+        pathfinderResult = null;
+        pathfinderError = 'No NavMesh path was found between A and B.';
+      } else {
+        pathfinderResult = { points, steps, commands, distance };
+      }
+    }
+  } catch (error) {
+    if (requestId !== pathfinderRequestId) return;
+    pathfinderResult = null;
+    pathfinderError =
+      error.message ||
+      (pathfinderMode === 'navlink'
+        ? 'Could not calculate a NavLink path.'
+        : 'Could not calculate a NavMesh path.');
+  } finally {
+    if (requestId === pathfinderRequestId) {
+      pathfinderLoading = false;
+      refreshRendererState();
+      renderPathPanel();
+      updatePathfinderStatus();
+    }
+  }
+}
+
+function handlePathfinderKey(event) {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return false;
+  const target = event.target;
+  const tagName = target?.tagName?.toLowerCase();
+  if (tagName === 'input' || tagName === 'textarea' || tagName === 'select' || target?.isContentEditable) return false;
+  if (!viewElement || viewElement.hidden) return false;
+
+  const key = String(event.key || '').toLowerCase();
+  if (key === 'a') {
+    pathfinderEnabled = true;
+    pathfinderActiveNode = 'a';
+    showPathPanel();
+    updatePathfinderStatus();
+    refreshRendererState();
+    event.preventDefault();
+    return true;
+  }
+  if (key === 'b') {
+    pathfinderEnabled = true;
+    pathfinderActiveNode = 'b';
+    showPathPanel();
+    updatePathfinderStatus();
+    refreshRendererState();
+    event.preventDefault();
+    return true;
+  }
+  if (key === 'v') {
+    pathfinderEnabled = true;
+    pathfinderMode = pathfinderMode === 'navmesh' ? 'navlink' : 'navmesh';
+    pathfinderResult = null;
+    pathfinderError = '';
+    pathfinderLoading = false;
+    pathfinderRequestId++;
+    showPathPanel();
+    updatePathfinderStatus();
+    refreshRendererState();
+    if (pathfinderNodes.a && pathfinderNodes.b) void calculatePathfinderPath();
+    event.preventDefault();
+    return true;
+  }
+  if (key === 'c') {
+    resetPathfinderState();
+    refreshRendererState();
+    setStatus('Pathfinder nodes cleared.', true);
+    event.preventDefault();
+    return true;
+  }
+  return false;
+}
+
 function issueMove(target, requestedMode) {
   return actions.issueMove(target, requestedMode);
 }
@@ -2415,6 +2908,13 @@ function updateTooltipFromPointer(event) {
 function handleMapClick(event) {
   if (suppressClick) {
     suppressClick = false;
+    return;
+  }
+  if (pathfinderEnabled) {
+    const world = screenToWorldPoint(event.clientX, event.clientY);
+    const layer = getEffectiveMapContext();
+    const region = layer.isDungeon ? layer.region : player?.region || 0;
+    setPathfinderNode(pathfinderActiveNode, { x: world.x, y: world.y, region });
     return;
   }
   const hit = renderer?.hitTest(event.clientX, event.clientY, 4);
@@ -2923,6 +3423,7 @@ function initViewportInteractions() {
 
 function bindControls() {
   npcPanelCloseButton?.addEventListener('click', closeNpcPanel);
+  pathPanelCloseButton?.addEventListener('click', closePathPanel);
   inspectorCloseButton?.addEventListener('click', closeInspector);
   inspectorPanel?.addEventListener('click', (event) => {
     if (event.target === inspectorPanel) closeInspector();
@@ -2931,7 +3432,9 @@ function bindControls() {
     if (event.key === 'Escape' && inspectorPanel && !inspectorPanel.hidden) {
       closeInspector();
       event.preventDefault();
+      return;
     }
+    handlePathfinderKey(event);
   });
   inspectorCopyButton?.addEventListener('click', () => {
     if (inspectorData) void copyJsonInfo(`${inspectorTitle?.textContent || 'Map'} info`, inspectorData);

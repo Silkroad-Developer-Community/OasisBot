@@ -21,6 +21,10 @@ public static class NavMeshManager
     public static Func<NavMeshCacheMiss, bool> CacheMissHandler { get; set; }
     public static string CacheRoot => _navCacheRoot;
 
+    public static int CachedTerrainCount => _terrainCache.Count;
+    public static int CachedDungeonCount => _dungeonCache.Count;
+    public static int CachedObjectCount => _objectCache.Count;
+
     public static ObjectIndex ObjectIndex { get; } = new ObjectIndex();
     public static RegionManager RegionManager { get; } = new RegionManager();
     public static DungeonInfo DungeonInfo { get; } = new DungeonInfo();

@@ -60,35 +60,52 @@ This branch introduces many breaking features, breaks the previous usage flow, p
 - GET /assets/{file}
 - GET /assets/{folder}/{file}
 - GET /assets/{section}/{folder}/{file}
+- GET /assets/{section}/{folder}/{subfolder}/{file}
 
 ### Clients / profiles / autologin
 
 - GET /v1/clients
 - POST /v1/clients
+- POST /v1/clients/available-languages
 - PUT /v1/clients/{name}
 - DELETE /v1/clients/{name}
+- GET /v1/clients/{name}/options
+- PUT /v1/clients/{name}/options
 - GET /v1/profiles
-- GET /v1/profiles/{profile}/autologin
-- GET /v1/profiles/{profile}/logs
-- PUT /v1/profiles/{profile}/volume
 - POST /v1/profiles
 - PUT /v1/profiles/{profile}
 - DELETE /v1/profiles
+- GET /v1/profiles/{profile}/autologin
 - POST /v1/autologin
 - PUT /v1/autologin
+- GET /v1/profiles/{profile}/logs
+- PUT /v1/profiles/{profile}/volume
 
 ### Sessions / manager control
 
 - GET /v1/sessions
 - POST /v1/sessions
-- GET /v1/profiles/{profile}/state
-- GET /v1/profiles/{profile}/character-portrait/{portrait}
-- POST /v1/sessions/{id}/actions/{action}
 - DELETE /v1/sessions/{id}
+- POST /v1/sessions/{id}/actions/{action}
+- GET /v1/profiles/{profile}/state
+- POST /v1/profiles/{profile}/auth-prompt
+- GET /v1/profiles/{profile}/character-portrait/{portrait}
 - POST /v1/scripts/execute
+- GET /v1/python/functions
 - GET /v1/settings/custom-css
 - PUT /v1/settings/custom-css
+- GET /v1/settings/streamer-mode
+- PUT /v1/settings/streamer-mode
 - POST /v1/shutdown
+- POST /v1/restart
+- POST /v1/cache/delete-and-restart
+
+### Navigation / navmesh
+
+- POST /v1/navigation/path
+- GET /v1/navmesh/generate
+- POST /v1/navmesh/generate
+- POST /v1/navmesh/cache/ensure
 
 ### Map
 
@@ -97,20 +114,25 @@ This branch introduces many breaking features, breaks the previous usage flow, p
 - GET /v1/profiles/{profile}/map/entity/{uid}
 - POST /v1/profiles/{profile}/map/move
 - POST /v1/profiles/{profile}/map/path
+- POST /v1/profiles/{profile}/map/navpath
+- GET /v1/profiles/{profile}/map/static-points
+- GET /v1/profiles/{profile}/map/sector/{x}/{y}
+- GET /v1/profiles/{profile}/map/overview/{gx}/{gy}
+- GET /v1/profiles/{profile}/map/dungeons
 - POST /v1/profiles/{profile}/map/navmesh
 - POST /v1/profiles/{profile}/map/return-point
 - POST /v1/profiles/{profile}/map/set-return-point
 - POST /v1/profiles/{profile}/map/training-area
 - POST /v1/profiles/{profile}/map/teleport
 - POST /v1/profiles/{profile}/map/stop
-- GET /v1/profiles/{profile}/map/static-points
-- GET /v1/profiles/{profile}/map/sector/{x}/{y}
 - GET /v1/profiles/{profile}/map/npc-shop/{code}
 - GET /v1/profiles/{profile}/map/npc-supplies/{code}
 - POST /v1/profiles/{profile}/map/npc-supplies/claim
 - POST /v1/profiles/{profile}/map/npc-open
 - POST /v1/profiles/{profile}/map/npc-buy
 - POST /v1/profiles/{profile}/map/npc-storage
+
+Note: `POST /v1/profiles/{profile}/map/navpath` calculates the route in the Manager using the navmesh pathfinder, while `POST /v1/profiles/{profile}/map/path` delegates to the worker's navlink pathfinder.
 
 ### Skills / leveling / training
 
@@ -126,10 +148,11 @@ This branch introduces many breaking features, breaks the previous usage flow, p
 - POST /v1/profiles/{profile}/leveling/skills/learn
 - POST /v1/profiles/{profile}/leveling/mastery/raise
 - GET /v1/profiles/{profile}/leveling/mastery-icon/{masteryId}
-- GET /v1/profiles/{profile}/leveling/group-icon/{masteryId}/{row}
+- GET /v1/profiles/{profile}/leveling/group-icon/{masteryId}/{page}/{row}
 - GET /v1/profiles/{profile}/training
 - PUT /v1/profiles/{profile}/training
 - GET /v1/profiles/{profile}/training/position
+- GET /v1/profiles/{profile}/monsters
 
 ### Inventory / items / pets
 
@@ -141,11 +164,13 @@ This branch introduces many breaking features, breaks the previous usage flow, p
 - PUT /v1/profiles/{profile}/items
 - POST /v1/profiles/{profile}/items/search
 - GET /v1/profiles/{profile}/items/shop-catalog
+- GET /v1/profiles/{profile}/items/currency-icon/{paymentType}
 - GET /v1/profiles/{profile}/items/info/{itemId}
 - POST /v1/profiles/{profile}/items/info/{itemId}
 - GET /v1/profiles/{profile}/items/rare-edge
 - GET /v1/profiles/{profile}/pets
 - POST /v1/profiles/{profile}/pets/action
+- GET /v1/profiles/{profile}/pets/icon/{model}
 
 ### Party / protection / statistics / chat
 
@@ -168,6 +193,22 @@ This branch introduces many breaking features, breaks the previous usage flow, p
 - GET /v1/profiles/{profile}/chat
 - POST /v1/profiles/{profile}/chat/send
 
+### Quests
+
+- GET /v1/profiles/{profile}/quests
+- GET /v1/profiles/{profile}/quests/available
+- POST /v1/profiles/{profile}/quests/talk
+- POST /v1/profiles/{profile}/quests/select
+- POST /v1/profiles/{profile}/quests/accept-all
+- POST /v1/profiles/{profile}/quests/region-accept-all
+- POST /v1/profiles/{profile}/quests/region-complete-all
+- POST /v1/profiles/{profile}/quests/reward
+
+### Quality of life
+
+- GET /v1/profiles/{profile}/quality-of-life
+- PUT /v1/profiles/{profile}/quality-of-life
+
 ### Plugin endpoints
 
 - GET /v1/manager/plugins
@@ -175,34 +216,28 @@ This branch introduces many breaking features, breaks the previous usage flow, p
 - GET /plugins/{pluginId}/assets/{folder}/{file}
 - GET /plugins/{pluginId}/assets/{section}/{folder}/{file}
 - GET /plugins/{pluginId}/assets/{section}/{folder}/{subfolder}/{file}
-- Plus dynamic routes registered by manager plugins.
+- Plus dynamic routes registered by manager plugins under `/v1/plugins/{pluginId}/` (GET/POST/PUT/DELETE).
 
-Worker command endpoints (C#)
+## Worker command endpoints
 
-Handled by `Plugins/OasisBot.Python/MapWorkerPlugin`
+Worker commands are newline-delimited JSON requests sent to the worker process over its stdin/stdout protocol.
 
-- map-state
-- map-player-details
-- map-entity-details {uid}
-- map-stop
-- map-move {mode} {x} {y} {region}
-- map-path {x} {y} {region} [no-teleport]
-- map-teleport {npcUid} {targetId}
-- map-return-point ...
-- map-set-return-point {npcUid}
-- map-npc-open ...
-- map-npc-buy ...
-- map-npc-storage ...
-- map-npc-supplies {code}
-- map-npc-supplies-claim {code} {rewardId}
+### Built-in commands (`Application/OasisBot/Worker/WorkerHost.cs`)
 
-Other worker-side endpoints consumed by manager (not all Python-specific):
+- Inventory: inventory-use {slot}, inventory-use-reverse-scroll {slot} {mode} [teleportId], inventory-use-item {itemId}, inventory-sell {slot} {amount}, inventory-drop {slot}, inventory-move {sourceSlot} {destinationSlot} [amount], inventory-pet-deposit {slot} [petStorageSlot], inventory-pet-withdraw {slot} [inventorySlot], inventory-sort, inventory-equip {slot}, inventory-unequip {slot}, inventory-state
+- Quests: quest-state, quest-available, quest-npc-talk {npcCode}, quest-npc-accept-all {npcCode} [questIdsCsv], quest-npc-complete-all {npcCode}, quest-npc-select {optionIndex}, quest-npc-reward {questId} [rewardItemId], quest-region-accept-all (aliases: quest-accept-all-region), quest-region-complete-all (aliases: quest-region-deliver-all, quest-region-give-all, quest-complete-all-region)
+- Map NPC supplies: map-npc-supplies {npcCode}, map-npc-supplies-claim {npcCode} {rewardId}
+- Pets: pet-state, pet-action {action} {petUid} [targetUid]
+- Skills/leveling: learn-skill {skillId}, raise-mastery {masteryId} [levels], cast-skill {skillId}
+- Client/session/bot control: client-volume {volume}, launch-client, launch-clientless, show, hide, go-clientless, attach-client, start-bot, stop-bot, disconnect, shutdown
+- State/config: session-state, leveling-state, skills-state, training-position, training-report, reload-player-config, reload-global-config, reload-profile-catalog
+- Python: python (script and args supplied in the worker request)
 
-- Inventory: inventory-use, inventory-use-item, inventory-sell, inventory-drop, inventory-move, inventory-pet-deposit, inventory-pet-withdraw, inventory-sort, inventory-equip, inventory-unequip
-- Pets: pet-state, pet-action
-- Skills/leveling: learn-skill, raise-mastery, cast-skill
-- State/config: leveling-state, skills-state, training-position, training-report, reload-player-config, session-state
-- Quests: quest-state, quest-available, quest-npc-talk, quest-npc-accept-all, quest-npc-complete-all, quest-npc-select, quest-npc-reward, quest-region-accept-all, quest-region-complete-all
+### Plugin commands
+
+- `Plugins/OasisBot.Python/MapWorkerPlugin`: map-state, map-player-details, map-entity-details {uid}, map-move {mode} {x} {y} {region}, map-path {x} {y} {region} [no-teleport], map-teleport {npcUid} {targetId}, map-stop, map-return-point {pointId}, map-set-return-point {npcUid}, map-npc-open {code} {service}, map-npc-buy {code} {tab} {slot} {amount}, map-npc-storage {code} {deposit|withdraw} {sourceSlot} [destinationSlot]
+- `Plugins/RSBot.Chat`: chat-state, chat-send {type} {base64Receiver} {base64Message}
+- `Plugins/RSBot.Party`: party-state [filter], party-reload-config, party-invite {targetId}, party-invite-accept, party-invite-refuse, party-leave, party-banish {memberId}, party-matching-create, party-matching-change, party-matching-delete, party-matching-join {listingId}, party-matching-list [page]
 
 ## Python API (OasisBot module)
 

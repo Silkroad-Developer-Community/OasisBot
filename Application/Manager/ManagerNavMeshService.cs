@@ -6,6 +6,7 @@ using System.Numerics;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using RSBot.Core.Objects;
 using RSBot.FileSystem;
 using RSBot.NavMeshApi;
 using RSBot.NavMeshApi.Dungeon;
@@ -50,6 +51,37 @@ internal sealed class NavMeshGenerationStatus
     public string Current { get; set; }
 }
 
+internal sealed class MapNavPathPoint
+{
+    public float X { get; set; }
+    public float Y { get; set; }
+    public float Z { get; set; }
+    public ushort Region { get; set; }
+}
+
+internal sealed class MapNavPathStep
+{
+    public string Type { get; set; } = "walk";
+    public float X { get; set; }
+    public float Y { get; set; }
+    public float Z { get; set; }
+    public ushort Region { get; set; }
+    public string Npc { get; set; }
+    public uint Dest { get; set; }
+    public float? SourceX { get; set; }
+    public float? SourceY { get; set; }
+    public float? SourceZ { get; set; }
+    public ushort? SourceRegion { get; set; }
+}
+
+internal sealed class MapNavPathResult
+{
+    public MapNavPathPoint[] Points { get; set; } = Array.Empty<MapNavPathPoint>();
+    public MapNavPathStep[] Steps { get; set; } = Array.Empty<MapNavPathStep>();
+    public string[] Commands { get; set; } = Array.Empty<string>();
+    public float Distance { get; set; }
+}
+
 internal static class ManagerNavMeshService
 {
     private const int MaxMemoryCacheEntries = 32;
@@ -63,10 +95,15 @@ internal static class ManagerNavMeshService
     private static PackFileSystem _dataFileSystem;
     private static string _activeInstallKey;
 
+    public static bool IsNavMeshEnabledForProfile(string profile) =>
+        ManagerProfileStore.IsNavMeshEnabledForProfile(profile);
+
     public static NavMeshGeometryResponse GetGeometry(string profile, MapNavmeshRequest request)
     {
         if (request == null)
             throw new ArgumentException("Navmesh details are required.");
+        if (!IsNavMeshEnabledForProfile(profile))
+            return new NavMeshGeometryResponse();
 
         var source = ManagerProfileStore.GetSkillIconSource(profile);
         var dataPath = Path.Combine(source.InstallPath, "data.pk2");
@@ -120,6 +157,151 @@ internal static class ManagerNavMeshService
         }
 
         return result;
+    }
+
+    public static bool TryFindPath(
+        string profile,
+        float startX,
+        float startY,
+        ushort startRegion,
+        float endX,
+        float endY,
+        ushort endRegion,
+        out MapNavPathResult result
+    )
+    {
+        result = null;
+        if (!IsNavMeshEnabledForProfile(profile))
+            return false;
+
+        var source = ManagerProfileStore.GetSkillIconSource(profile);
+        var dataPath = Path.Combine(source.InstallPath, "data.pk2");
+        if (!File.Exists(dataPath))
+            throw new InvalidOperationException($"data.pk2 was not found for client install '{source.InstallPath}'.");
+
+        lock (SyncRoot)
+        {
+            EnsureNavMeshManager(source.InstallHash, source.InstallPath, source.Pk2Key, dataPath);
+            try
+            {
+                var startPosition = new Position(startX, startY, startRegion);
+                var endPosition = new Position(endX, endY, endRegion);
+                if (
+                    !NavigationRoutePlanner.TryBuildRoute(
+                        startPosition,
+                        endPosition,
+                        out var route,
+                        allowTeleport: true
+                    )
+                )
+                    return false;
+
+                var points = new MapNavPathPoint[route.Points.Count];
+                for (var i = 0; i < route.Points.Count; i++)
+                {
+                    var position = route.Points[i];
+                    points[i] = new MapNavPathPoint
+                    {
+                        X = position.X,
+                        Y = position.Y,
+                        Z = position.ZOffset,
+                        Region = position.Region.Id,
+                    };
+                }
+
+                var steps = new MapNavPathStep[route.Steps.Count];
+                for (var i = 0; i < route.Steps.Count; i++)
+                {
+                    var step = route.Steps[i];
+                    steps[i] = new MapNavPathStep
+                    {
+                        Type = step.Type,
+                        X = step.Position.X,
+                        Y = step.Position.Y,
+                        Z = step.Position.ZOffset,
+                        Region = step.Position.Region.Id,
+                        Npc = string.IsNullOrEmpty(step.Npc) ? null : step.Npc,
+                        Dest = step.Dest,
+                        SourceX = step.Source?.X,
+                        SourceY = step.Source?.Y,
+                        SourceZ = step.Source?.ZOffset,
+                        SourceRegion = step.Source?.Region.Id,
+                    };
+                }
+
+                result = new MapNavPathResult
+                {
+                    Points = points,
+                    Steps = steps,
+                    Commands = BuildRouteCommands(route, startPosition, endPosition).ToArray(),
+                    Distance = route.Distance,
+                };
+                return true;
+            }
+            finally
+            {
+                if (
+                    NavMeshManager.CachedTerrainCount > 16
+                    || NavMeshManager.CachedDungeonCount > 8
+                    || NavMeshManager.CachedObjectCount > 256
+                )
+                    NavMeshManager.InvalidateCaches();
+            }
+        }
+    }
+
+    private static List<string> BuildRouteCommands(NavigationRouteResult route, Position start, Position target)
+    {
+        var commands = new List<string>();
+        var lastPosition = start;
+        foreach (var step in route.Steps)
+        {
+            if (step?.Position == null)
+                continue;
+
+            if (string.Equals(step.Type, "teleport", StringComparison.OrdinalIgnoreCase))
+            {
+                if (step.Dest > 0 && !string.IsNullOrWhiteSpace(step.Npc))
+                {
+                    commands.Add($"teleport {step.Npc} {step.Dest}");
+                    lastPosition = step.Position;
+                }
+                continue;
+            }
+
+            AddMoveCommands(commands, lastPosition, step.Position);
+            lastPosition = step.Position;
+        }
+        AddMoveCommands(commands, lastPosition, target);
+        return commands;
+    }
+
+    private static void AddMoveCommands(List<string> commands, Position start, Position end)
+    {
+        var distance = start.DistanceTo(end);
+        if (distance < 1)
+            return;
+
+        if (distance <= 50)
+        {
+            commands.Add($"move {end.XOffset} {end.YOffset} {end.ZOffset} {end.Region.X} {end.Region.Y}");
+            return;
+        }
+
+        var segments = (int)Math.Ceiling(distance / 50.0);
+        for (var i = 1; i <= segments; i++)
+        {
+            var t = (float)i / segments;
+            var x = start.X + (end.X - start.X) * t;
+            var y = start.Y + (end.Y - start.Y) * t;
+            var z = start.ZOffset + (end.ZOffset - start.ZOffset) * t;
+
+            var currentRegion = t < 0.5 ? start.Region : end.Region;
+            var interpolatedPos = new Position(x, y, currentRegion) { ZOffset = z };
+            commands.Add(
+                $"move {interpolatedPos.XOffset} {interpolatedPos.YOffset} {interpolatedPos.ZOffset} {interpolatedPos.Region.X} {interpolatedPos.Region.Y}"
+            );
+        }
     }
 
     private static void EnsureNavMeshManager(string installHash, string installPath, string pk2Key, string dataPath)
@@ -427,6 +609,9 @@ internal static class ManagerNavMeshService
         string objectPath
     )
     {
+        if (!IsNavMeshEnabledForProfile(profile))
+            return;
+
         var source = ManagerProfileStore.GetSkillIconSource(profile);
         var dataPath = Path.Combine(source.InstallPath, "data.pk2");
         if (!File.Exists(dataPath))
@@ -612,6 +797,16 @@ internal static class ManagerNavMeshService
 
     public static NavMeshGenerationStatus StartGeneration(string profile)
     {
+        if (!IsNavMeshEnabledForProfile(profile))
+        {
+            return new NavMeshGenerationStatus
+            {
+                Running = false,
+                Finished = true,
+                Error = "NavMesh generation is disabled for this client.",
+            };
+        }
+
         var source = ManagerProfileStore.GetSkillIconSource(profile);
         var dataPath = Path.Combine(source.InstallPath, "data.pk2");
         if (!File.Exists(dataPath))

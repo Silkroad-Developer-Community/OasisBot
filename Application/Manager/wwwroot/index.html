@@ -1050,7 +1050,7 @@
                   </div>
                   <div class="map-footer">
                     <span id="map-cursor-coords" class="muted">X: — · Y: —</span>
-                    <span class="muted">Click/tap selects · Drag or pinch to pan &amp; zoom · Right-click or long-press for menu</span>
+                    <span class="muted">Click/tap selects · Drag or pinch to pan &amp; zoom · Right-click or long-press for menu · A/B path nodes · C clear</span>
                   </div>
                 </article>
                 <aside id="map-npc-panel" class="map-npc-panel" hidden>
@@ -1065,6 +1065,19 @@
                   </div>
                   <p id="map-npc-panel-status" class="map-npc-panel-status" role="status"></p>
                   <div id="map-npc-panel-content" class="map-npc-panel-content"></div>
+                </aside>
+                <aside id="map-path-panel" class="map-npc-panel" hidden>
+                  <div class="map-npc-panel-header">
+                    <div class="map-npc-panel-heading">
+                      <div id="map-path-panel-title" class="map-npc-panel-title"></div>
+                      <div id="map-path-panel-subtitle" class="map-npc-panel-subtitle muted"></div>
+                    </div>
+                    <button type="button" id="map-path-panel-close" class="icon-button" title="Close" aria-label="Close path panel">
+                      <i data-lucide="x"></i>
+                    </button>
+                  </div>
+                  <p id="map-path-panel-status" class="map-npc-panel-status" role="status"></p>
+                  <div id="map-path-panel-content" class="map-npc-panel-content"></div>
                 </aside>
               </div>
             </section>
@@ -1348,7 +1361,7 @@
           </button>
         </div>
         <div class="item-info-modal-body client-modal-body">
-          <p class="muted">Settings are written to <code>setting/SROptionSet.dat</code> and applied the next time the game client starts. Console key emulation and bot binds are saved with the client profile.</p>
+          <p class="muted">Settings are written to <code>setting/SROptionSet.dat</code> and applied the next time the game client starts. Console key emulation, bot binds, and NavMesh are saved with the client profile.</p>
           <p id="client-options-status" class="muted" role="status" aria-live="polite"></p>
           <div id="client-options-content" class="client-options-content"></div>
           <div class="form-actions">

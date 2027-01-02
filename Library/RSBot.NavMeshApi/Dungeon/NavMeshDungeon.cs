@@ -503,32 +503,38 @@ public class NavMeshDungeon : NavMesh
 
     public override bool ResolveCellAndHeight(NavMeshTransform transform)
     {
-        var voxel = this.GetVoxel(transform.Offset);
+        var input = transform.Offset;
+        var voxel = this.GetVoxel(input);
         if (voxel == null)
             return false;
 
-        var inputHeight = transform.Offset.Y;
-        var deltaHeight = float.PositiveInfinity;
+        var bestDelta = float.PositiveInfinity;
+        NavMeshInstBlock bestBlock = null;
+        NavMeshCell bestCell = null;
+        var bestPosition = input;
 
-        var positionOnBlock = transform.Offset;
         foreach (var block in voxel.Blocks)
         {
+            var positionOnBlock = input;
             if (!block.TryGetNavMeshCell(ref positionOnBlock, out NavMeshCell triangle))
                 continue;
 
-            var delta = MathF.Abs(positionOnBlock.Y - inputHeight);
-            if (delta < deltaHeight)
-            {
-                transform.Instance = block;
-                transform.Cell = triangle;
-                deltaHeight = delta;
-            }
+            var delta = positionOnBlock.Y - input.Y;
+            if (MathF.Abs(delta) >= MathF.Abs(bestDelta))
+                continue;
+
+            bestDelta = delta;
+            bestBlock = block;
+            bestCell = triangle;
+            bestPosition = positionOnBlock;
         }
 
-        if (transform.Cell == null)
+        if (bestCell == null)
             return false;
 
-        transform.Offset.Y = deltaHeight + inputHeight;
+        transform.Instance = bestBlock;
+        transform.Cell = bestCell;
+        transform.Offset = new Vector3(input.X, bestPosition.Y, input.Z);
         return true;
     }
 

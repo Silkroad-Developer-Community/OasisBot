@@ -1,4 +1,5 @@
 ﻿import { api } from '../api.js';
+import { state } from '../state.js';
 import { setMessage } from '../ui/dom.js';
 
 const modal = document.getElementById('client-options-modal');
@@ -353,6 +354,17 @@ function createConsoleGroup(response) {
   return createGroup('Console key', [createCustomRow('Emulate ~ on another key', 'Toggle GM console', 'bool', enabledCheckbox), createCustomRow('Console key', 'Emulated key', 'uint (KeyCode)', keyButton)]);
 }
 
+function createNavMeshRow(response) {
+  const enabledCheckbox = document.createElement('input');
+  enabledCheckbox.type = 'checkbox';
+  enabledCheckbox.dataset.navmeshOption = 'enabled';
+  enabledCheckbox.checked = Boolean(response?.navMeshEnabled);
+
+  const row = createCustomRow('Enable NavMesh generation', 'Client profile setting', 'bool', enabledCheckbox);
+  row.classList.add('client-options-standalone-row');
+  return row;
+}
+
 function createGameBindsGroup(response) {
   const createBindButton = (property, fallback) => {
     const raw = response?.[property];
@@ -384,6 +396,8 @@ function renderOptions(response) {
   }
   const tabs = [...groupOrder.filter((tab) => grouped.has(tab)), ...[...grouped.keys()].filter((tab) => !groupOrder.includes(tab)).sort()];
 
+  const navMeshRow = createNavMeshRow(response);
+  content.append(navMeshRow);
   content.append(createConsoleGroup(response));
   content.append(createGameBindsGroup(response));
   for (const tab of tabs) {
@@ -435,6 +449,11 @@ function collectConsoleOptions() {
   };
 }
 
+function collectNavMeshOptions() {
+  const checkbox = content.querySelector('[data-navmesh-option="enabled"]');
+  return { navMeshEnabled: Boolean(checkbox?.checked) };
+}
+
 function collectGameBindOptions() {
   const readBind = (property, fallback) => {
     const button = content.querySelector(`[data-bind-key="${property}"]`);
@@ -476,15 +495,21 @@ async function saveOptions() {
   try {
     const consoleOptions = collectConsoleOptions();
     const bindOptions = collectGameBindOptions();
+    const navMeshOptions = collectNavMeshOptions();
     const response = await api(`/v1/clients/${encodeURIComponent(activeClient)}/options`, {
       method: 'PUT',
       body: JSON.stringify({
         options: collectUpdates(),
         consoleKeyEmulation: consoleOptions.consoleKeyEmulation,
         consoleKeyCode: consoleOptions.consoleKeyCode,
-        ...bindOptions
+        ...bindOptions,
+        ...navMeshOptions
       })
     });
+    const client = state.clients.find(
+      (item) => String(item.name || '').toLowerCase() === activeClient.toLowerCase()
+    );
+    if (client) client.navMeshEnabled = Boolean(response?.navMeshEnabled);
     renderOptions(response);
     setStatus('Saved. Restart the game client to apply the changes.');
   } catch (error) {

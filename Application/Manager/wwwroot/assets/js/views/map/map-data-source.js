@@ -312,6 +312,43 @@ export function createHttpMapDataSource() {
         })
       });
     },
+    requestNavPath(target, profile = connectedProfile, start = null) {
+      const body = {
+        x: target.x,
+        y: target.y,
+        region: target.region
+      };
+      if (start) {
+        body.startX = start.x;
+        body.startY = start.y;
+        body.startRegion = start.region;
+      }
+      return api(`${prefix(profile)}/navpath`, {
+        method: 'POST',
+        body: JSON.stringify(body)
+      });
+    },
+    requestNavigationPath(start, target, profile = connectedProfile) {
+      return api('/v1/navigation/path', {
+        method: 'POST',
+        body: JSON.stringify({
+          profile,
+          start: {
+            x: Number(start?.x) || 0,
+            y: Number(start?.y) || 0,
+            z: Number(start?.z) || 0,
+            region: Number(start?.region) || 0
+          },
+          target: {
+            x: Number(target?.x) || 0,
+            y: Number(target?.y) || 0,
+            z: Number(target?.z) || 0,
+            region: Number(target?.region) || 0
+          },
+          allowTeleport: true
+        })
+      });
+    },
     requestMove(target, mode = 'direct', profile = connectedProfile) {
       return api(`${prefix(profile)}/move`, {
         method: 'POST',

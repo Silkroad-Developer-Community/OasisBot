@@ -52,6 +52,16 @@ internal sealed class MapPathRequest
     public bool NoTeleport { get; set; }
 }
 
+internal sealed class MapNavPathRequest
+{
+    public float X { get; set; }
+    public float Y { get; set; }
+    public ushort Region { get; set; }
+    public float? StartX { get; set; }
+    public float? StartY { get; set; }
+    public ushort? StartRegion { get; set; }
+}
+
 internal sealed class MapNavmeshRequest
 {
     public float X { get; set; }
@@ -259,6 +269,83 @@ internal static class MapEndpoints
             return ManagerApiResponses.Worker(workerResponse);
         });
 
+        router.MapPost("/v1/profiles/{profile}/map/navpath", async context =>
+        {
+            var request = context.ReadJson<MapNavPathRequest>();
+            if (request == null)
+                return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "Map path details are required.");
+
+            var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            if (!ManagerNavMeshService.IsNavMeshEnabledForProfile(profile))
+                return ManagerApiResponses.Error(
+                    HttpStatusCode.BadRequest,
+                    "NavMesh is disabled for this client. Enable it in the client settings."
+                );
+            var hasStart = request.StartX.HasValue && request.StartY.HasValue && request.StartRegion.HasValue;
+            float startX;
+            float startY;
+            ushort startRegion;
+
+            if (hasStart)
+            {
+                startX = request.StartX.Value;
+                startY = request.StartY.Value;
+                startRegion = request.StartRegion.Value;
+            }
+            else
+            {
+                // Fallback for callers that only pass a destination: use the current player
+                // position if a worker is running. Explicit start coordinates never need one.
+                var session = FindSession(context, profile);
+                if (session == null)
+                    return ManagerApiResponses.Error(
+                        HttpStatusCode.BadRequest,
+                        "Start coordinates are required when no worker is running."
+                    );
+                var stateResponse = await context.Services.SendAsync(session.Id, "session-state").ConfigureAwait(false);
+                if (!stateResponse.Success || !stateResponse.Data.HasValue)
+                    return ManagerApiResponses.Error(
+                        HttpStatusCode.Conflict,
+                        stateResponse.Error ?? "Could not read the player position."
+                    );
+                var state = stateResponse.Data.Value.Deserialize<WorkerRuntimeState>(ManagerProtocol.JsonOptions);
+                if (state == null || state.Region == 0)
+                    return ManagerApiResponses.Error(HttpStatusCode.Conflict, "The player position is unavailable.");
+                startX = state.X;
+                startY = state.Y;
+                startRegion = state.Region;
+            }
+
+            if (
+                !ManagerNavMeshService.TryFindPath(
+                    profile,
+                    startX,
+                    startY,
+                    startRegion,
+                    request.X,
+                    request.Y,
+                    request.Region,
+                    out var path
+                )
+            )
+                return ManagerApiResponses.Error(
+                    HttpStatusCode.Conflict,
+                    "No navmesh path was found to the requested position."
+                        + (
+                            string.IsNullOrEmpty(RSBot.NavMeshApi.Pathfinding.NavMeshPathfinder.LastFailureDetail)
+                                ? string.Empty
+                                : " [" + RSBot.NavMeshApi.Pathfinding.NavMeshPathfinder.LastFailureDetail + "]"
+                        )
+                );
+
+            var response = new WorkerResponse
+            {
+                Success = true,
+                Data = JsonSerializer.SerializeToElement(path, ManagerProtocol.JsonOptions),
+            };
+            return ManagerApiResponses.Json(HttpStatusCode.OK, response);
+        });
+
         router.MapGet("/v1/profiles/{profile}/map/static-points", context =>
         {
             var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
@@ -290,6 +377,11 @@ internal static class MapEndpoints
                 return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "A profile is required.");
 
             var profile = ManagerProfileStore.ResolveExistingProfile(request.Profile);
+            if (!ManagerNavMeshService.IsNavMeshEnabledForProfile(profile))
+                return ManagerApiResponses.Error(
+                    HttpStatusCode.BadRequest,
+                    "NavMesh generation is disabled for this client."
+                );
             return ManagerApiResponses.Json(HttpStatusCode.OK, ManagerNavMeshService.StartGeneration(profile));
         });
 
@@ -300,6 +392,11 @@ internal static class MapEndpoints
                 return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "A profile is required.");
 
             var profile = ManagerProfileStore.ResolveExistingProfile(request.Profile);
+            if (!ManagerNavMeshService.IsNavMeshEnabledForProfile(profile))
+                return ManagerApiResponses.Json(
+                    HttpStatusCode.OK,
+                    new { ensured = false, disabled = true }
+                );
             ManagerNavMeshService.EnsureNavigationCache(
                 profile,
                 request.Kind,
@@ -317,6 +414,11 @@ internal static class MapEndpoints
                 return ManagerApiResponses.Error(HttpStatusCode.BadRequest, "Navmesh details are required.");
 
             var profile = ManagerProfileStore.ResolveExistingProfile(context.RouteValue("profile"));
+            if (!ManagerNavMeshService.IsNavMeshEnabledForProfile(profile))
+                return ManagerApiResponses.Error(
+                    HttpStatusCode.BadRequest,
+                    "NavMesh is disabled for this client. Enable it in the client settings."
+                );
             var geometry = ManagerNavMeshService.GetGeometry(profile, request);
             return ManagerApiResponses.Json(HttpStatusCode.OK, geometry);
         });

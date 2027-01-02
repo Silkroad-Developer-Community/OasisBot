@@ -104,6 +104,7 @@ internal static partial class ManagerProfileStore
                 Executable = executable,
                 ClientType = clientType,
                 Language = language,
+                NavMeshEnabled = request.NavMeshEnabled ?? false,
                 Profiles = new List<string>(),
             };
             catalog.Clients.Add(client);
@@ -164,6 +165,8 @@ internal static partial class ManagerProfileStore
                 client.ClientType = clientType;
             if (language != null)
                 client.Language = language;
+            if (request.NavMeshEnabled.HasValue)
+                client.NavMeshEnabled = request.NavMeshEnabled.Value;
             WriteCatalog(catalog);
             return ToClientResponse(client);
         }
@@ -180,6 +183,18 @@ internal static partial class ManagerProfileStore
                 )
                 ?? throw new KeyNotFoundException($"Client '{name}' was not found.");
             return client.Profiles.ToArray();
+        }
+    }
+
+    public static bool IsNavMeshEnabledForProfile(string requestedProfile)
+    {
+        var profile = ValidateProfileName(requestedProfile);
+        lock (SyncRoot)
+        {
+            var (client, existingProfile) = FindProfile(ReadCatalog(), profile);
+            if (existingProfile == null)
+                throw new KeyNotFoundException($"Profile '{profile}' was not found.");
+            return client.NavMeshEnabled;
         }
     }
 
@@ -1139,6 +1154,7 @@ internal static partial class ManagerProfileStore
             Language = string.IsNullOrWhiteSpace(client.Language)
                 ? ReferenceLanguageDetector.AutoLanguage
                 : client.Language,
+            NavMeshEnabled = client.NavMeshEnabled,
             Profiles = client.Profiles.ToArray(),
         };
     }
@@ -1769,6 +1785,7 @@ internal static partial class ManagerProfileStore
         public string Executable { get; set; } = "sro_client.exe";
         public string ClientType { get; set; } = "Vietnam";
         public string Language { get; set; } = ReferenceLanguageDetector.AutoLanguage;
+        public bool NavMeshEnabled { get; set; }
         public bool ConsoleKeyEmulation { get; set; }
         public uint ConsoleKeyCode { get; set; } = 123;
         public uint SelectCharacterKeyCode { get; set; } = 0;

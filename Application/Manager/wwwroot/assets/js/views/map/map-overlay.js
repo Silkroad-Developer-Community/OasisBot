@@ -228,6 +228,23 @@ export class MapLabelOverlay {
       drawLabel(`${state.trainingArea.name || 'Training area'} · r${state.trainingArea.radius}`, point.x, point.y - radiusPx - 6, { color: LABEL_COLORS.training, fontSize: 11, weight: 650 });
     }
 
+    if (state.pathfinder) {
+      for (const [slot, node, color] of [
+        ['A', state.pathfinder.a, '#9ff0a8'],
+        ['B', state.pathfinder.b, '#ffc58a']
+      ]) {
+        if (!node) continue;
+        const mapped = toMapPoint(node.x, node.y);
+        const point = project(mapped.x, mapped.y);
+        const active = Boolean(state.pathfinder.enabled) && state.pathfinder.activeNode === slot.toLowerCase();
+        drawLabel(slot, point.x, point.y - 18, {
+          color: active ? '#ffe58a' : color,
+          fontSize: 11,
+          weight: 750
+        });
+      }
+    }
+
     for (const key of Array.from(this.activities.keys())) {
       if (!seenActivityKeys.has(key)) this.activities.delete(key);
     }

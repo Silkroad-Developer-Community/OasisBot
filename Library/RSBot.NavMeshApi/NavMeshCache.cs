@@ -37,7 +37,7 @@ public sealed class NavMeshCacheMiss
 
 public static class NavMeshCachePaths
 {
-    public const int FormatVersion = 3;
+    public const int FormatVersion = 4;
 
     public static string GetCacheRoot(string dataPk2Path)
     {

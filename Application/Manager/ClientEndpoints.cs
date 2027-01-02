@@ -54,6 +54,7 @@ internal static class ClientEndpoints
             response.StartBotCurrentAreaKeyCode = binds.StartBotCurrentArea;
             response.StartBotKeyCode = binds.StartBot;
             response.StopBotKeyCode = binds.StopBot;
+            response.NavMeshEnabled = ManagerProfileStore.GetClientNavMeshEnabled(name);
             return ManagerApiResponses.Json(HttpStatusCode.OK, response);
         });
 
@@ -95,6 +96,9 @@ internal static class ClientEndpoints
                 updated.StartBotKeyCode = binds.StartBot;
                 updated.StopBotKeyCode = binds.StopBot;
             }
+            updated.NavMeshEnabled = request.NavMeshEnabled.HasValue
+                ? ManagerProfileStore.SaveClientNavMeshEnabled(name, request.NavMeshEnabled.Value)
+                : ManagerProfileStore.GetClientNavMeshEnabled(name);
             var clientProfiles = ManagerProfileStore
                 .GetClientProfiles(name)
                 .ToHashSet(StringComparer.OrdinalIgnoreCase);

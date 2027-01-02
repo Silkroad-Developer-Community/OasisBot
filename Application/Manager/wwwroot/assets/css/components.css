@@ -357,6 +357,7 @@
 
 .client-options-card { width: min(940px, 100%); max-height: min(90vh, 920px); }
 .client-options-content { display: grid; gap: 14px; }
+.client-options-standalone-row { padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); }
 .client-options-group { border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); overflow: hidden; }
 .client-options-toggle { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; border: 0; border-radius: 0; background: transparent; color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; user-select: none; }
 .client-options-toggle:hover { background: var(--surface-3); }

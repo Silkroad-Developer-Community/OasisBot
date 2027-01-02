@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { state } from '../state.js';
+import { state, isNavMeshEnabledForProfile } from '../state.js';
 import { getStreamerModeEnabled, saveStreamerMode } from './streamer-mode.js';
 
 const STYLE_ELEMENT_ID = 'custom-css-style';
@@ -166,6 +166,12 @@ function renderNavmeshStatus(status) {
     setNavmeshStatus(`Generating NavMesh... ${status.processed}/${status.total}${current}`);
     return;
   }
+  const enabled = Boolean(state.selectedProfile) && isNavMeshEnabledForProfile(state.selectedProfile);
+  if (!enabled) {
+    generateNavmeshButton.disabled = true;
+    setNavmeshStatus(state.selectedProfile ? 'NavMesh generation is disabled for this client.' : 'Select a profile first.');
+    return;
+  }
   generateNavmeshButton.disabled = false;
   if (status.error) {
     setNavmeshStatus(`NavMesh generation failed: ${status.error}`);
@@ -196,6 +202,10 @@ async function generateAllNavmesh() {
   const profile = state.selectedProfile;
   if (!profile) {
     setNavmeshStatus('Select a profile first.');
+    return;
+  }
+  if (!isNavMeshEnabledForProfile(profile)) {
+    setNavmeshStatus('NavMesh generation is disabled for this client.');
     return;
   }
 

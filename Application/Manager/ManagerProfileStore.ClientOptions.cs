@@ -5,6 +5,33 @@ namespace RSBot.Manager;
 
 internal static partial class ManagerProfileStore
 {
+    public static bool GetClientNavMeshEnabled(string clientName)
+    {
+        var name = ValidateClientName(clientName);
+        lock (SyncRoot)
+        {
+            var client = ReadCatalog()
+                .Clients.Find(existing => string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase))
+                ?? throw new KeyNotFoundException($"Client '{name}' was not found.");
+            return client.NavMeshEnabled;
+        }
+    }
+
+    public static bool SaveClientNavMeshEnabled(string clientName, bool enabled)
+    {
+        var name = ValidateClientName(clientName);
+        lock (SyncRoot)
+        {
+            var catalog = ReadCatalog();
+            var client = catalog.Clients.Find(existing =>
+                string.Equals(existing.Name, name, StringComparison.OrdinalIgnoreCase)
+            ) ?? throw new KeyNotFoundException($"Client '{name}' was not found.");
+            client.NavMeshEnabled = enabled;
+            WriteCatalog(catalog);
+            return client.NavMeshEnabled;
+        }
+    }
+
     public static (bool Enabled, uint KeyCode) GetClientConsoleKeyOptions(string clientName)
     {
         var name = ValidateClientName(clientName);

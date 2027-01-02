@@ -209,6 +209,7 @@ internal sealed class ClientRequest
     public string Executable { get; set; }
     public string ClientType { get; set; }
     public string Language { get; set; }
+    public bool? NavMeshEnabled { get; set; }
 }
 
 internal sealed class ClientResponse
@@ -218,6 +219,7 @@ internal sealed class ClientResponse
     public string Executable { get; set; }
     public string ClientType { get; set; }
     public string Language { get; set; }
+    public bool NavMeshEnabled { get; set; }
     public string[] Profiles { get; set; }
 }
 
@@ -233,6 +235,7 @@ internal sealed class ClientOptionsResponse
     public uint StartBotCurrentAreaKeyCode { get; set; } = 116;
     public uint StartBotKeyCode { get; set; } = 117;
     public uint StopBotKeyCode { get; set; } = 118;
+    public bool NavMeshEnabled { get; set; }
 }
 
 internal sealed class SROptionResponse
@@ -254,6 +257,7 @@ internal sealed class SROptionSetUpdateRequest
     public uint? StartBotCurrentAreaKeyCode { get; set; }
     public uint? StartBotKeyCode { get; set; }
     public uint? StopBotKeyCode { get; set; }
+    public bool? NavMeshEnabled { get; set; }
 }
 
 internal sealed class SROptionUpdate

@@ -131,14 +131,14 @@ public class NavMeshTerrain : NavMesh
             // TileMap
             for (int i = 0; i < TILES_TOTAL; i++)
             {
-                var tile = new NavMeshTile
-                {
-                    CellIndex = reader.ReadInt32(),
-                    Flag = (NavMeshTileFlag)reader.ReadInt16(),
-                    TextureID = reader.ReadInt16(),
-                };
+                // STile layout in the client: WORD cell, WORD unused, DWORD value where the
+                // low WORD are the tile flags and the high WORD is the tile2d index.
+                var tile = new NavMeshTile { CellIndex = reader.ReadUInt16() };
+                reader.ReadUInt16(); // w02 / reserved
+                tile.Flag = (NavMeshTileFlag)reader.ReadUInt16();
+                tile.TextureID = (short)reader.ReadUInt16();
 
-                if (tile.IsBlocked)
+                if (tile.IsBlocked && tile.CellIndex >= 0 && tile.CellIndex < this.Cells.Count)
                     this.Cells[tile.CellIndex].IsBlocked = true;
 
                 _tileMap[i] = tile;
@@ -453,13 +453,136 @@ public class NavMeshTerrain : NavMesh
 
     public override NavMeshCell ResolveCellAndHeight(ref Vector3 vPos)
     {
-        if (vPos.X < 0.0f || vPos.X >= Width || vPos.Z < 0.0 || vPos.Z >= Length)
+        if (!this.ResolveCellAndHeight(vPos, out var resolved, out var cell, out _))
             return null;
+        vPos = resolved;
+        return cell;
+    }
 
-        Debug.Assert(this.TryFindHeight(ref vPos), "if(FindHeight(vPos) == FALSE)");
+    /// <summary>
+    /// Client-equivalent ResolveCell (CRTNavMeshTerrain::vf03): resolves the terrain or object
+    /// cell at the requested position, applies the exact client height rule, and rejects blocked
+    /// terrain tiles when no object cell is selected.
+    /// </summary>
+    public bool ResolveCellAndHeight(
+        Vector3 input,
+        out Vector3 resolved,
+        out NavMeshCell cell,
+        out NavMeshInstObj instance
+    )
+    {
+        resolved = input;
+        cell = null;
+        instance = null;
 
-        var tile = this.GetTile((int)(vPos.X / NavMeshTile.Width), (int)(vPos.Z / NavMeshTile.Length));
-        return this.Cells[tile.CellIndex];
+        if (input.X < 0.0f || input.X >= Width || input.Z < 0.0f || input.Z >= Length)
+            return false;
+
+        var saved = input;
+        if (!this.TryFindHeight(ref saved))
+            return false;
+
+        var tile = this.GetTile((int)(saved.X / NavMeshTile.Width), (int)(saved.Z / NavMeshTile.Length));
+        if (tile.CellIndex < 0 || tile.CellIndex >= this.Cells.Count)
+            return false;
+        var quad = this.Cells[tile.CellIndex];
+
+        var originalY = input.Y;
+        var bestDY = saved.Y - originalY;
+        var selectedPos = input;
+
+        foreach (var inst in quad.Instances)
+        {
+            if (inst?.NavMeshObj == null)
+                continue;
+            var objectTest = input;
+            if (!inst.TryGetNavMeshCell(ref objectTest, out var objectCell))
+                continue;
+
+            var dy = objectTest.Y - originalY;
+            if (MathF.Abs(dy) < MathF.Abs(bestDY))
+            {
+                bestDY = dy;
+                cell = objectCell;
+                instance = inst;
+                selectedPos = objectTest;
+            }
+        }
+
+        if (instance == null)
+        {
+            selectedPos = saved;
+            cell = quad;
+        }
+
+        resolved = new Vector3(selectedPos.X, bestDY + originalY, selectedPos.Z);
+
+        if (instance == null && (tile.Flag & NavMeshTileFlag.Blocked) != 0)
+        {
+            cell = null;
+            return false;
+        }
+
+        return cell != null;
+    }
+
+    /// <summary>
+    /// Client-equivalent CRTNavMeshTerrain::GetTileValue: the low 16-bit tile flags of the tile
+    /// containing the position.
+    /// </summary>
+    public int GetTileValue(Vector3 vPos)
+    {
+        var x = Math.Clamp((int)(vPos.X / NavMeshTile.Width), 0, TILES_X - 1);
+        var z = Math.Clamp((int)(vPos.Z / NavMeshTile.Length), 0, TILES_Z - 1);
+        return (int)this.GetTile(x, z).Flag;
+    }
+
+    public bool IsTileBlocked(Vector3 vPos)
+    {
+        var x = Math.Clamp((int)(vPos.X / NavMeshTile.Width), 0, TILES_X - 1);
+        var z = Math.Clamp((int)(vPos.Z / NavMeshTile.Length), 0, TILES_Z - 1);
+        return this.GetTile(x, z).IsBlocked;
+    }
+
+    private double EvaluateBaseHeight(float x, float z)
+    {
+        var nX = (int)(x / 20.0);
+        var nZ = (int)(z / 20.0);
+        var nIndex = nX + (VERTICES_Z * nZ);
+        var fU = (float)((x - (double)nX * 20.0) / 20.0);
+        var fV = (float)((z - (double)nZ * 20.0) / 20.0);
+        var fH00 = _heightMap[nIndex];
+        var fH01 = _heightMap[nIndex + VERTICES_Z];
+        var fH11 = _heightMap[nIndex + VERTICES_Z + 1];
+        var fH10 = _heightMap[nIndex + 1];
+        double dU = fU;
+        double dV = fV;
+        double dA;
+        double dB;
+        if ((nX % 2) == (nZ % 2))
+        {
+            if (dV < dU)
+            {
+                dA = (1.0 - dU) * (fH00 - fH10);
+                dB = dV * (fH11 - fH10) + fH10;
+            }
+            else
+            {
+                dB = dV * (fH01 - fH00) + fH00;
+                dA = dU * (fH11 - fH01);
+            }
+        }
+        else if (1.0 - dV < dU)
+        {
+            dA = (1.0 - dU) * (fH01 - fH11) + fH10;
+            dB = dV * (fH11 - fH10);
+        }
+        else
+        {
+            dA = (1.0 - dU) * (fH00 - fH10);
+            dB = dV * (fH01 - fH00) + fH10;
+        }
+        return dA + dB;
     }
 
     public bool TryFindHeight(ref Vector3 vPos)
@@ -467,34 +590,11 @@ public class NavMeshTerrain : NavMesh
         if (vPos.X < 0.0f || vPos.X >= Width || vPos.Z < 0.0f || vPos.Z >= Length)
             return false;
 
-        int integerX = (int)(vPos.X / NavMeshTile.Width);
-        int integerZ = (int)(vPos.Z / NavMeshTile.Length);
-        float fractionX = (vPos.X - (integerX * NavMeshTile.Width)) / NavMeshTile.Width;
-        float fractionZ = (vPos.Z - (integerZ * NavMeshTile.Length)) / NavMeshTile.Length;
-
-        vPos.Y =
-            (
-                (1 - fractionX)
-                * (
-                    ((1 - fractionZ) * this.GetHeight(integerX, integerZ))
-                    + (fractionZ * this.GetHeight(integerX, integerZ + 1))
-                )
-            )
-            + (
-                fractionX
-                * (
-                    ((1 - fractionZ) * this.GetHeight(integerX + 1, integerZ))
-                    + (fractionZ * this.GetHeight(integerX + 1, integerZ + 1))
-                )
-            );
-
-        // Is it a slippery situation?
-        var xBlock = integerX / (int)(NavMeshPlane.Width / NavMeshTile.Width);
-        var zBlock = integerZ / (int)(NavMeshPlane.Length / NavMeshTile.Length);
-        var surface = this.GetPlane(xBlock, zBlock);
-        if ((surface.Type & NavMeshPlaneType.Ice) != 0)
-            vPos.Y = MathF.Max(vPos.Y, surface.Height); // only applied if higher than ground
-
+        vPos.Y = (float)EvaluateBaseHeight(vPos.X, vPos.Z);
+        var nBlock = BLOCKS_Z * ((int)(vPos.Z / NavMeshTile.Length) / 16) + ((int)(vPos.X / NavMeshTile.Width) / 16);
+        var block = _planeMap[nBlock];
+        if (((byte)block.Type & 2) != 0 && block.Height > vPos.Y)
+            vPos.Y = block.Height;
         return true;
     }
 
@@ -503,75 +603,23 @@ public class NavMeshTerrain : NavMesh
         if (vPos.X < 0.0f || vPos.X >= Width || vPos.Z < 0.0f || vPos.Z >= Length)
             return false;
 
-        int integerX = (int)(vPos.X / NavMeshTile.Width);
-        int integerZ = (int)(vPos.Z / NavMeshTile.Length);
-        float fractionX = (vPos.X - (integerX * NavMeshTile.Width)) / NavMeshTile.Width;
-        float fractionZ = (vPos.Z - (integerZ * NavMeshTile.Length)) / NavMeshTile.Length;
-
-        vPos.Y =
-            (
-                (1 - fractionX)
-                * (
-                    ((1 - fractionZ) * this.GetHeight(integerX, integerZ))
-                    + (fractionZ * this.GetHeight(integerX, integerZ + 1))
-                )
-            )
-            + (
-                fractionX
-                * (
-                    ((1 - fractionZ) * this.GetHeight(integerX + 1, integerZ))
-                    + (fractionZ * this.GetHeight(integerX + 1, integerZ + 1))
-                )
-            );
-
+        vPos.Y = (float)EvaluateBaseHeight(vPos.X, vPos.Z);
         return true;
     }
 
     public override bool ResolveCellAndHeight(NavMeshTransform position)
     {
-        var inputHeight = position.Offset.Y;
-        var vTerrainTest = position.Offset;
-        var vObjectTest = position.Offset;
-
-        if (!(this.ResolveCellAndHeight(ref vTerrainTest) is NavMeshCellQuad quad))
+        if (!this.ResolveCellAndHeight(position.Offset, out var resolved, out var cell, out var instance))
+        {
+            position.Cell = null;
+            position.Instance = null;
             return false;
-
-        position.Cell = quad;
-        position.Instance = null;
-
-        var deltaTerrain = vTerrainTest.Y - inputHeight;
-        var deltaTerrainAbs = MathF.Abs(deltaTerrain);
-
-        foreach (var inst in quad.Instances)
-        {
-            if (!inst.TryGetNavMeshCell(ref vObjectTest, out NavMeshCell triangle))
-                continue;
-
-            var deltaObj = vObjectTest.Y - inputHeight;
-            var deltaObjAbs = Math.Abs(deltaObj);
-
-            if (deltaObjAbs < deltaTerrainAbs)
-            {
-                deltaTerrain = deltaObj;
-                position.Cell = triangle;
-                position.Instance = inst;
-            }
         }
 
-        if (position.Instance == null)
-            position.Offset = vTerrainTest;
-
-        position.Offset.Y = deltaTerrain + inputHeight;
-
-        // Manually blocked tiles?
-        if (position.Instance == null)
-        {
-            var tileX = (int)(position.Offset.X / NavMeshTile.Width);
-            var tileZ = (int)(position.Offset.Z / NavMeshTile.Length);
-            if (this.GetTile(tileX, tileZ).IsBlocked)
-                position.Cell = null;
-        }
-        return position.Cell != null;
+        position.Cell = cell;
+        position.Instance = instance;
+        position.Offset = new Vector3(position.Offset.X, resolved.Y, position.Offset.Z);
+        return true;
     }
 
     public override NavMeshCell GetNavMeshCell(int index)

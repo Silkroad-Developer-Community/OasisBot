@@ -66,6 +66,11 @@ export function findClientForProfile(profile) {
   return state.clients.find((client) => (client.profiles || []).some((item) => item.toLowerCase() === profile.toLowerCase())) || null;
 }
 
+export function isNavMeshEnabledForProfile(profile = state.selectedProfile) {
+  const client = findClientForProfile(profile);
+  return Boolean(client?.navMeshEnabled);
+}
+
 export function syncSelectedProfiles() {
   const profiles = allProfiles();
   const active = profiles.find((profile) => profile.toLowerCase() === (state.selectedProfile || '').toLowerCase()) || '';

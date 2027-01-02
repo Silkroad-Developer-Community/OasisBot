@@ -10,6 +10,9 @@ export const SHAPE_RING = 5;
 
 const COLOR = {
   accent: [0.345, 0.651, 1, 1],
+  pathLine: [1, 0.65, 0.25, 1],
+  pathA: [0.494, 0.906, 0.529, 1],
+  pathB: [1, 0.651, 0.341, 1],
   darkStroke: [0.04, 0.09, 0.1, 1],
   entityLabel: [0.91, 0.93, 0.96, 1],
   teleportLine: [0.84, 0.66, 1, 1],
@@ -380,6 +383,30 @@ function buildPlayerShapes(state, shapes, buckets, player) {
 }
 
 function buildLines(state, lines) {
+  const pathfinder = state.pathfinder;
+  if (pathfinder) {
+    for (const segment of pathfinder.walkSegments || []) {
+      if (!Array.isArray(segment) || segment.length < 2) continue;
+      lines.push({
+        points: segment,
+        color: COLOR.pathLine,
+        width: 3,
+        dashOn: 0,
+        dashPeriod: 0
+      });
+    }
+    for (const segment of pathfinder.teleportSegments || []) {
+      if (!segment?.from || !segment?.to) continue;
+      lines.push({
+        points: [segment.from, segment.to],
+        color: COLOR.teleportLine,
+        width: 3,
+        dashOn: 7,
+        dashPeriod: 13
+      });
+    }
+  }
+
   const player = state.player;
   if (!player) return;
   const playerPoint = toMapPoint(player.x, player.y);
@@ -468,6 +495,37 @@ function destinationMarkers(state) {
   return markers;
 }
 
+function buildPathfinderShapes(state, shapes) {
+  const pathfinder = state.pathfinder;
+  if (!pathfinder) return;
+  const addNode = (node, color, active) => {
+    if (!node) return;
+    const point = toMapPoint(node.x, node.y);
+    pushShape(shapes, {
+      x: point.x,
+      y: point.y,
+      radius: active ? 13 : 10,
+      shape: SHAPE_RING,
+      rotation: 0,
+      fill: [0, 0, 0, 0],
+      stroke: active ? [1, 0.93, 0.55, 1] : color,
+      strokeWidth: active ? 2.4 : 1.6
+    });
+    pushShape(shapes, {
+      x: point.x,
+      y: point.y,
+      radius: 6.5,
+      shape: SHAPE_CIRCLE,
+      rotation: 0,
+      fill: color,
+      stroke: [0.04, 0.07, 0.09, 1],
+      strokeWidth: 1.5
+    });
+  };
+  addNode(pathfinder.a, COLOR.pathA, Boolean(pathfinder.enabled) && pathfinder.activeNode === 'a');
+  addNode(pathfinder.b, COLOR.pathB, Boolean(pathfinder.enabled) && pathfinder.activeNode === 'b');
+}
+
 export function buildMapScene(state, viewport) {
   const shapes = [];
   const lines = [];
@@ -506,6 +564,7 @@ export function buildMapScene(state, viewport) {
   buildPartyAndLocalShapes(null, state, shapes, buckets, player);
   buildEntityShapes(null, state, shapes, buckets, player, pxPerMap);
   buildPlayerShapes(state, shapes, buckets, player);
+  buildPathfinderShapes(state, shapes);
   buildLines(state, lines);
 
   return {
